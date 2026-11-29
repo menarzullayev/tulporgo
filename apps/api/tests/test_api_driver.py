@@ -1,5 +1,8 @@
-import httpx
+from contextlib import asynccontextmanager
+
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 from tulporgo_api.telegram_api import TelegramUploader, UploadFailed
 from tulporgo_core.events import DriverRegistered
 from tulporgo_core.models import Driver
@@ -208,37 +211,44 @@ def test_documents_need_a_configured_storage_chat(env, H):
     assert env.uploader.calls == []
 
 
-# ---- the real uploader, against a mocked Bot API transport (no network) ----
-async def test_uploader_returns_file_id_and_posts_multipart():
+# ---- the real uploader, against a local stand-in for the Bot API (no external network) ----
+@asynccontextmanager
+async def bot_api(status: int, text: str):
     seen = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["url"], seen["body"] = str(request.url), request.content
-        return httpx.Response(200, json={"ok": True, "result": {"document": {"file_id": "BQAD-xyz"}}})
+    async def handler(request):
+        seen["path"], seen["body"] = request.path, await request.read()
+        return web.Response(status=status, text=text, content_type="application/json")
 
-    up = TelegramUploader("123:FAKE", transport=httpx.MockTransport(handler))
-    assert await up.send_document(-100, "license.jpg", JPEG, "image/jpeg", "cap") == "BQAD-xyz"
-    assert seen["url"] == "https://api.telegram.org/bot123:FAKE/sendDocument"
+    app = web.Application()
+    app.router.add_route("*", "/{tail:.*}", handler)
+    async with TestServer(app) as server:
+        yield str(server.make_url("")).rstrip("/"), seen
+
+
+async def test_uploader_returns_file_id_and_posts_multipart():
+    async with bot_api(200, '{"ok": true, "result": {"document": {"file_id": "BQAD-xyz"}}}') as (base, seen):
+        up = TelegramUploader("123:FAKE", base_url=base)
+        assert await up.send_document(-100, "license.jpg", JPEG, "image/jpeg", "cap") == "BQAD-xyz"
+    assert seen["path"] == "/bot123:FAKE/sendDocument"
     assert b'name="chat_id"' in seen["body"] and b"-100" in seen["body"] and b'name="document"' in seen["body"]
 
 
-@pytest.mark.parametrize("response", [
-    httpx.Response(400, json={"ok": False, "description": "chat not found"}),
-    httpx.Response(200, json={"ok": True, "result": {}}),
-    httpx.Response(502, text="<html>bad gateway</html>"),
+@pytest.mark.parametrize("status,body", [
+    (400, '{"ok": false, "description": "chat not found"}'),
+    (200, '{"ok": true, "result": {}}'),
+    (502, "<html>bad gateway</html>"),
 ])
-async def test_uploader_failure_never_leaks_the_token(response):
-    up = TelegramUploader("123:SECRET-TOKEN", transport=httpx.MockTransport(lambda r: response))
-    with pytest.raises(UploadFailed) as e:
-        await up.send_document(-100, "a.jpg", JPEG, "image/jpeg")
+async def test_uploader_failure_never_leaks_the_token(status, body):
+    async with bot_api(status, body) as (base, _seen):
+        up = TelegramUploader("123:SECRET-TOKEN", base_url=base)
+        with pytest.raises(UploadFailed) as e:
+            await up.send_document(-100, "a.jpg", JPEG, "image/jpeg")
     assert "SECRET-TOKEN" not in str(e.value) and "SECRET-TOKEN" not in repr(e.value.__cause__)
 
 
 async def test_uploader_network_error_never_leaks_the_token():
-    def boom(request):
-        raise httpx.ConnectError("cannot reach " + str(request.url))
-
-    up = TelegramUploader("123:SECRET-TOKEN", transport=httpx.MockTransport(boom))
+    up = TelegramUploader("123:SECRET-TOKEN", base_url="http://127.0.0.1:9", timeout=5)
     with pytest.raises(UploadFailed) as e:
         await up.send_document(-100, "a.jpg", JPEG, "image/jpeg")
     assert "SECRET-TOKEN" not in str(e.value) and e.value.__cause__ is None and e.value.__suppress_context__

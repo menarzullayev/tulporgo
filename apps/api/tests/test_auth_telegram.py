@@ -1,10 +1,10 @@
 """Login with Telegram (OpenID Connect): no network. A generated RSA key + JWKS and a fake token endpoint
-(httpx.MockTransport) stand in for oauth.telegram.org."""
+(an injected `send`) stand in for oauth.telegram.org."""
 import base64
+import json
 import time
 from urllib.parse import parse_qs, urlsplit
 
-import httpx
 import jwt
 import pytest
 from api_fixtures import TOKEN, auth
@@ -43,20 +43,23 @@ class FakeTelegram:
     def __init__(self) -> None:
         self.id_token: str | None = None
         self.token_status = 200
-        self.token_requests: list[httpx.Request] = []
+        self.token_requests: list[dict] = []
         self.jwks_fetches = 0
         self.jwks = jwks_of(KEY)
 
-    def handler(self, request: httpx.Request) -> httpx.Response:
-        if request.url == telegram_oidc.TOKEN_URL:
-            self.token_requests.append(request)
+    async def send(self, method, url, data, headers, _seconds) -> tuple[int, bytes]:
+        if url == telegram_oidc.TOKEN_URL:
+            assert method == "POST"
+            self.token_requests.append({"data": data, "headers": headers})
             if self.token_status != 200:
-                return httpx.Response(self.token_status, json={"error": "invalid_grant"})
-            return httpx.Response(200, json={"access_token": "x", "token_type": "Bearer", "id_token": self.id_token})
-        if request.url == telegram_oidc.JWKS_URL:
+                return self.token_status, json.dumps({"error": "invalid_grant"}).encode()
+            reply = {"access_token": "x", "token_type": "Bearer", "id_token": self.id_token}
+            return 200, json.dumps(reply).encode()
+        if url == telegram_oidc.JWKS_URL:
+            assert method == "GET"
             self.jwks_fetches += 1
-            return httpx.Response(200, json=self.jwks)
-        return httpx.Response(404)
+            return 200, json.dumps(self.jwks).encode()
+        return 404, b""
 
 
 def sign_id_token(nonce_value: str, key=KEY, **over) -> str:
@@ -102,7 +105,7 @@ def tg():
 @pytest.fixture
 def login(env, tg):
     env.settings.login_client_secret = SECRET
-    client = telegram_oidc.OidcClient(transport=httpx.MockTransport(tg.handler))
+    client = telegram_oidc.OidcClient(send=tg.send)
     env.client.app.dependency_overrides[get_oidc_client] = lambda: client
     return Login(env, tg)
 
@@ -220,11 +223,11 @@ def test_happy_path_logs_in_and_the_token_authenticates(login, tg, env):
 
     # the code exchange: HTTP Basic client_id:secret, PKCE verifier matching the challenge, same redirect_uri
     req = tg.token_requests[0]
-    assert req.headers["authorization"] == "Basic " + base64.b64encode(f"{CLIENT_ID}:{SECRET}".encode()).decode()
-    form = parse_qs(req.content.decode())
-    assert form["grant_type"] == ["authorization_code"] and form["code"] == ["auth-code"]
-    assert telegram_oidc.pkce_challenge(form["code_verifier"][0]) == q["code_challenge"]
-    assert form["redirect_uri"] == [q["redirect_uri"]]
+    assert req["headers"]["Authorization"] == "Basic " + base64.b64encode(f"{CLIENT_ID}:{SECRET}".encode()).decode()
+    form = req["data"]
+    assert form["grant_type"] == "authorization_code" and form["code"] == "auth-code"
+    assert telegram_oidc.pkce_challenge(form["code_verifier"]) == q["code_challenge"]
+    assert form["redirect_uri"] == q["redirect_uri"]
 
     me = env.client.get("/api/me", headers={"Authorization": f"tgweb {frag['tgweb']}"})
     assert me.status_code == 200

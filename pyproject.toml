@@ -14,7 +14,7 @@ dependencies = [
     "pydantic-settings>=2.16.3",
     "fastapi>=0.165.0",
     "uvicorn[standard]>=0.55.0",
-    "httpx>=0.29.0",
+    "aiohttp>=3.14.5",
     "telethon>=1.46.0",
     "cryptography>=50.0.2",
     "redis>=8.2.0",
@@ -29,6 +29,7 @@ mysql = ["aiomysql>=0.3.2", "pymysql<2"]  # PyMySQL 1.2 removed escape_bytes_pre
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",  # in-process ASGI test client
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",
