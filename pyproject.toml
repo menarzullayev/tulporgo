@@ -6,10 +6,10 @@ license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
 dependencies = [
     "aiogram>=3.34,<4",
-    "sqlalchemy[asyncio]>=2.0.40,<3",
-    "alembic>=1.15",
-    "aiosqlite>=0.21",
-    "asyncpg>=0.30",
+    "sqlalchemy[asyncio]>=2.1.9,<3",
+    "alembic>=1.20.1",
+    "aiosqlite>=0.22.1",
+    "asyncpg>=0.32.0",
     "pydantic>=2.11,<3",
     "pydantic-settings>=2.8",
     "fastapi>=0.115",
@@ -17,7 +17,7 @@ dependencies = [
     "httpx>=0.28",
     "telethon>=1.46",
     "cryptography>=44",
-    "redis>=5.2",
+    "redis>=8.2.0",
     "python-multipart>=0.0.20",
     "pyjwt[crypto]==2.15.1",
     "boto3>=1.35",
@@ -32,7 +32,7 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
     "ruff>=0.11",
-    "fakeredis>=2.26",
+    "fakeredis>=2.41.0",
     "mypy==1.18.2",
 ]
 brand = [
