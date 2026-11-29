@@ -1,16 +1,18 @@
 """Telegram Login = OpenID Connect (core.telegram.org/widgets/login): authorization code + PKCE (S256).
 
-Pure helpers plus `OidcClient` (token exchange and cached JWKS over httpx). Tests inject an httpx transport, so no
+Pure helpers plus `OidcClient` (token exchange and cached JWKS over aiohttp). Tests inject the `send` function, so no
 network is needed.
 """
 import base64
 import hashlib
+import json
 import secrets
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 from urllib.parse import urlencode
 
-import httpx
+import aiohttp
 import jwt
 
 ISSUER = "https://oauth.telegram.org"
@@ -92,28 +94,40 @@ def verify_id_token(token: str, jwks: dict[str, Any], client_id: str, nonce: str
     return claims
 
 
-class OidcClient:
-    """Talks to oauth.telegram.org. One instance per process (JWKS cache); replaceable in tests via a transport."""
+# send(method, url, form fields or None, headers, per-operation timeout in seconds) -> (status, body)
+Send = Callable[[str, str, dict[str, str] | None, dict[str, str], float], Awaitable[tuple[int, bytes]]]
+TRANSPORT_ERRORS = (aiohttp.ClientError, TimeoutError, OSError)
 
-    def __init__(self, transport: httpx.AsyncBaseTransport | None = None, timeout: float = 10.0) -> None:
-        self._transport, self._timeout = transport, timeout
+
+async def aiohttp_send(method: str, url: str, data: dict[str, str] | None, headers: dict[str, str],
+                       seconds: float) -> tuple[int, bytes]:
+    limits = aiohttp.ClientTimeout(total=None, connect=seconds, sock_read=seconds)
+    async with (
+        aiohttp.ClientSession(timeout=limits, trust_env=True) as c,
+        c.request(method, url, data=data, headers=headers, allow_redirects=False) as res,
+    ):
+        return res.status, await res.read()
+
+
+class OidcClient:
+    """Talks to oauth.telegram.org. One instance per process (JWKS cache); tests replace `send`."""
+
+    def __init__(self, send: Send = aiohttp_send, timeout: float = 10.0) -> None:
+        self._send, self._timeout = send, timeout
         self._jwks: dict[str, Any] | None = None
         self._fetched = 0.0
-
-    def _http(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(transport=self._transport, timeout=self._timeout)
 
     async def exchange_code(self, code: str, verifier: str, redirect_uri: str, client_id: str, client_secret: str) -> str:
         data = {"grant_type": "authorization_code", "code": code, "redirect_uri": redirect_uri,
                 "client_id": client_id, "code_verifier": verifier}
+        basic = "Basic " + base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
         try:
-            async with self._http() as c:
-                res = await c.post(TOKEN_URL, data=data, auth=(client_id, client_secret))
-            body = res.json()
-        except (httpx.HTTPError, ValueError) as e:
+            status, raw = await self._send("POST", TOKEN_URL, data, {"Authorization": basic}, self._timeout)
+            body = json.loads(raw)
+        except (*TRANSPORT_ERRORS, ValueError) as e:
             raise OidcError("token_unreachable") from e
         token = body.get("id_token") if isinstance(body, dict) else None
-        if res.status_code != 200 or not isinstance(token, str):
+        if status != 200 or not isinstance(token, str):
             raise OidcError("token_rejected")
         return token
 
@@ -122,11 +136,11 @@ class OidcClient:
         if self._jwks is not None and age < JWKS_TTL and not (refresh and age > JWKS_MIN_REFETCH):
             return self._jwks
         try:
-            async with self._http() as c:
-                res = await c.get(JWKS_URL)
-            res.raise_for_status()
-            data = res.json()
-        except (httpx.HTTPError, ValueError) as e:
+            status, raw = await self._send("GET", JWKS_URL, None, {}, self._timeout)
+            if not 200 <= status < 300:
+                raise OidcError("jwks_unreachable")
+            data = json.loads(raw)
+        except (*TRANSPORT_ERRORS, ValueError) as e:
             raise OidcError("jwks_unreachable") from e
         if not isinstance(data, dict) or not isinstance(data.get("keys"), list):
             raise OidcError("jwks_unreachable")
