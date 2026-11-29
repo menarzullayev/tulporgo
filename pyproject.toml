@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-mysql = ["aiomysql>=0.3.2", "pymysql<2"]  # PyMySQL 1.2 removed escape_bytes_prefixed, which aiomysql 0.3 still calls
+mysql = ["aiomysql>=0.3.2", "pymysql<1.2"]  # PyMySQL 1.2 removed escape_bytes_prefixed, which aiomysql 0.3 still calls
 
 [dependency-groups]
 dev = [
