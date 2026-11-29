@@ -5,43 +5,43 @@ description = "TulporGo — Telegram taxi service for Uzbekistan (bot, driver us
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
 dependencies = [
-    "aiogram>=3.34,<4",
+    "aiogram>=3.34.0,<4",
     "sqlalchemy[asyncio]>=2.1.9,<3",
     "alembic>=1.20.1",
     "aiosqlite>=0.22.1",
     "asyncpg>=0.32.0",
-    "pydantic>=2.11,<3",
-    "pydantic-settings>=2.8",
-    "fastapi>=0.115",
-    "uvicorn[standard]>=0.34",
-    "httpx>=0.28",
-    "telethon>=1.46",
-    "cryptography>=44",
+    "pydantic>=2.14.4,<3",
+    "pydantic-settings>=2.16.3",
+    "fastapi>=0.165.0",
+    "uvicorn[standard]>=0.55.0",
+    "httpx>=0.29.0",
+    "telethon>=1.46.0",
+    "cryptography>=50.0.2",
     "redis>=8.2.0",
-    "python-multipart>=0.0.20",
+    "python-multipart>=0.0.34",
     "pyjwt[crypto]==2.15.1",
-    "boto3>=1.35",
-    "markdown-it-py>=3",
+    "boto3>=1.44.13",
+    "markdown-it-py>=4.3.0",
 ]
 
 [project.optional-dependencies]
-mysql = ["aiomysql>=0.2", "pymysql<1.2"]  # PyMySQL 1.2 removed escape_bytes_prefixed, which aiomysql 0.3 still calls
+mysql = ["aiomysql>=0.3.2", "pymysql<2"]  # PyMySQL 1.2 removed escape_bytes_prefixed, which aiomysql 0.3 still calls
 
 [dependency-groups]
 dev = [
-    "pytest>=8.3",
-    "pytest-asyncio>=0.25",
-    "ruff>=0.11",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
     "fakeredis>=2.41.0",
-    "mypy==1.18.2",
+    "mypy==2.4.1",
 ]
 brand = [
-    "pillow>=11",
-    "numpy>=2",
-    "scipy>=1.14",
-    "fonttools>=4.55",
+    "pillow>=13.0.0",
+    "numpy>=2.5.5",
+    "scipy>=1.18.1",
+    "fonttools>=4.69.1",
     "lottie==0.7.2",
-    "svgpathtools>=1.6",
+    "svgpathtools>=1.8.0",
 ]
 
 [tool.uv]
