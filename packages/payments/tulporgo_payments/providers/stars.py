@@ -5,12 +5,13 @@ currency XTR; subscription_period must be 2592000 and the price per period <= 10
 Our invoice payload is `pay:<payment_id>`; renewals of a subscription arrive as `successful_payment` with
 `is_recurring` and the same payload and create a fresh Payment row each period.
 """
+import json
 import logging
 import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-import httpx
+import aiohttp
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.db import utcnow
@@ -26,6 +27,7 @@ log = logging.getLogger(__name__)
 SUBSCRIPTION_PERIOD = 2_592_000           # 30 days — the only value Telegram accepts
 MAX_SUBSCRIPTION_STARS = 10_000
 PAYLOAD_RE = re.compile(r"^pay:(\d+)$")
+API_BASE = "https://api.telegram.org"
 
 
 def make_payload(payment: Payment) -> str:
@@ -40,9 +42,17 @@ def parse_payload(payload: str | None) -> int | None:
 def http_tg_call(token: str) -> TgCall:
     """Raw Bot API call over HTTP (used by the API process, which has no aiogram Bot)."""
     async def call(method: str, params: dict) -> Any:
-        async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.post(f"https://api.telegram.org/bot{token}/{method}", json=params)
-        data = r.json()
+        timeout = aiohttp.ClientTimeout(total=None, connect=15, sock_read=15)
+        try:
+            async with (
+                aiohttp.ClientSession(timeout=timeout, trust_env=True) as c,
+                c.post(f"{API_BASE}/bot{token}/{method}", json=params, allow_redirects=False) as r,
+            ):
+                raw = await r.read()
+        except (aiohttp.ClientError, TimeoutError, OSError, ValueError) as e:
+            # some aiohttp errors print the request URL, which holds the bot token
+            raise ConnectionError(f"Telegram {method} failed: {type(e).__name__}") from None
+        data = json.loads(raw)
         if not data.get("ok"):
             raise Invalid("telegram_error", str(data.get("description", "")))
         return data["result"]
