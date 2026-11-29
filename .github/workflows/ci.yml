@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --group dev --python 3.13
+      - run: uv sync --group dev --python 3.15
       - name: ruff
         run: uv run ruff check packages apps tests
       - name: types (mypy)
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --group dev --python 3.13
+      - run: uv sync --group dev --python 3.15
       - run: uv run pytest -q
 
   tests-postgres:
@@ -46,7 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --group dev --python 3.13
+      - run: uv sync --group dev --python 3.15
       - run: uv run pytest -q packages/core/tests
 
   tests-mysql:
@@ -67,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --group dev --extra mysql --python 3.13
+      - run: uv sync --group dev --extra mysql --python 3.15
       - run: uv run pytest -q packages/core/tests
 
   tests-brand-and-content:
@@ -76,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --group dev --group brand --python 3.13
+      - run: uv sync --group dev --group brand --python 3.15
       - name: ffmpeg
         run: choco install ffmpeg -y --no-progress
       - name: content + tools + coming-soon bot
@@ -94,7 +94,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: ${{ hashFiles('apps/miniapp/package.json') != '' }}
         with:
-          node-version: 22
+          node-version: 26
       - name: install, lint, test, build
         if: ${{ hashFiles('apps/miniapp/package.json') != '' }}
         working-directory: apps/miniapp
