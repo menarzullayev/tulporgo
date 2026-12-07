@@ -16,7 +16,7 @@ _ids = itertools.count(5000)
 class FakeClient:
     """Stands in for a Telethon client. Behaviour is configured on the factory so tests can change it on the fly."""
 
-    def __init__(self, factory: "FakeFactory", session: str | None) -> None:
+    def __init__(self, factory: FakeFactory, session: str | None) -> None:
         self.f, self.session = factory, session
         self.connected = False
         self.disconnected = False

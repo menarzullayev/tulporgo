@@ -51,7 +51,7 @@ class User(Base):
     created_at: Mapped[datetime] = _now_col()
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
 
-    driver: Mapped["Driver | None"] = relationship(back_populates="user", uselist=False, foreign_keys="Driver.user_id")
+    driver: Mapped[Driver | None] = relationship(back_populates="user", uselist=False, foreign_keys="Driver.user_id")
 
 
 class Place(Base):
@@ -67,7 +67,7 @@ class Place(Base):
     lon: Mapped[float | None]
     popularity: Mapped[int] = mapped_column(Integer, default=0)
 
-    parent: Mapped["Place | None"] = relationship(remote_side="Place.id")
+    parent: Mapped[Place | None] = relationship(remote_side="Place.id")
 
 
 class Driver(Base):
@@ -140,7 +140,7 @@ class RideRequest(Base):
     created_at: Mapped[datetime] = _now_col()
     expires_at: Mapped[datetime | None] = mapped_column(DateTime)
 
-    offers: Mapped[list["Offer"]] = relationship(back_populates="request")
+    offers: Mapped[list[Offer]] = relationship(back_populates="request")
 
 
 class Offer(Base):
@@ -251,7 +251,7 @@ class UserbotAccount(Base):
     stop_reason: Mapped[str | None] = mapped_column(String(256))
     created_at: Mapped[datetime] = _now_col()
 
-    groups: Mapped[list["UserbotGroup"]] = relationship(back_populates="account", cascade="all, delete-orphan")
+    groups: Mapped[list[UserbotGroup]] = relationship(back_populates="account", cascade="all, delete-orphan")
 
 
 class UserbotGroup(Base):

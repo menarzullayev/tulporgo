@@ -71,7 +71,7 @@ class PlaceIndex:
                     self.by_loose[loose(k)].append(r)
 
     @classmethod
-    async def load(cls, session: AsyncSession) -> "PlaceIndex":
+    async def load(cls, session: AsyncSession) -> PlaceIndex:
         rows = (await session.execute(select(Place))).scalars().all()
         return cls([ref_of(p) for p in rows])
 
