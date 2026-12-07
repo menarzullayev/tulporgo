@@ -112,7 +112,7 @@ class R2Config:
     key: bytes
 
     @classmethod
-    def from_settings(cls, s: Settings) -> "R2Config | None":
+    def from_settings(cls, s: Settings) -> R2Config | None:
         if not (s.r2_endpoint and s.r2_bucket and s.r2_access_key_id and s.r2_secret_access_key
                 and s.backup_encryption_key):
             return None

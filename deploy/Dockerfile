@@ -2,7 +2,7 @@
 # One Python image for api, bot, userbot and the one-shot migrate job (the command decides which).
 FROM ghcr.io/astral-sh/uv:0.11.3 AS uv
 
-FROM python:3.13-slim-trixie
+FROM python:3.14-slim-trixie
 COPY --from=uv /uv /usr/local/bin/uv
 
 ENV UV_LINK_MODE=copy \
@@ -16,7 +16,7 @@ ENV UV_LINK_MODE=copy \
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project --python /usr/local/bin/python3.13
+RUN uv sync --frozen --no-dev --no-install-project --python /usr/local/bin/python3.14
 
 COPY packages ./packages
 COPY apps/bot ./apps/bot
