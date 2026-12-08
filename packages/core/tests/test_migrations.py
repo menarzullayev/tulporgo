@@ -1,4 +1,5 @@
 """Migrations must build the exact schema of models.py (decision 46: PostgreSQL + SQLite, MySQL optional)."""
+
 import os
 from pathlib import Path
 
@@ -18,20 +19,24 @@ def cfg(url: str) -> Config:
 
 
 def _url(tmp_path):
-    return os.environ.get("TULPORGO_TEST_DATABASE_URL") or f"sqlite+aiosqlite:///{(tmp_path / 'm.db').as_posix()}"
+    return (
+        os.environ.get("TULPORGO_TEST_DATABASE_URL")
+        or f"sqlite+aiosqlite:///{(tmp_path / 'm.db').as_posix()}"
+    )
 
 
 def test_upgrade_head_matches_models(tmp_path):
     c = cfg(_url(tmp_path))
-    command.downgrade(c, "base")                         # clean slate also on a shared PostgreSQL test DB
+    command.downgrade(c, "base")  # clean slate also on a shared PostgreSQL test DB
     command.upgrade(c, "head")
-    command.check(c)                                     # raises if models.py and migrations differ
+    command.check(c)  # raises if models.py and migrations differ
 
 
 def test_check_catches_unmigrated_model_change(tmp_path):
     # negative: add a column to the metadata without a migration → check must fail
     from sqlalchemy import Column, Integer
     from tulporgo_core.models import User
+
     c = cfg(_url(tmp_path))
     command.downgrade(c, "base")
     command.upgrade(c, "head")
@@ -47,8 +52,11 @@ def test_check_catches_unmigrated_model_change(tmp_path):
 
 def test_trip_topic_columns_are_added_and_dropped_by_0002(tmp_path):
     from sqlalchemy import create_engine, inspect
+
     if os.environ.get("TULPORGO_TEST_DATABASE_URL"):
-        pytest.skip("column inspection below is written for the SQLite file; other databases are covered by `check`")
+        pytest.skip(
+            "column inspection below is written for the SQLite file; other databases are covered by `check`"
+        )
     path = tmp_path / "t.db"
     c = cfg(f"sqlite+aiosqlite:///{path.as_posix()}")
 
@@ -64,7 +72,7 @@ def test_trip_topic_columns_are_added_and_dropped_by_0002(tmp_path):
     command.upgrade(c, "0002")
     cols = trip_columns()
     assert cols["passenger_topic_id"]["nullable"] and cols["driver_topic_id"]["nullable"]
-    command.downgrade(c, "0001")                         # negative: the downgrade really removes them again
+    command.downgrade(c, "0001")  # negative: the downgrade really removes them again
     assert "passenger_topic_id" not in trip_columns() and "driver_topic_id" not in trip_columns()
     command.upgrade(c, "head")
     command.check(c)
@@ -72,8 +80,11 @@ def test_trip_topic_columns_are_added_and_dropped_by_0002(tmp_path):
 
 def test_driver_documents_table_is_added_and_dropped_by_0003(tmp_path):
     from sqlalchemy import create_engine, inspect
+
     if os.environ.get("TULPORGO_TEST_DATABASE_URL"):
-        pytest.skip("table inspection below is written for the SQLite file; other databases are covered by `check`")
+        pytest.skip(
+            "table inspection below is written for the SQLite file; other databases are covered by `check`"
+        )
     path = tmp_path / "d.db"
     c = cfg(f"sqlite+aiosqlite:///{path.as_posix()}")
 
@@ -83,8 +94,10 @@ def test_driver_documents_table_is_added_and_dropped_by_0003(tmp_path):
             insp = inspect(eng)
             if "driver_documents" not in insp.get_table_names():
                 return None
-            return ({col["name"] for col in insp.get_columns("driver_documents")},
-                    [u["column_names"] for u in insp.get_unique_constraints("driver_documents")])
+            return (
+                {col["name"] for col in insp.get_columns("driver_documents")},
+                [u["column_names"] for u in insp.get_unique_constraints("driver_documents")],
+            )
         finally:
             eng.dispose()
 
@@ -92,9 +105,17 @@ def test_driver_documents_table_is_added_and_dropped_by_0003(tmp_path):
     assert inspected() is None
     command.upgrade(c, "0003")
     cols, uniques = inspected()
-    assert {"driver_id", "kind", "content_type", "size", "sha256", "data_encrypted", "created_at"} <= cols
+    assert {
+        "driver_id",
+        "kind",
+        "content_type",
+        "size",
+        "sha256",
+        "data_encrypted",
+        "created_at",
+    } <= cols
     assert ["driver_id", "kind"] in uniques
-    command.downgrade(c, "0002")                         # negative: the downgrade really drops the table
+    command.downgrade(c, "0002")  # negative: the downgrade really drops the table
     assert inspected() is None
     command.upgrade(c, "head")
     command.check(c)
@@ -102,8 +123,11 @@ def test_driver_documents_table_is_added_and_dropped_by_0003(tmp_path):
 
 def test_document_delete_after_is_added_and_dropped_by_0004(tmp_path):
     from sqlalchemy import create_engine, inspect
+
     if os.environ.get("TULPORGO_TEST_DATABASE_URL"):
-        pytest.skip("column inspection below is written for the SQLite file; other databases are covered by `check`")
+        pytest.skip(
+            "column inspection below is written for the SQLite file; other databases are covered by `check`"
+        )
     path = tmp_path / "e.db"
     c = cfg(f"sqlite+aiosqlite:///{path.as_posix()}")
 
@@ -118,7 +142,7 @@ def test_document_delete_after_is_added_and_dropped_by_0004(tmp_path):
     assert "delete_after" not in columns()
     command.upgrade(c, "0004")
     assert "delete_after" in columns()
-    command.downgrade(c, "0003")                         # negative: the downgrade really drops the column
+    command.downgrade(c, "0003")  # negative: the downgrade really drops the column
     assert "delete_after" not in columns()
     command.upgrade(c, "head")
     command.check(c)
@@ -126,8 +150,11 @@ def test_document_delete_after_is_added_and_dropped_by_0004(tmp_path):
 
 def test_group_reading_schema_is_added_and_dropped_by_0005(tmp_path):
     from sqlalchemy import create_engine, inspect
+
     if os.environ.get("TULPORGO_TEST_DATABASE_URL"):
-        pytest.skip("table inspection below is written for the SQLite file; other databases are covered by `check`")
+        pytest.skip(
+            "table inspection below is written for the SQLite file; other databases are covered by `check`"
+        )
     path = tmp_path / "f.db"
     c = cfg(f"sqlite+aiosqlite:///{path.as_posix()}")
 
@@ -135,19 +162,25 @@ def test_group_reading_schema_is_added_and_dropped_by_0005(tmp_path):
         eng = create_engine(f"sqlite:///{path.as_posix()}")
         try:
             i = inspect(eng)
-            return (set(i.get_table_names()), {col["name"] for col in i.get_columns("drivers")},
-                    {col["name"] for col in i.get_columns("userbot_accounts")})
+            return (
+                set(i.get_table_names()),
+                {col["name"] for col in i.get_columns("drivers")},
+                {col["name"] for col in i.get_columns("userbot_accounts")},
+            )
         finally:
             eng.dispose()
 
     command.upgrade(c, "0004")
     tables, drivers, accounts = schema()
-    assert not {"driver_filters", "group_readers", "feed_cards"} & tables and "delivery_chat_id" not in drivers
+    assert (
+        not {"driver_filters", "group_readers", "feed_cards"} & tables
+        and "delivery_chat_id" not in drivers
+    )
     command.upgrade(c, "0005")
     tables, drivers, accounts = schema()
     assert {"driver_filters", "group_readers", "feed_cards"} <= tables
     assert {"delivery_chat_id", "feed_paused"} <= drivers and "consent_version" in accounts
-    command.downgrade(c, "0004")                         # negative: the downgrade really removes all of it
+    command.downgrade(c, "0004")  # negative: the downgrade really removes all of it
     tables, drivers, accounts = schema()
     assert not {"driver_filters", "group_readers", "feed_cards"} & tables
     assert "feed_paused" not in drivers and "consent_version" not in accounts

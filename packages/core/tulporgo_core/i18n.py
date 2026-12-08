@@ -3,6 +3,7 @@
 "uz" is the current Latin source; uz_new / uz_latn / uz_cyrl are derived with the alphabet converter (decision 29:
 new alphabet is the default Uzbek), so nobody writes three Uzbek variants by hand.
 """
+
 import importlib
 import pkgutil
 from functools import lru_cache
@@ -36,10 +37,12 @@ def lang_of(code: str | None) -> Lang:
 def t(key: str, lang: str | Lang | None = None, **kw) -> str:
     entry = catalog().get(key)
     if entry is None:
-        return key                                         # visible in UI and caught by tests, never a crash
+        return key  # visible in UI and caught by tests, never a crash
     lg = lang_of(lang)
     if lg in (Lang.RU, Lang.EN):
         text = entry.get(lg.value) or entry["uz"]
     else:
-        text = convert(entry["uz"], lg.value)              # uz_new | uz_latn | uz_cyrl; {placeholders} protected
+        text = convert(
+            entry["uz"], lg.value
+        )  # uz_new | uz_latn | uz_cyrl; {placeholders} protected
     return text.format(**kw) if kw else text

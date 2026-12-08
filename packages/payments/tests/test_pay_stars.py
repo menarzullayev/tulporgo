@@ -19,15 +19,23 @@ async def checkout(s, cfg, months=1, plan="pro"):
 
 
 def paid_kwargs(p, **kw):
-    return dict(invoice_payload=f"pay:{p.id}", currency="XTR", total_amount=p.amount, charge_id="CH-1", **kw)
+    return dict(
+        invoice_payload=f"pay:{p.id}", currency="XTR", total_amount=p.amount, charge_id="CH-1", **kw
+    )
 
 
 async def test_amount_is_stars_converted_from_decision_10_price(s, cfg):
     d, c = await checkout(s, cfg)
     assert c.payment.currency == "XTR" and c.payment.amount == round(59_000 / 165)
     p = c.start["invoice"]
-    assert p["currency"] == "XTR" and p["prices"] == [{"label": "Subscription", "amount": c.payment.amount}]
-    assert p["provider_token"] == "" and p["payload"] == f"pay:{c.payment.id}" and "subscription_period" not in p
+    assert p["currency"] == "XTR" and p["prices"] == [
+        {"label": "Subscription", "amount": c.payment.amount}
+    ]
+    assert (
+        p["provider_token"] == ""
+        and p["payload"] == f"pay:{c.payment.id}"
+        and "subscription_period" not in p
+    )
 
 
 async def test_recurring_link_uses_30_day_period(s, cfg):
@@ -37,7 +45,10 @@ async def test_recurring_link_uses_30_day_period(s, cfg):
     async def fake(method, params):
         calls.append((method, params))
         return "https://t.me/$fakelink"
-    c = await service.start_checkout(s, d.user, cfg, "stars", "pro", 1, recurring=True, tg_call=fake)
+
+    c = await service.start_checkout(
+        s, d.user, cfg, "stars", "pro", 1, recurring=True, tg_call=fake
+    )
     assert c.start["invoice_link"] == "https://t.me/$fakelink" and c.start["recurring"] is True
     assert calls[0][0] == "createInvoiceLink" and calls[0][1]["subscription_period"] == 2_592_000
 
@@ -76,8 +87,10 @@ async def test_pre_checkout_rejects_every_mismatch(s, cfg):
 async def test_pre_checkout_rejects_other_provider_payment(s, cfg):
     d = await make_driver(s, cfg)
     c = await service.start_checkout(s, d.user, cfg, "click", "pro", 1)
-    assert await stars.validate_pre_checkout(s, d.user, f"pay:{c.payment.id}", "XTR", c.payment.amount) \
+    assert (
+        await stars.validate_pre_checkout(s, d.user, f"pay:{c.payment.id}", "XTR", c.payment.amount)
         == "wrong_provider"
+    )
 
 
 async def test_successful_payment_marks_paid_with_charge_id(s, cfg, bus):
@@ -101,9 +114,13 @@ async def test_successful_payment_wrong_user_and_bad_payload(s, cfg):
     with pytest.raises(Forbidden):
         await stars.process_successful_payment(s, await make_user(s), **paid_kwargs(c.payment))
     with pytest.raises(Invalid):
-        await stars.process_successful_payment(s, d.user, **{**paid_kwargs(c.payment), "invoice_payload": "x"})
+        await stars.process_successful_payment(
+            s, d.user, **{**paid_kwargs(c.payment), "invoice_payload": "x"}
+        )
     with pytest.raises(Invalid):
-        await stars.process_successful_payment(s, d.user, **{**paid_kwargs(c.payment), "charge_id": ""})
+        await stars.process_successful_payment(
+            s, d.user, **{**paid_kwargs(c.payment), "charge_id": ""}
+        )
 
 
 async def test_replayed_charge_is_a_noop(s, cfg, bus):
@@ -118,18 +135,23 @@ async def test_second_charge_for_a_paid_one_off_invoice_does_not_extend(s, cfg):
     d, c = await checkout(s, cfg)
     await stars.process_successful_payment(s, d.user, **paid_kwargs(c.payment))
     until = d.subscription_until
-    _, new = await stars.process_successful_payment(s, d.user, **{**paid_kwargs(c.payment), "charge_id": "CH-2"})
+    _, new = await stars.process_successful_payment(
+        s, d.user, **{**paid_kwargs(c.payment), "charge_id": "CH-2"}
+    )
     assert not new and d.subscription_until == until
 
 
 async def test_recurring_renewal_creates_new_payment_and_extends(s, cfg):
     from sqlalchemy import select
+
     d, c = await checkout(s, cfg)
-    await stars.process_successful_payment(s, d.user, **paid_kwargs(c.payment, is_recurring=True,
-                                                                    is_first_recurring=True))
+    await stars.process_successful_payment(
+        s, d.user, **paid_kwargs(c.payment, is_recurring=True, is_first_recurring=True)
+    )
     first_until = d.subscription_until
     renewal, new = await stars.process_successful_payment(
-        s, d.user, **{**paid_kwargs(c.payment, is_recurring=True), "charge_id": "CH-2"})
+        s, d.user, **{**paid_kwargs(c.payment, is_recurring=True), "charge_id": "CH-2"}
+    )
     assert new and renewal.id != c.payment.id and renewal.status == PaymentStatus.PAID
     assert d.subscription_until > first_until
     assert len((await s.execute(select(Payment))).scalars().all()) == 2
@@ -152,6 +174,7 @@ async def test_verify_checks_shape(cfg):
 
 
 # ---- admin refund
+
 
 async def paid(s, cfg, months=1):
     d, c = await checkout(s, cfg, months=months)
@@ -181,7 +204,7 @@ async def test_refund_marks_refunded_and_shortens_by_paid_period(s, cfg):
 
 async def test_refund_never_shortens_below_now(s, cfg):
     d, p = await paid(s, cfg)
-    d.subscription_until = utcnow() + timedelta(days=2)       # most of the paid period already used
+    d.subscription_until = utcnow() + timedelta(days=2)  # most of the paid period already used
     await stars.refund(s, await make_user(s, is_admin=True), p, Telegram())
     assert d.subscription_until >= utcnow() - timedelta(seconds=1)
 
@@ -198,7 +221,7 @@ async def test_refund_refused_for_unpaid_and_non_stars(s, cfg):
     adm, tg = await make_user(s, is_admin=True), Telegram()
     d, c = await checkout(s, cfg)
     with pytest.raises(Conflict):
-        await stars.refund(s, adm, c.payment, tg)             # still pending
+        await stars.refund(s, adm, c.payment, tg)  # still pending
     other = await service.start_checkout(s, d.user, cfg, "click", "pro", 1)
     with pytest.raises(Invalid):
         await stars.refund(s, adm, other.payment, tg)

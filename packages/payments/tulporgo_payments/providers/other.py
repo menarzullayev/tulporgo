@@ -10,6 +10,7 @@ Adding a real gateway:
    verifies, finds the Payment by id, checks amount and status, then calls `service.confirm()` (idempotent).
 5. Register the class in `providers/__init__.py` and add `pay.provider.<name>` texts.
 """
+
 from tulporgo_core.errors import Invalid
 from tulporgo_core.models import Payment
 
@@ -20,10 +21,10 @@ class OtherGateway(GatewayProvider):
     name = "other"
 
     def configured(self) -> bool:
-        return False                                       # stub: never offered to users
+        return False  # stub: never offered to users
 
     async def start(self, payment: Payment, *, recurring: bool = False, **texts: str) -> dict:
         raise Invalid("provider_unavailable", "no third-party gateway is connected")
 
     async def verify(self, payload: dict) -> bool:
-        return False                                       # a stub trusts nothing
+        return False  # a stub trusts nothing

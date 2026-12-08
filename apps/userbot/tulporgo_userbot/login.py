@@ -4,6 +4,7 @@ The code and the password pass through memory only: they are handed straight to 
 exceptions or logged. The half-open Telethon client of a pending login lives in this process's memory (one API
 process / sticky routing is assumed; a restart simply asks the driver to start the login again).
 """
+
 import logging
 import time
 from collections.abc import Callable
@@ -30,8 +31,10 @@ class _Pending:
 
 @dataclass(frozen=True)
 class LoginResult:
-    status: str                       # "ok" | "password_required"
-    session: str | None = field(default=None, repr=False)     # StringSession — handed to finish_login() only
+    status: str  # "ok" | "password_required"
+    session: str | None = field(
+        default=None, repr=False
+    )  # StringSession — handed to finish_login() only
     tg_user_id: int | None = None
 
 
@@ -47,7 +50,7 @@ class LoginRegistry:
         if p is not None:
             try:
                 await p.client.disconnect()
-            except Exception:                                    # noqa: BLE001
+            except Exception:
                 log.debug("disconnect of a dropped login failed")
 
     def _get(self, key: int) -> _Pending:
@@ -68,7 +71,7 @@ class LoginRegistry:
         await client.connect()
         try:
             code_hash = await client.send_code(phone)
-        except tg.FloodWaitError as e:                           # never retried; the driver is told to wait
+        except tg.FloodWaitError as e:  # never retried; the driver is told to wait
             await client.disconnect()
             raise TooMany("flood_wait", f"Telegram asked to wait {e.seconds} s") from None
         except tg.PhoneNumberInvalidError:
@@ -90,7 +93,7 @@ class LoginRegistry:
 
     async def _finish(self, key: int, p: _Pending, tg_id: int) -> LoginResult:
         res = LoginResult("ok", p.client.session_string(), tg_id)
-        await self._drop(key)                                    # the worker opens its own client from the session
+        await self._drop(key)  # the worker opens its own client from the session
         return res
 
     async def submit_code(self, key: int, code: str) -> LoginResult:

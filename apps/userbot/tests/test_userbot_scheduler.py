@@ -1,4 +1,5 @@
 """Scheduler: posting limits and the stop rules of decisions 8 and 48. Every rule has a negative test."""
+
 import logging
 from datetime import timedelta
 
@@ -31,7 +32,9 @@ def sched(maker, settings, bus, factory, notifier, rng=None):
 
 async def reload(maker, account_id):
     async with maker() as s:
-        return (await s.execute(select(UserbotAccount).where(UserbotAccount.id == account_id))).scalar_one()
+        return (
+            await s.execute(select(UserbotAccount).where(UserbotAccount.id == account_id))
+        ).scalar_one()
 
 
 async def posts(maker, status=None):
@@ -45,29 +48,33 @@ T0 = utcnow()
 
 # ------------------------------------------------------------------ happy path
 
-async def test_posts_one_group_per_tick_with_template_text(s, maker, settings, bus, factory, notifier):
+
+async def test_posts_one_group_per_tick_with_template_text(
+    s, maker, settings, bus, factory, notifier
+):
     d = await make_driver(s, settings)
     await make_account(s, settings, d, groups=2)
     sc = sched(maker, settings, bus, factory, notifier)
-    assert await sc.tick(T0) == 1                          # ONE post per account per tick
+    assert await sc.tick(T0) == 1  # ONE post per account per tick
     assert len(factory.sent) == 1
     assert await sc.tick(T0) == 1
     assert {c for c, _ in factory.sent} == {-1001, -1002}
     text = factory.sent[0][1]
     assert "Samarqand" in text and "Toshkent" in text and "08:00" in text and "@tulporgobot" in text
-    assert "http" not in text and "t.me" not in text       # never spam links
+    assert "http" not in text and "t.me" not in text  # never spam links
     assert len(await posts(maker, PostStatus.SENT)) == 2
 
 
 async def test_session_is_decrypted_only_for_the_client(s, maker, settings, bus, factory, notifier):
     d = await make_driver(s, settings)
     acc = await make_account(s, settings, d, groups=1)
-    assert SESSION_PLAIN not in acc.session_encrypted      # stored only as a Fernet token
+    assert SESSION_PLAIN not in acc.session_encrypted  # stored only as a Fernet token
     await sched(maker, settings, bus, factory, notifier).tick(T0)
     assert factory.clients[0].session == SESSION_PLAIN and factory.clients[0].connected
 
 
 # ------------------------------------------------------------------ consent / plan / template (negatives)
+
 
 async def test_no_post_before_consent(s, maker, settings, bus, factory, notifier):
     d = await make_driver(s, settings)
@@ -91,7 +98,9 @@ async def test_corrupt_template_does_not_crash_or_post(s, maker, settings, bus, 
     assert await sched(maker, settings, bus, factory, notifier).tick(T0) == 0
 
 
-@pytest.mark.parametrize("status", [UserbotStatus.NEEDS_LOGIN, UserbotStatus.PAUSED, UserbotStatus.STOPPED])
+@pytest.mark.parametrize(
+    "status", [UserbotStatus.NEEDS_LOGIN, UserbotStatus.PAUSED, UserbotStatus.STOPPED]
+)
 async def test_only_connected_accounts_post(s, maker, settings, bus, factory, notifier, status):
     d = await make_driver(s, settings)
     await make_account(s, settings, d, status=status)
@@ -108,7 +117,9 @@ async def test_account_without_session_never_posts(s, maker, settings, bus, fact
 
 
 @pytest.mark.parametrize("plan,subscribed", [(None, True), (Plan.BASIC, True), (Plan.PRO, False)])
-async def test_plan_without_autopost_never_posts(s, maker, paid_settings, bus, factory, notifier, plan, subscribed):
+async def test_plan_without_autopost_never_posts(
+    s, maker, paid_settings, bus, factory, notifier, plan, subscribed
+):
     # trial (no plan yet) = Basic; Basic has no auto-post; an expired Pro subscription has no plan at all
     d = await make_driver(s, paid_settings, plan=plan, subscribed=subscribed)
     await make_account(s, paid_settings, d, groups=3)
@@ -125,7 +136,9 @@ async def test_pro_posts_at_most_15_groups(s, maker, paid_settings, bus, factory
     assert len({c for c, _ in factory.sent}) == 15 and len(factory.sent) == 15
 
 
-async def test_business_and_free_period_have_no_group_limit(s, maker, settings, paid_settings, bus, factory, notifier):
+async def test_business_and_free_period_have_no_group_limit(
+    s, maker, settings, paid_settings, bus, factory, notifier
+):
     d = await make_driver(s, paid_settings, plan=Plan.BUSINESS)
     await make_account(s, paid_settings, d, groups=20)
     sc = sched(maker, paid_settings, bus, factory, notifier)
@@ -150,23 +163,24 @@ async def test_disabled_groups_are_skipped(s, maker, settings, bus, factory, not
 
 # ------------------------------------------------------------------ interval / jitter (decision 48)
 
+
 async def test_interval_default_45_minutes(s, maker, settings, bus, factory, notifier):
     d = await make_driver(s, settings)
     await make_account(s, settings, d, groups=1)
     sc = sched(maker, settings, bus, factory, notifier)
     assert await sc.tick(T0) == 1
-    assert await sc.tick(T0 + timedelta(minutes=44, seconds=59)) == 0       # too early: negative
+    assert await sc.tick(T0 + timedelta(minutes=44, seconds=59)) == 0  # too early: negative
     assert await sc.tick(T0 + timedelta(minutes=45)) == 1
 
 
 async def test_jitter_delays_the_next_post(s, maker, settings, bus, factory, notifier):
     d = await make_driver(s, settings)
     await make_account(s, settings, d, groups=1)
-    sc = sched(maker, settings, bus, factory, notifier, rng=MaxRng())       # jitter = full 15 minutes
-    assert await sc.tick(T0) == 0                                            # first seen: waits its jitter
+    sc = sched(maker, settings, bus, factory, notifier, rng=MaxRng())  # jitter = full 15 minutes
+    assert await sc.tick(T0) == 0  # first seen: waits its jitter
     first = T0 + timedelta(minutes=15)
     assert await sc.tick(first) == 1
-    assert await sc.tick(first + timedelta(minutes=45)) == 0                 # interval over, jitter not yet
+    assert await sc.tick(first + timedelta(minutes=45)) == 0  # interval over, jitter not yet
     assert await sc.tick(first + timedelta(minutes=60)) == 1
 
 
@@ -179,16 +193,22 @@ async def test_first_post_waits_for_its_jitter(s, maker, settings, bus, factory,
     assert await sc.tick(T0 + timedelta(minutes=15)) == 1
 
 
-async def test_interval_below_minimum_without_acknowledgement_is_ignored(s, maker, settings, bus, factory, notifier):
+async def test_interval_below_minimum_without_acknowledgement_is_ignored(
+    s, maker, settings, bus, factory, notifier
+):
     d = await make_driver(s, settings)
-    await make_account(s, settings, d, groups=1, interval=10, risk=False)    # 10 stored, but no risk acknowledgement
+    await make_account(
+        s, settings, d, groups=1, interval=10, risk=False
+    )  # 10 stored, but no risk acknowledgement
     sc = sched(maker, settings, bus, factory, notifier)
     assert await sc.tick(T0) == 1
-    assert await sc.tick(T0 + timedelta(minutes=10)) == 0                    # still held back to 45
+    assert await sc.tick(T0 + timedelta(minutes=10)) == 0  # still held back to 45
     assert await sc.tick(T0 + timedelta(minutes=45)) == 1
 
 
-async def test_interval_below_minimum_with_acknowledgement_is_honoured(s, maker, settings, bus, factory, notifier):
+async def test_interval_below_minimum_with_acknowledgement_is_honoured(
+    s, maker, settings, bus, factory, notifier
+):
     d = await make_driver(s, settings)
     await make_account(s, settings, d, groups=1, interval=10, risk=True)
     sc = sched(maker, settings, bus, factory, notifier)
@@ -215,12 +235,15 @@ async def test_daily_cap(s, maker, settings, bus, factory, notifier):
     now = utcnow()
     for _ in range(6):
         await sc.tick(now)
-    assert len(factory.sent) == 2                                            # the cap stops the third group
+    assert len(factory.sent) == 2  # the cap stops the third group
 
 
 # ------------------------------------------------------------------ FloodWait (decision 8)
 
-async def test_flood_wait_sets_state_notifies_and_never_retries(s, maker, settings, bus, factory, notifier):
+
+async def test_flood_wait_sets_state_notifies_and_never_retries(
+    s, maker, settings, bus, factory, notifier
+):
     d = await make_driver(s, settings)
     acc = await make_account(s, settings, d, groups=2)
     factory.send_error = tg.FloodWaitError(request=None, capture=120)
@@ -228,28 +251,32 @@ async def test_flood_wait_sets_state_notifies_and_never_retries(s, maker, settin
     assert await sc.tick(T0) == 0
     a = await reload(maker, acc.id)
     assert a.status == UserbotStatus.FLOOD_WAIT and a.flood_until == T0 + timedelta(seconds=120)
-    assert factory.send_calls == 1                                           # exactly one attempt, no retry loop
+    assert factory.send_calls == 1  # exactly one attempt, no retry loop
     assert len(notifier.messages) == 1
     failed = await posts(maker, PostStatus.FAILED)
     assert len(failed) == 1 and failed[0].error == "flood_wait:120"
-    assert bus.published == []                                               # flood wait is temporary: no stop event
+    assert bus.published == []  # flood wait is temporary: no stop event
 
 
-async def test_nothing_is_sent_during_flood_wait_then_it_resumes(s, maker, settings, bus, factory, notifier):
+async def test_nothing_is_sent_during_flood_wait_then_it_resumes(
+    s, maker, settings, bus, factory, notifier
+):
     d = await make_driver(s, settings)
     acc = await make_account(s, settings, d, groups=1)
     factory.send_error = tg.FloodWaitError(request=None, capture=600)
     sc = sched(maker, settings, bus, factory, notifier)
     await sc.tick(T0)
-    factory.send_error = None                                                # Telegram would accept now - still wait
+    factory.send_error = None  # Telegram would accept now - still wait
     for minutes in (0, 1, 5, 9):
         assert await sc.tick(T0 + timedelta(minutes=minutes)) == 0
     assert factory.send_calls == 1 and factory.sent == []
-    assert await sc.tick(T0 + timedelta(seconds=601)) == 1                   # wait over: back to connected
+    assert await sc.tick(T0 + timedelta(seconds=601)) == 1  # wait over: back to connected
     assert (await reload(maker, acc.id)).status == UserbotStatus.CONNECTED
 
 
-async def test_flood_wait_on_one_group_blocks_the_whole_account(s, maker, settings, bus, factory, notifier):
+async def test_flood_wait_on_one_group_blocks_the_whole_account(
+    s, maker, settings, bus, factory, notifier
+):
     d = await make_driver(s, settings)
     await make_account(s, settings, d, groups=3)
     factory.send_errors = {-1001: tg.FloodWaitError(request=None, capture=60)}
@@ -259,7 +286,9 @@ async def test_flood_wait_on_one_group_blocks_the_whole_account(s, maker, settin
     assert factory.send_calls == 1 and factory.sent == []
 
 
-async def test_premium_flood_wait_is_treated_like_flood_wait(s, maker, settings, bus, factory, notifier):
+async def test_premium_flood_wait_is_treated_like_flood_wait(
+    s, maker, settings, bus, factory, notifier
+):
     d = await make_driver(s, settings)
     acc = await make_account(s, settings, d, groups=1)
     factory.send_error = tg.FloodPremiumWaitError(request=None, capture=30)
@@ -268,6 +297,7 @@ async def test_premium_flood_wait_is_treated_like_flood_wait(s, maker, settings,
 
 
 # ------------------------------------------------------------------ PeerFlood / bans / dead session
+
 
 async def test_peer_flood_stops_the_account_for_good(s, maker, settings, bus, factory, notifier):
     d = await make_driver(s, settings)
@@ -292,9 +322,18 @@ async def test_peer_flood_stops_the_account_for_good(s, maker, settings, bus, fa
         assert ei.value.code == "needs_login"
 
 
-@pytest.mark.parametrize("error", [tg.AuthKeyUnregisteredError(request=None), tg.UserDeactivatedError(request=None),
-                                   tg.UserDeactivatedBanError(request=None), tg.SessionRevokedError(request=None)])
-async def test_dead_session_stops_account_and_drops_session(s, maker, settings, bus, factory, notifier, error):
+@pytest.mark.parametrize(
+    "error",
+    [
+        tg.AuthKeyUnregisteredError(request=None),
+        tg.UserDeactivatedError(request=None),
+        tg.UserDeactivatedBanError(request=None),
+        tg.SessionRevokedError(request=None),
+    ],
+)
+async def test_dead_session_stops_account_and_drops_session(
+    s, maker, settings, bus, factory, notifier, error
+):
     d = await make_driver(s, settings)
     acc = await make_account(s, settings, d, groups=1)
     factory.send_error = error
@@ -313,26 +352,32 @@ async def test_unauthorized_client_stops_account(s, maker, settings, bus, factor
     assert a.status == UserbotStatus.STOPPED and factory.send_calls == 0
 
 
-@pytest.mark.parametrize("error", [tg.ChatWriteForbiddenError(request=None), tg.UserBannedInChannelError(request=None)])
+@pytest.mark.parametrize(
+    "error", [tg.ChatWriteForbiddenError(request=None), tg.UserBannedInChannelError(request=None)]
+)
 async def test_group_ban_stops_only_that_group(s, maker, settings, bus, factory, notifier, error):
     d = await make_driver(s, settings)
     acc = await make_account(s, settings, d, groups=2)
     factory.send_errors = {-1001: error}
     sc = sched(maker, settings, bus, factory, notifier)
-    await sc.tick(T0)                                                        # group 1 fails -> disabled
-    await sc.tick(T0)                                                        # group 2 posts
+    await sc.tick(T0)  # group 1 fails -> disabled
+    await sc.tick(T0)  # group 2 posts
     for _ in range(3):
         await sc.tick(T0 + timedelta(hours=3))
     a = await reload(maker, acc.id)
-    assert a.status == UserbotStatus.CONNECTED                               # the account itself keeps working
+    assert a.status == UserbotStatus.CONNECTED  # the account itself keeps working
     async with maker() as s2:
-        groups = (await s2.execute(select(UserbotAccount).where(UserbotAccount.id == acc.id))).scalar_one()
+        groups = (
+            await s2.execute(select(UserbotAccount).where(UserbotAccount.id == acc.id))
+        ).scalar_one()
         await s2.refresh(groups, ["groups"])
         by = {g.chat_id: g.enabled for g in groups.groups}
     assert by == {-1001: False, -1002: True}
-    assert all(c == -1002 for c, _ in factory.sent)                          # never tried the banned group again
+    assert all(c == -1002 for c, _ in factory.sent)  # never tried the banned group again
     assert factory.send_calls == 1 + len(factory.sent)
-    assert any(isinstance(e, UserbotStopped) and e.reason.startswith("group:-1001:") for e in bus.published)
+    assert any(
+        isinstance(e, UserbotStopped) and e.reason.startswith("group:-1001:") for e in bus.published
+    )
     assert "Guruh 1" in notifier.messages[0][1]
 
 
@@ -343,7 +388,7 @@ async def test_unknown_error_is_not_retried_in_a_loop(s, maker, settings, bus, f
     sc = sched(maker, settings, bus, factory, notifier)
     for _ in range(5):
         await sc.tick(T0)
-    assert factory.send_calls == 1                                           # backed off for the full interval
+    assert factory.send_calls == 1  # backed off for the full interval
     assert await sc.tick(T0 + timedelta(minutes=46)) == 0
     assert factory.send_calls == 2
     assert all(p.status == PostStatus.FAILED for p in await posts(maker))
@@ -361,7 +406,9 @@ async def test_slow_mode_backs_off_that_group_only(s, maker, settings, bus, fact
     assert (await reload(maker, acc.id)).status == UserbotStatus.CONNECTED
 
 
-async def test_wrong_encryption_key_stops_account_without_leaking(s, maker, settings, bus, factory, notifier, caplog):
+async def test_wrong_encryption_key_stops_account_without_leaking(
+    s, maker, settings, bus, factory, notifier, caplog
+):
     d = await make_driver(s, settings)
     acc = await make_account(s, settings, d, groups=1)
     other = settings.model_copy(update={"userbot_encryption_key": crypto.generate_key()})
@@ -373,7 +420,10 @@ async def test_wrong_encryption_key_stops_account_without_leaking(s, maker, sett
 
 # ------------------------------------------------------------------ pause / disconnect / logging
 
-async def test_paused_account_disconnects_its_client_and_stays_silent(s, maker, settings, bus, factory, notifier):
+
+async def test_paused_account_disconnects_its_client_and_stays_silent(
+    s, maker, settings, bus, factory, notifier
+):
     d = await make_driver(s, settings)
     acc = await make_account(s, settings, d, groups=1)
     sc = sched(maker, settings, bus, factory, notifier)

@@ -3,6 +3,7 @@
 Deliberately NOT a conftest.py: packages/core/tests does `from conftest import ...`, which resolves to whichever
 conftest.py was imported first, so a second conftest.py anywhere in the suite would break it. Test modules import
 these fixtures with `from userbot_fixtures import *`."""
+
 from datetime import date, timedelta
 
 import pytest
@@ -42,9 +43,14 @@ async def s(maker):
 @pytest.fixture
 def settings(key):
     """Free period: everyone is Business (decision 44)."""
-    return Settings(database_url="sqlite+aiosqlite:///:memory:", bot_token="123456:TEST", bot_username="tulporgobot",
-                    free_period_until=date.today() + timedelta(days=30), userbot_encryption_key=key,
-                    admin_ids=[])
+    return Settings(
+        database_url="sqlite+aiosqlite:///:memory:",
+        bot_token="123456:TEST",
+        bot_username="tulporgobot",
+        free_period_until=date.today() + timedelta(days=30),
+        userbot_encryption_key=key,
+        admin_ids=[],
+    )
 
 
 @pytest.fixture
@@ -70,4 +76,4 @@ def notifier():
     return FakeNotifier()
 
 
-__all__ = ["key", "engine", "maker", "s", "settings", "paid_settings", "bus", "factory", "notifier"]
+__all__ = ["bus", "engine", "factory", "key", "maker", "notifier", "paid_settings", "s", "settings"]

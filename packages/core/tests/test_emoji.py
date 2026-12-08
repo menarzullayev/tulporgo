@@ -4,7 +4,10 @@ from tulporgo_core.emoji import decorate
 def test_decorate_wraps_known_and_keeps_unknown():
     m = {"🚕": "111", "1️⃣": "222"}
     out = decorate("1️⃣ Taksi 🚕 va 🙂", m)
-    assert '<tg-emoji emoji-id="222">1️⃣</tg-emoji>' in out and '<tg-emoji emoji-id="111">🚕</tg-emoji>' in out
+    assert (
+        '<tg-emoji emoji-id="222">1️⃣</tg-emoji>' in out
+        and '<tg-emoji emoji-id="111">🚕</tg-emoji>' in out
+    )
     assert "🙂" in out and out.count("tg-emoji emoji-id") == 2
 
 

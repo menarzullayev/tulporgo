@@ -6,6 +6,7 @@
 
 The database URL comes from TULPORGO_DATABASE_URL (Settings) unless --url is given.
 """
+
 import argparse
 import asyncio
 import sys
@@ -50,7 +51,9 @@ async def current_revision(url: str) -> str | None:
     engine = make_engine(url)
     try:
         async with engine.connect() as conn:
-            return await conn.run_sync(lambda c: MigrationContext.configure(c).get_current_revision())
+            return await conn.run_sync(
+                lambda c: MigrationContext.configure(c).get_current_revision()
+            )
     finally:
         await engine.dispose()
 
@@ -62,7 +65,7 @@ def head_revision(url: str) -> str | None:
 def check(url: str) -> tuple[bool, str]:
     try:
         current = asyncio.run(current_revision(url))
-    except Exception as e:  # noqa: BLE001 — any connection error means "not healthy"
+    except Exception as e:
         return False, f"database unreachable: {type(e).__name__}"
     head = head_revision(url)
     if current != head:

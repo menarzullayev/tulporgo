@@ -1,4 +1,5 @@
 """Driver onboarding (decision 12: phone + car → can work; documents → "Tasdiqlangan" badge)."""
+
 import re
 
 from sqlalchemy import select
@@ -13,7 +14,9 @@ from ..models import Driver, User
 from . import billing, referral
 from .users import ensure_referral_code
 
-PLATE = re.compile(r"^(\d{2})([A-Z]\d{3}[A-Z]{2}|\d{3}[A-Z]{3})$")      # 01A123BC (private) | 01123ABC (company)
+PLATE = re.compile(
+    r"^(\d{2})([A-Z]\d{3}[A-Z]{2}|\d{3}[A-Z]{3})$"
+)  # 01A123BC (private) | 01123ABC (company)
 
 
 def normalize_plate(plate: str) -> str:
@@ -27,9 +30,20 @@ async def get_driver(s: AsyncSession, user: User) -> Driver | None:
     return (await s.execute(select(Driver).where(Driver.user_id == user.id))).scalar_one_or_none()
 
 
-async def register_driver(s: AsyncSession, user: User, settings: Settings, *, car_make: str, car_color: str,
-                          car_plate: str, seats: int = 4, car_photo_file_id: str | None = None,
-                          home_place_id: int | None = None, referral_code: str | None = None, bus=None) -> Driver:
+async def register_driver(
+    s: AsyncSession,
+    user: User,
+    settings: Settings,
+    *,
+    car_make: str,
+    car_color: str,
+    car_plate: str,
+    seats: int = 4,
+    car_photo_file_id: str | None = None,
+    home_place_id: int | None = None,
+    referral_code: str | None = None,
+    bus=None,
+) -> Driver:
     if user.is_blocked:
         raise Forbidden("blocked")
     if not user.phone:
@@ -41,11 +55,18 @@ async def register_driver(s: AsyncSession, user: User, settings: Settings, *, ca
     plate = normalize_plate(car_plate)
     if (await s.execute(select(Driver.id).where(Driver.car_plate == plate))).first():
         raise Conflict("plate_taken")
-    d = Driver(user_id=user.id, car_make=car_make.strip()[:64], car_color=car_color.strip()[:32], car_plate=plate,
-               seats=seats, car_photo_file_id=car_photo_file_id, home_place_id=home_place_id,
-               status=DriverStatus.ACTIVE)
-    d.user = user                                          # bind now: no lazy load later in async code
-    billing.extend(d, settings.trial_days)                 # 7-day trial (decision 10)
+    d = Driver(
+        user_id=user.id,
+        car_make=car_make.strip()[:64],
+        car_color=car_color.strip()[:32],
+        car_plate=plate,
+        seats=seats,
+        car_photo_file_id=car_photo_file_id,
+        home_place_id=home_place_id,
+        status=DriverStatus.ACTIVE,
+    )
+    d.user = user  # bind now: no lazy load later in async code
+    billing.extend(d, settings.trial_days)  # 7-day trial (decision 10)
     s.add(d)
     await ensure_referral_code(s, user)
     if referral_code:
@@ -56,14 +77,18 @@ async def register_driver(s: AsyncSession, user: User, settings: Settings, *, ca
     return d
 
 
-async def submit_documents(s: AsyncSession, driver: Driver, license_file_id: str, techpass_file_id: str) -> Driver:
+async def submit_documents(
+    s: AsyncSession, driver: Driver, license_file_id: str, techpass_file_id: str
+) -> Driver:
     if not license_file_id or not techpass_file_id:
         raise Invalid("documents_required")
     driver.license_file_id, driver.techpass_file_id = license_file_id, techpass_file_id
     return driver
 
 
-async def verify(s: AsyncSession, admin: User, driver: Driver, settings: Settings, bus=None) -> Driver:
+async def verify(
+    s: AsyncSession, admin: User, driver: Driver, settings: Settings, bus=None
+) -> Driver:
     if not admin.is_admin:
         raise Forbidden("admin_only")
     if not (driver.license_file_id and driver.techpass_file_id):

@@ -4,6 +4,7 @@ Loads the connected accounts every tick (new logins, pauses and "Hisobni uzish" 
 each account with its own Telethon session (device model "TulporGo (driver)"), listens for `UserbotStopped` /
 `PaymentConfirmed` events and shuts down gracefully. Sessions are decrypted only in memory.
 """
+
 import asyncio
 import contextlib
 import logging
@@ -26,7 +27,13 @@ log = logging.getLogger(__name__)
 
 
 class Worker:
-    def __init__(self, scheduler: Scheduler, bus, tick_seconds: float = TICK_SECONDS, reader: Reader | None = None) -> None:
+    def __init__(
+        self,
+        scheduler: Scheduler,
+        bus,
+        tick_seconds: float = TICK_SECONDS,
+        reader: Reader | None = None,
+    ) -> None:
         self.scheduler = scheduler
         self.reader = reader
         self.bus = bus
@@ -37,28 +44,33 @@ class Worker:
         bus.subscribe(PaymentConfirmed, self._on_plan_change)
 
     async def _on_stopped(self, event: UserbotStopped) -> None:
-        await self.scheduler.forget(event.account_id)             # idempotent: forgetting twice is a no-op
+        await self.scheduler.forget(event.account_id)  # idempotent: forgetting twice is a no-op
         self.wake.set()
 
     async def _on_plan_change(self, _event: PaymentConfirmed) -> None:
-        self.wake.set()                                           # plan limits are re-read at the next tick
+        self.wake.set()  # plan limits are re-read at the next tick
 
     async def run(self) -> None:
         try:
             while not self.stop.is_set():
                 try:
                     await self.scheduler.tick()
-                except Exception:                                  # noqa: BLE001 - the loop must survive
+                except Exception:
                     log.exception("tick failed")
                 if self.reader is not None:
                     try:
-                        await self.reader.refresh()                # decision 73: who reads which group, old cards
-                    except Exception:                              # noqa: BLE001
+                        await self.reader.refresh()  # decision 73: who reads which group, old cards
+                    except Exception:
                         log.exception("reader refresh failed")
                 self.wake.clear()
-                waiters = [asyncio.ensure_future(self.stop.wait()), asyncio.ensure_future(self.wake.wait())]
+                waiters = [
+                    asyncio.ensure_future(self.stop.wait()),
+                    asyncio.ensure_future(self.wake.wait()),
+                ]
                 try:
-                    await asyncio.wait(waiters, timeout=self.tick_seconds, return_when=asyncio.FIRST_COMPLETED)
+                    await asyncio.wait(
+                        waiters, timeout=self.tick_seconds, return_when=asyncio.FIRST_COMPLETED
+                    )
                 finally:
                     for w in waiters:
                         w.cancel()
@@ -68,10 +80,20 @@ class Worker:
             await self.scheduler.close()
 
 
-def build_worker(settings: Settings, maker, bus, factory: ClientFactory, notifier: Notifier,
-                 sender: CardSender | None = None) -> Worker:
+def build_worker(
+    settings: Settings,
+    maker,
+    bus,
+    factory: ClientFactory,
+    notifier: Notifier,
+    sender: CardSender | None = None,
+) -> Worker:
     scheduler = Scheduler(maker, settings, bus, factory, notifier)
-    reader = Reader(maker, settings, scheduler.client_for, scheduler.live_client, sender) if sender else None
+    reader = (
+        Reader(maker, settings, scheduler.client_for, scheduler.live_client, sender)
+        if sender
+        else None
+    )
     return Worker(scheduler, bus, reader=reader)
 
 
@@ -79,17 +101,22 @@ async def run() -> None:
     logging.basicConfig(level=logging.INFO)
     settings = get_settings()
     maker = make_sessionmaker(make_engine(settings.database_url))
-    bus: InMemoryBus                                               # RedisBus is a subclass
+    bus: InMemoryBus  # RedisBus is a subclass
     if settings.redis_url:
         import redis.asyncio as redis
+
         bus = RedisBus(redis.from_url(settings.redis_url))
     else:
         bus = InMemoryBus()
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-    worker = build_worker(settings, maker, bus, make_telethon_factory(), BotNotifier(bot), BotCardSender(bot))
+    worker = build_worker(
+        settings, maker, bus, make_telethon_factory(), BotNotifier(bot), BotCardSender(bot)
+    )
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
-        with contextlib.suppress(NotImplementedError):             # Windows: Ctrl+C raises KeyboardInterrupt instead
+        with contextlib.suppress(
+            NotImplementedError
+        ):  # Windows: Ctrl+C raises KeyboardInterrupt instead
             loop.add_signal_handler(sig, worker.stop.set)
     listener = asyncio.create_task(bus.listen(worker.stop)) if isinstance(bus, RedisBus) else None
     try:

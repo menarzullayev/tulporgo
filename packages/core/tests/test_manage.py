@@ -1,4 +1,5 @@
 """Operations CLI: migrate, seed-places (idempotent) and the health check used after a deploy."""
+
 import os
 
 import pytest
@@ -7,13 +8,18 @@ from tulporgo_core import manage
 
 
 def _url(tmp_path):
-    return os.environ.get("TULPORGO_TEST_DATABASE_URL") or f"sqlite+aiosqlite:///{(tmp_path / 'ops.db').as_posix()}"
+    return (
+        os.environ.get("TULPORGO_TEST_DATABASE_URL")
+        or f"sqlite+aiosqlite:///{(tmp_path / 'ops.db').as_posix()}"
+    )
 
 
 @pytest.fixture
 def url(tmp_path):
     u = _url(tmp_path)
-    command.downgrade(manage.alembic_config(u), "base")      # clean slate on a shared PostgreSQL/MySQL test DB
+    command.downgrade(
+        manage.alembic_config(u), "base"
+    )  # clean slate on a shared PostgreSQL/MySQL test DB
     yield u
     command.downgrade(manage.alembic_config(u), "base")
 
@@ -38,8 +44,8 @@ def test_seed_places_is_idempotent(url, capsys):
     assert manage.main(["seed-places", "--url", url]) == 0
     second = capsys.readouterr().out
     n = int(first.split()[1])
-    assert n > 1000                                           # regions + districts + Samarqand mahallas
-    assert first == second                                    # second run adds nothing
+    assert n > 1000  # regions + districts + Samarqand mahallas
+    assert first == second  # second run adds nothing
 
 
 def test_check_unreachable_database(tmp_path, capsys):

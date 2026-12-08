@@ -4,6 +4,7 @@ The bot calls `setup_jobs(bot, maker, settings)` once at start-up (optionally `b
 payments confirmed in other processes, e.g. Click/Payme callbacks handled by the API). The handle it returns can be
 used with or without `await`.
 """
+
 import asyncio
 import logging
 from datetime import datetime, timedelta
@@ -19,8 +20,10 @@ from tulporgo_core.services import billing
 
 log = logging.getLogger(__name__)
 REMIND_BEFORE = timedelta(days=3)
-CHECK_EVERY = 3600                       # seconds
-_SENT: set[tuple[int, str]] = set()      # (driver_id, subscription_until) already reminded in this process
+CHECK_EVERY = 3600  # seconds
+_SENT: set[tuple[int, str]] = (
+    set()
+)  # (driver_id, subscription_until) already reminded in this process
 
 
 class JobsHandle:
@@ -34,34 +37,53 @@ class JobsHandle:
     def __await__(self):
         async def _done():
             return self
+
         return _done().__await__()
 
 
-async def run_reminders(bot, maker, settings: Settings, now: datetime | None = None,
-                        sent: set[tuple[int, str]] | None = None) -> int:
+async def run_reminders(
+    bot,
+    maker,
+    settings: Settings,
+    now: datetime | None = None,
+    sent: set[tuple[int, str]] | None = None,
+) -> int:
     """Message drivers whose paid/trial period ends within 3 days. Never during the free period (nothing to renew).
     Dedupe is per (driver, expiry) in memory: a restart can repeat a reminder once, never spam it."""
     from . import bot as botmod
+
     now = now or utcnow()
     sent = _SENT if sent is None else sent
     if billing.in_free_period(settings, now.date()):
         return 0
     count = 0
     async with session_scope(maker) as s:
-        drivers = (await s.execute(select(Driver).where(Driver.subscription_until > now,
-                                                        Driver.subscription_until <= now + REMIND_BEFORE))
-                   ).scalars().all()
+        drivers = (
+            (
+                await s.execute(
+                    select(Driver).where(
+                        Driver.subscription_until > now,
+                        Driver.subscription_until <= now + REMIND_BEFORE,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
         for d in drivers:
             until = d.subscription_until
-            if until is None:                              # the query filters on it; None cannot occur
+            if until is None:  # the query filters on it; None cannot occur
                 continue
             key = (d.id, until.isoformat())
             if key in sent:
                 continue
             lg = lang_of(d.user.lang)
-            markup = botmod.kb([[botmod.btn(t("pay.btn.renew", lg), data="pay:home", style="primary")]])
-            if await botmod._send(bot, d.user.tg_id, t("pay.reminder", lg, date=botmod.fmt_date(until)),
-                                  markup):
+            markup = botmod.kb(
+                [[botmod.btn(t("pay.btn.renew", lg), data="pay:home", style="primary")]]
+            )
+            if await botmod._send(
+                bot, d.user.tg_id, t("pay.reminder", lg, date=botmod.fmt_date(until)), markup
+            ):
                 sent.add(key)
                 count += 1
     return count
@@ -69,10 +91,12 @@ async def run_reminders(bot, maker, settings: Settings, now: datetime | None = N
 
 def setup_jobs(bot, maker, settings: Settings, bus=None) -> JobsHandle:
     from . import bot as botmod
+
     botmod.STATE["maker"] = maker
     tasks: list[asyncio.Task] = []
 
     if bus is not None:
+
         async def notify_when_committed(payment_id: int) -> None:
             # events are published before the publisher's transaction commits: wait until the payment is visible
             for delay in (0, 0.5, 1, 2, 4):
@@ -87,6 +111,7 @@ def setup_jobs(bot, maker, settings: Settings, bus=None) -> JobsHandle:
             task = asyncio.get_running_loop().create_task(notify_when_committed(event.payment_id))
             botmod.PENDING.add(task)
             task.add_done_callback(botmod.PENDING.discard)
+
         bus.subscribe(PaymentConfirmed, on_paid)
 
     async def loop() -> None:

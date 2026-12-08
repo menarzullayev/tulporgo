@@ -7,6 +7,7 @@
 - Duplicates (the same request posted in several groups) within 30 minutes are one event.
 Nothing here stores the group message.
 """
+
 import hashlib
 import re
 from collections.abc import Callable, Sequence
@@ -25,16 +26,19 @@ from .billing import PlanInfo, effective_plan
 
 UZT = timezone(timedelta(hours=5))
 READ_CONSENT_VERSION = 2
-OTHERS_DELAY = timedelta(seconds=60)          # decision 73: Biznes first, everybody else 60 s later
+OTHERS_DELAY = timedelta(seconds=60)  # decision 73: Biznes first, everybody else 60 s later
 DEDUPE_WINDOW = timedelta(minutes=30)
 CARD_TTL = timedelta(hours=2)
-GONE_TTL = timedelta(minutes=10)               # decision 75: the passenger deleted the request -> marked, then deleted
+GONE_TTL = timedelta(
+    minutes=10
+)  # decision 75: the passenger deleted the request -> marked, then deleted
 MEMBER_STATUSES = (UserbotStatus.CONNECTED, UserbotStatus.PAUSED, UserbotStatus.FLOOD_WAIT)
 
-AreaOf = Callable[[int], int | None]           # place id -> district/city id (PlaceRef.area)
+AreaOf = Callable[[int], int | None]  # place id -> district/city id (PlaceRef.area)
 
 
 # ---------- matching ----------
+
 
 def _hm(value: str | None) -> time | None:
     if not value:
@@ -47,10 +51,18 @@ def _in_window(t: time, start: time | None, end: time | None) -> bool:
     if start is None and end is None:
         return True
     start, end = start or time(0, 0), end or time(23, 59)
-    return start <= t <= end if start <= end else (t >= start or t <= end)        # 22:00–02:00 crosses midnight
+    return (
+        start <= t <= end if start <= end else (t >= start or t <= end)
+    )  # 22:00–02:00 crosses midnight
 
 
-def _on_corridor(frm: int | None, to: int | None, a: int | None, b: int | None, corridors: Sequence[Sequence[int]]) -> bool:
+def _on_corridor(
+    frm: int | None,
+    to: int | None,
+    a: int | None,
+    b: int | None,
+    corridors: Sequence[Sequence[int]],
+) -> bool:
     """Request a→b lies on the filter route frm→to along some corridor, same direction (both ends known)."""
     if frm is None or to is None or a is None or b is None:
         return False
@@ -66,7 +78,9 @@ def _on_corridor(frm: int | None, to: int | None, a: int | None, b: int | None, 
     return False
 
 
-def route_matches(routes: list, det: Detection, area_of: AreaOf, corridors: Sequence[Sequence[int]] = ()) -> bool:
+def route_matches(
+    routes: list, det: Detection, area_of: AreaOf, corridors: Sequence[Sequence[int]] = ()
+) -> bool:
     if not routes:
         return True
     a = det.from_place.area if det.from_place else None
@@ -76,7 +90,11 @@ def route_matches(routes: list, det: Detection, area_of: AreaOf, corridors: Sequ
         to = area_of(r["to"]) if r.get("to") else None
         same_from = frm is None or a is None or frm == a
         same_to = to is None or b is None or to == b
-        anchored = (frm is not None and frm == a) or (to is not None and to == b) or (frm is None and to is None)
+        anchored = (
+            (frm is not None and frm == a)
+            or (to is not None and to == b)
+            or (frm is None and to is None)
+        )
         if same_from and same_to and anchored:
             return True
         if r.get("on_way") and _on_corridor(frm, to, a, b, corridors):
@@ -84,8 +102,14 @@ def route_matches(routes: list, det: Detection, area_of: AreaOf, corridors: Sequ
     return False
 
 
-def filter_matches(f: DriverFilter, det: Detection, chat_id: int, now: datetime, area_of: AreaOf,
-                   corridors: Sequence[Sequence[int]] = ()) -> bool:
+def filter_matches(
+    f: DriverFilter,
+    det: Detection,
+    chat_id: int,
+    now: datetime,
+    area_of: AreaOf,
+    corridors: Sequence[Sequence[int]] = (),
+) -> bool:
     """`now` and `det.depart_at` are naive UTC (project convention)."""
     if not f.enabled:
         return False
@@ -93,7 +117,7 @@ def filter_matches(f: DriverFilter, det: Detection, chat_id: int, now: datetime,
         return False
     if f.group_chat_ids and chat_id not in f.group_chat_ids:
         return False
-    if f.seats_min and det.seats < f.seats_min or f.seats_max and det.seats > f.seats_max:
+    if (f.seats_min and det.seats < f.seats_min) or (f.seats_max and det.seats > f.seats_max):
         return False
     if not route_matches(f.routes or [], det, area_of, corridors):
         return False
@@ -119,15 +143,34 @@ class Recipient:
     delay: timedelta
 
 
-async def recipients(s: AsyncSession, chat_id: int, det: Detection, settings: Settings, area_of: AreaOf,
-                     now: datetime, corridors: Sequence[Sequence[int]] = ()) -> list[Recipient]:
+async def recipients(
+    s: AsyncSession,
+    chat_id: int,
+    det: Detection,
+    settings: Settings,
+    area_of: AreaOf,
+    now: datetime,
+    corridors: Sequence[Sequence[int]] = (),
+) -> list[Recipient]:
     """Drivers who are members of `chat_id` (selected taxi group) and whose filter matches, Biznes first."""
-    rows = (await s.execute(
-        select(Driver).join(UserbotAccount, UserbotAccount.driver_id == Driver.id)
-        .join(UserbotGroup, UserbotGroup.account_id == UserbotAccount.id)
-        .where(UserbotGroup.chat_id == chat_id, UserbotGroup.enabled.is_(True),
-               UserbotAccount.status.in_(MEMBER_STATUSES), Driver.feed_paused.is_(False))
-    )).scalars().unique().all()
+    rows = (
+        (
+            await s.execute(
+                select(Driver)
+                .join(UserbotAccount, UserbotAccount.driver_id == Driver.id)
+                .join(UserbotGroup, UserbotGroup.account_id == UserbotAccount.id)
+                .where(
+                    UserbotGroup.chat_id == chat_id,
+                    UserbotGroup.enabled.is_(True),
+                    UserbotAccount.status.in_(MEMBER_STATUSES),
+                    Driver.feed_paused.is_(False),
+                )
+            )
+        )
+        .scalars()
+        .unique()
+        .all()
+    )
     out: list[Recipient] = []
     for d in rows:
         if d.user.is_blocked:
@@ -135,15 +178,29 @@ async def recipients(s: AsyncSession, chat_id: int, det: Detection, settings: Se
         plan = effective_plan(d, settings, now)
         if plan is None:
             continue
-        filters = (await s.execute(select(DriverFilter).where(DriverFilter.driver_id == d.id,
-                                                              DriverFilter.enabled.is_(True)))).scalars().all()
-        hit = next((f for f in filters if filter_matches(f, det, chat_id, now, area_of, corridors)), None)
+        filters = (
+            (
+                await s.execute(
+                    select(DriverFilter).where(
+                        DriverFilter.driver_id == d.id, DriverFilter.enabled.is_(True)
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        hit = next(
+            (f for f in filters if filter_matches(f, det, chat_id, now, area_of, corridors)), None
+        )
         if hit:
-            out.append(Recipient(d, plan, hit.name, timedelta(0) if plan.priority else OTHERS_DELAY))
+            out.append(
+                Recipient(d, plan, hit.name, timedelta(0) if plan.priority else OTHERS_DELAY)
+            )
     return sorted(out, key=lambda r: (r.delay, r.driver.id))
 
 
 # ---------- readers ----------
+
 
 async def wanted_groups(s: AsyncSession) -> set[int]:
     """Groups at least one driver with an enabled filter selected — the only groups that are ever read."""
@@ -152,8 +209,13 @@ async def wanted_groups(s: AsyncSession) -> set[int]:
         .join(UserbotAccount, UserbotGroup.account_id == UserbotAccount.id)
         .join(Driver, Driver.id == UserbotAccount.driver_id)
         .join(DriverFilter, DriverFilter.driver_id == Driver.id)
-        .where(UserbotGroup.enabled.is_(True), DriverFilter.enabled.is_(True), Driver.feed_paused.is_(False),
-               UserbotAccount.status.in_(MEMBER_STATUSES)))
+        .where(
+            UserbotGroup.enabled.is_(True),
+            DriverFilter.enabled.is_(True),
+            Driver.feed_paused.is_(False),
+            UserbotAccount.status.in_(MEMBER_STATUSES),
+        )
+    )
     out: set[int] = set()
     for row in rows:
         chat: int = row[0]
@@ -167,12 +229,17 @@ async def assign_readers(s: AsyncSession, now: datetime) -> dict[int, int]:
     """chat_id -> account_id. Keeps a working reader; otherwise picks the member account that already reads the most
     groups (fewer live connections). Drops readers of groups nobody wants any more."""
     wanted = await wanted_groups(s)
-    able = (await s.execute(
-        select(UserbotGroup.chat_id, UserbotAccount.id)
-        .join(UserbotAccount, UserbotGroup.account_id == UserbotAccount.id)
-        .where(UserbotAccount.status == UserbotStatus.CONNECTED,
-               UserbotAccount.consent_version >= READ_CONSENT_VERSION,
-               UserbotAccount.session_encrypted.is_not(None)))).all()
+    able = (
+        await s.execute(
+            select(UserbotGroup.chat_id, UserbotAccount.id)
+            .join(UserbotAccount, UserbotGroup.account_id == UserbotAccount.id)
+            .where(
+                UserbotAccount.status == UserbotStatus.CONNECTED,
+                UserbotAccount.consent_version >= READ_CONSENT_VERSION,
+                UserbotAccount.session_encrypted.is_not(None),
+            )
+        )
+    ).all()
     members: dict[int, set[int]] = {}
     for chat, acc in able:
         members.setdefault(chat, set()).add(acc)
@@ -199,6 +266,7 @@ async def assign_readers(s: AsyncSession, now: datetime) -> dict[int, int]:
 
 # ---------- duplicates ----------
 
+
 def _text_key(text: str) -> str:
     t = re.sub(r"[^a-z0-9]", "", to_latin(text))
     return hashlib.sha256(t.encode()).hexdigest()[:16]
@@ -209,7 +277,7 @@ class FeedEvent:
     key: str
     detection: Detection
     first_seen: datetime
-    links: list[tuple[int, int]] = field(default_factory=list)       # (chat_id, message_id)
+    links: list[tuple[int, int]] = field(default_factory=list)  # (chat_id, message_id)
 
 
 class Deduper:
@@ -229,8 +297,15 @@ class Deduper:
             out.append(f"r:{author_id}:{a}:{b}:{bucket}")
         return out
 
-    def add(self, author_id: int | None, det: Detection, text: str, chat_id: int, message_id: int,
-            now: datetime) -> tuple[bool, FeedEvent]:
+    def add(
+        self,
+        author_id: int | None,
+        det: Detection,
+        text: str,
+        chat_id: int,
+        message_id: int,
+        now: datetime,
+    ) -> tuple[bool, FeedEvent]:
         """(is_new, event). A duplicate adds its group link to the existing event."""
         self._events = {k: e for k, e in self._events.items() if now - e.first_seen < self.window}
         keys = self.keys(author_id, det, text)

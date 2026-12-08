@@ -1,4 +1,5 @@
 """Driver side: registration, document upload (-> Telegram file ids), the driver's own offers (decision 12)."""
+
 import logging
 
 from fastapi import APIRouter, Depends, File, Request, UploadFile
@@ -62,7 +63,9 @@ def sniff(data: bytes) -> tuple[str, str] | None:
     return None
 
 
-async def read_upload(f: UploadFile | None, name: str, required: bool = True) -> tuple[bytes, str, str] | None:
+async def read_upload(
+    f: UploadFile | None, name: str, required: bool = True
+) -> tuple[bytes, str, str] | None:
     if f is None or not f.filename:
         if required:
             raise Invalid("documents_required", f"{name} missing")
@@ -77,27 +80,47 @@ async def read_upload(f: UploadFile | None, name: str, required: bool = True) ->
 
 
 @router.post("", status_code=201)
-async def register(body: DriverIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session),
-                   settings: Settings = Depends(get_settings), bus=Depends(get_bus), out: Outbox = Depends(get_outbox)):
+async def register(
+    body: DriverIn,
+    user: User = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+    bus=Depends(get_bus),
+    out: Outbox = Depends(get_outbox),
+):
     if body.phone:
         await set_phone(s, user, body.phone)
     if body.home_place_id is not None and await s.get(Place, body.home_place_id) is None:
         raise NotFound("place_not_found")
     code = body.referral_code.strip() if body.referral_code else None
     code = code_from_start(code) if code and code.lower().startswith("ref_") else code
-    await drivers.register_driver(s, user, settings, car_make=body.car_make, car_color=body.car_color,
-                                  car_plate=body.car_plate, seats=body.seats, home_place_id=body.home_place_id,
-                                  referral_code=code, bus=out)
+    await drivers.register_driver(
+        s,
+        user,
+        settings,
+        car_make=body.car_make,
+        car_color=body.car_color,
+        car_plate=body.car_plate,
+        seats=body.seats,
+        home_place_id=body.home_place_id,
+        referral_code=code,
+        bus=out,
+    )
     await commit_and_publish(s, out, bus)
     return await me_view(s, user, settings)
 
 
 @router.post("/documents")
-async def upload_documents(request: Request, license_file: UploadFile | None = File(default=None, alias="license"),
-                           techpass_file: UploadFile | None = File(default=None, alias="techpass"),
-                           car_photo_file: UploadFile | None = File(default=None, alias="car_photo"), user: User = Depends(current_user),
-                           s: AsyncSession = Depends(get_session), settings: Settings = Depends(get_settings),
-                           uploader: TelegramUploader = Depends(get_uploader)):
+async def upload_documents(
+    request: Request,
+    license_file: UploadFile | None = File(default=None, alias="license"),
+    techpass_file: UploadFile | None = File(default=None, alias="techpass"),
+    car_photo_file: UploadFile | None = File(default=None, alias="car_photo"),
+    user: User = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+    uploader: TelegramUploader = Depends(get_uploader),
+):
     """Driving licence + vehicle registration (both required -> "Tasdiqlangan" badge after admin review), optional
     car photo. Each file is sent to the private storage chat (file ids are kept) and, when a documents key is
     configured, the licence and tech passport are also stored encrypted on our server (decision 57). Both copies or
@@ -109,21 +132,32 @@ async def upload_documents(request: Request, license_file: UploadFile | None = F
         raise Forbidden("not_a_driver")
     if not settings.storage_chat_id:
         raise NotConfigured("storage_not_configured")
-    lic, tp = await read_upload(license_file, "license"), await read_upload(techpass_file, "techpass")
+    lic, tp = (
+        await read_upload(license_file, "license"),
+        await read_upload(techpass_file, "techpass"),
+    )
     photo = await read_upload(car_photo_file, "car_photo", required=False)
     ids = {}
     for kind, item in (("license", lic), ("techpass", tp), ("car_photo", photo)):
         if item is None:
             continue
         data, ext, ctype = item
-        ids[kind] = await uploader.send_document(settings.storage_chat_id, f"{kind}-{d.id}.{ext}", data, ctype,
-                                                 caption=f"{kind} / driver #{d.id}")
+        ids[kind] = await uploader.send_document(
+            settings.storage_chat_id,
+            f"{kind}-{d.id}.{ext}",
+            data,
+            ctype,
+            caption=f"{kind} / driver #{d.id}",
+        )
     try:
         for kind, item in (("license", lic), ("techpass", tp)):
-            assert item is not None                          # both are required above
+            assert item is not None  # both are required above
             await documents.store(s, d, kind, item[0], item[2], settings)
     except Exception:
-        log.error("server copy of driver %s documents failed; the Telegram copy stays in the storage chat", d.id)
+        log.error(
+            "server copy of driver %s documents failed; the Telegram copy stays in the storage chat",
+            d.id,
+        )
         raise
     await drivers.submit_documents(s, d, ids["license"], ids["techpass"])
     if "car_photo" in ids:
@@ -136,15 +170,40 @@ async def driver_offers(user: User = Depends(current_user), s: AsyncSession = De
     d = await drivers.get_driver(s, user)
     if d is None:
         raise Forbidden("not_a_driver")
-    rows = (await s.execute(select(Offer, RideRequest).join(RideRequest, RideRequest.id == Offer.request_id)
-                            .where(Offer.driver_id == d.id).order_by(Offer.id.desc()).limit(30))).all()
+    rows = (
+        await s.execute(
+            select(Offer, RideRequest)
+            .join(RideRequest, RideRequest.id == Offer.request_id)
+            .where(Offer.driver_id == d.id)
+            .order_by(Offer.id.desc())
+            .limit(30)
+        )
+    ).all()
     trips = {}
     if rows:
-        trips = {t.offer_id: t.id for t in (await s.execute(
-            select(Trip).where(Trip.offer_id.in_([o.id for o, _ in rows])))).scalars()}
-    return {"items": [{
-        "id": o.id, "request_id": r.id, "status": o.status, "price": o.price, "counter_price": o.counter_price,
-        "message": o.message, "created_at": iso(o.created_at), "trip_id": trips.get(o.id),
-        "from_text": r.from_text, "to_text": r.to_text, "depart_at": to_local_iso(r.depart_at), "seats": r.seats,
-        "request_status": r.status,
-    } for o, r in rows]}
+        trips = {
+            t.offer_id: t.id
+            for t in (
+                await s.execute(select(Trip).where(Trip.offer_id.in_([o.id for o, _ in rows])))
+            ).scalars()
+        }
+    return {
+        "items": [
+            {
+                "id": o.id,
+                "request_id": r.id,
+                "status": o.status,
+                "price": o.price,
+                "counter_price": o.counter_price,
+                "message": o.message,
+                "created_at": iso(o.created_at),
+                "trip_id": trips.get(o.id),
+                "from_text": r.from_text,
+                "to_text": r.to_text,
+                "depart_at": to_local_iso(r.depart_at),
+                "seats": r.seats,
+                "request_status": r.status,
+            }
+            for o, r in rows
+        ]
+    }

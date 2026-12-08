@@ -7,12 +7,20 @@ from tulporgo_api.telegram_api import TelegramUploader, UploadFailed
 from tulporgo_core.events import DriverRegistered
 from tulporgo_core.models import Driver
 
-pytest_plugins = ["api_fixtures"]  # shared fixtures; a file named conftest.py would shadow the core one
+pytest_plugins = [
+    "api_fixtures"
+]  # shared fixtures; a file named conftest.py would shadow the core one
 
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 PDF = b"%PDF-1.7\n" + b"\x00" * 64
-BODY = {"phone": "+998 90 123 45 67", "car_make": "Cobalt", "car_color": "oq", "car_plate": "30 A 123 BC", "seats": 4}
+BODY = {
+    "phone": "+998 90 123 45 67",
+    "car_make": "Cobalt",
+    "car_color": "oq",
+    "car_plate": "30 A 123 BC",
+    "seats": 4,
+}
 
 
 def register(env, H, tg=7, **over):
@@ -27,6 +35,7 @@ def stored(env, driver_id):
     async def go(s):
         d = await s.get(Driver, driver_id)
         return d.license_file_id, d.techpass_file_id, d.car_photo_file_id
+
     return env.db(go)
 
 
@@ -56,9 +65,16 @@ def test_register_needs_a_phone(env, H):
     assert env.bus.published == []
 
 
-@pytest.mark.parametrize("over,code", [({"phone": "12345"}, "bad_phone"), ({"phone": "+7 999 123 45 67"}, "bad_phone"),
-                                       ({"car_plate": "ABC"}, None), ({"car_plate": "99 ZZ 999 99"}, "bad_plate"),
-                                       ({"home_place_id": 9999}, "place_not_found")])
+@pytest.mark.parametrize(
+    "over,code",
+    [
+        ({"phone": "12345"}, "bad_phone"),
+        ({"phone": "+7 999 123 45 67"}, "bad_phone"),
+        ({"car_plate": "ABC"}, None),
+        ({"car_plate": "99 ZZ 999 99"}, "bad_plate"),
+        ({"home_place_id": 9999}, "place_not_found"),
+    ],
+)
 def test_register_rejects_bad_input(env, H, over, code):
     res = register(env, H, **over)
     assert res.status_code in (404, 422)
@@ -92,32 +108,48 @@ def test_register_links_referral_code(env, H):
     async def referred(s):
         from sqlalchemy import select
         from tulporgo_core.models import User
+
         return (await s.execute(select(User).where(User.tg_id == 8))).scalar_one().referred_by_id
+
     assert env.db(referred) is not None
     # an unknown code is ignored, never an error
-    assert register(env, H, tg=9, car_plate="30 A 789 BC", referral_code="NOSUCH").status_code == 201
+    assert (
+        register(env, H, tg=9, car_plate="30 A 789 BC", referral_code="NOSUCH").status_code == 201
+    )
 
 
 # ---- documents ----
 def test_documents_are_forwarded_to_storage_chat_and_only_file_ids_are_kept(env, H, tmp_path):
     driver_id = register(env, H).json()["driver"]["id"]
-    res = env.client.post("/api/driver/documents", headers=H(7), files=files(license=JPEG, techpass=PNG, car_photo=PDF))
+    res = env.client.post(
+        "/api/driver/documents",
+        headers=H(7),
+        files=files(license=JPEG, techpass=PNG, car_photo=PDF),
+    )
     assert res.status_code == 200
-    assert res.json()["driver"]["has_documents"] is True and res.json()["driver"]["has_photo"] is True
+    assert (
+        res.json()["driver"]["has_documents"] is True and res.json()["driver"]["has_photo"] is True
+    )
     assert stored(env, driver_id) == ("FILE-ID-1", "FILE-ID-2", "FILE-ID-3")
     calls = env.uploader.calls
     assert [c["chat_id"] for c in calls] == [env.settings.storage_chat_id] * 3
     assert [c["content_type"] for c in calls] == ["image/jpeg", "image/png", "application/pdf"]
-    assert [c["filename"] for c in calls] == [f"license-{driver_id}.jpg", f"techpass-{driver_id}.png",
-                                              f"car_photo-{driver_id}.pdf"]       # names come from sniffing, not the client
-    assert all("998" not in c["caption"] for c in calls)                          # no personal data in captions
-    assert [p.name for p in tmp_path.iterdir() if p.is_file()] == ["api.db"]       # nothing written to disk
+    assert [c["filename"] for c in calls] == [
+        f"license-{driver_id}.jpg",
+        f"techpass-{driver_id}.png",
+        f"car_photo-{driver_id}.pdf",
+    ]  # names come from sniffing, not the client
+    assert all("998" not in c["caption"] for c in calls)  # no personal data in captions
+    assert [p.name for p in tmp_path.iterdir() if p.is_file()] == [
+        "api.db"
+    ]  # nothing written to disk
 
 
 def test_uploaded_documents_are_never_spooled_to_disk(env, H, monkeypatch):
     import tempfile
 
     from starlette import formparsers
+
     spools = []
 
     class Watching(tempfile.SpooledTemporaryFile):
@@ -127,10 +159,14 @@ def test_uploaded_documents_are_never_spooled_to_disk(env, H, monkeypatch):
 
     monkeypatch.setattr(formparsers, "SpooledTemporaryFile", Watching)
     register(env, H)
-    big = JPEG + b"\x00" * (3 * 1024 * 1024)                  # well above Starlette's default 1 MB spool limit
-    res = env.client.post("/api/driver/documents", headers=H(7), files=files(license=big, techpass=big))
+    big = JPEG + b"\x00" * (3 * 1024 * 1024)  # well above Starlette's default 1 MB spool limit
+    res = env.client.post(
+        "/api/driver/documents", headers=H(7), files=files(license=big, techpass=big)
+    )
     assert res.status_code == 200
-    assert len(spools) == 2 and not any(sp._rolled for sp in spools)      # stayed in memory, never hit a temp file
+    assert len(spools) == 2 and not any(
+        sp._rolled for sp in spools
+    )  # stayed in memory, never hit a temp file
 
 
 def test_spool_watcher_would_catch_a_disk_spill(env, H, monkeypatch):
@@ -138,6 +174,7 @@ def test_spool_watcher_would_catch_a_disk_spill(env, H, monkeypatch):
     import tempfile
 
     from starlette import formparsers
+
     spools = []
 
     class Watching(tempfile.SpooledTemporaryFile):
@@ -155,18 +192,30 @@ def test_spool_watcher_would_catch_a_disk_spill(env, H, monkeypatch):
 
 def test_documents_without_car_photo(env, H):
     driver_id = register(env, H).json()["driver"]["id"]
-    assert env.client.post("/api/driver/documents", headers=H(7), files=files(license=JPEG, techpass=JPEG)).status_code == 200
+    assert (
+        env.client.post(
+            "/api/driver/documents", headers=H(7), files=files(license=JPEG, techpass=JPEG)
+        ).status_code
+        == 200
+    )
     assert stored(env, driver_id) == ("FILE-ID-1", "FILE-ID-2", None)
 
 
 def test_documents_require_a_driver_profile(env, H):
-    res = env.client.post("/api/driver/documents", headers=H(7), files=files(license=JPEG, techpass=JPEG))
+    res = env.client.post(
+        "/api/driver/documents", headers=H(7), files=files(license=JPEG, techpass=JPEG)
+    )
     assert res.status_code == 403 and res.json()["error"] == "not_a_driver"
     assert env.uploader.calls == []
 
 
 def test_documents_require_auth(env):
-    assert env.client.post("/api/driver/documents", files=files(license=JPEG, techpass=JPEG)).status_code == 401
+    assert (
+        env.client.post(
+            "/api/driver/documents", files=files(license=JPEG, techpass=JPEG)
+        ).status_code
+        == 401
+    )
     assert env.uploader.calls == []
 
 
@@ -178,11 +227,19 @@ def test_documents_both_files_required(env, H):
     assert env.uploader.calls == [] and stored(env, driver_id) == (None, None, None)
 
 
-@pytest.mark.parametrize("junk", [b"just some text", b"", b"<html><script>alert(1)</script></html>", b"MZ\x90\x00exe"])
+@pytest.mark.parametrize(
+    "junk", [b"just some text", b"", b"<html><script>alert(1)</script></html>", b"MZ\x90\x00exe"]
+)
 def test_documents_reject_non_image_content_whatever_the_name(env, H, junk):
     driver_id = register(env, H).json()["driver"]["id"]
-    res = env.client.post("/api/driver/documents", headers=H(7), files={
-        "license": ("license.jpg", junk, "image/jpeg"), "techpass": ("techpass.jpg", JPEG, "image/jpeg")})
+    res = env.client.post(
+        "/api/driver/documents",
+        headers=H(7),
+        files={
+            "license": ("license.jpg", junk, "image/jpeg"),
+            "techpass": ("techpass.jpg", JPEG, "image/jpeg"),
+        },
+    )
     assert res.status_code == 422 and res.json()["error"] in ("bad_file_type", "documents_required")
     assert env.uploader.calls == [] and stored(env, driver_id) == (None, None, None)
 
@@ -190,7 +247,9 @@ def test_documents_reject_non_image_content_whatever_the_name(env, H, junk):
 def test_documents_reject_oversized_files(env, H):
     driver_id = register(env, H).json()["driver"]["id"]
     big = JPEG + b"\x00" * (8 * 1024 * 1024)
-    res = env.client.post("/api/driver/documents", headers=H(7), files=files(license=big, techpass=JPEG))
+    res = env.client.post(
+        "/api/driver/documents", headers=H(7), files=files(license=big, techpass=JPEG)
+    )
     assert res.status_code == 413 and res.json()["error"] == "file_too_large"
     assert env.uploader.calls == [] and stored(env, driver_id) == (None, None, None)
 
@@ -198,7 +257,9 @@ def test_documents_reject_oversized_files(env, H):
 def test_upload_failure_stores_nothing(env, H):
     driver_id = register(env, H).json()["driver"]["id"]
     env.uploader.fail = True
-    res = env.client.post("/api/driver/documents", headers=H(7), files=files(license=JPEG, techpass=JPEG))
+    res = env.client.post(
+        "/api/driver/documents", headers=H(7), files=files(license=JPEG, techpass=JPEG)
+    )
     assert res.status_code == 502 and res.json()["error"] == "upload_failed"
     assert stored(env, driver_id) == (None, None, None)
 
@@ -206,7 +267,9 @@ def test_upload_failure_stores_nothing(env, H):
 def test_documents_need_a_configured_storage_chat(env, H):
     register(env, H)
     env.client.app.state.settings.storage_chat_id = None
-    res = env.client.post("/api/driver/documents", headers=H(7), files=files(license=JPEG, techpass=JPEG))
+    res = env.client.post(
+        "/api/driver/documents", headers=H(7), files=files(license=JPEG, techpass=JPEG)
+    )
     assert res.status_code == 503 and res.json()["error"] == "storage_not_configured"
     assert env.uploader.calls == []
 
@@ -227,18 +290,28 @@ async def bot_api(status: int, text: str):
 
 
 async def test_uploader_returns_file_id_and_posts_multipart():
-    async with bot_api(200, '{"ok": true, "result": {"document": {"file_id": "BQAD-xyz"}}}') as (base, seen):
+    async with bot_api(200, '{"ok": true, "result": {"document": {"file_id": "BQAD-xyz"}}}') as (
+        base,
+        seen,
+    ):
         up = TelegramUploader("123:FAKE", base_url=base)
         assert await up.send_document(-100, "license.jpg", JPEG, "image/jpeg", "cap") == "BQAD-xyz"
     assert seen["path"] == "/bot123:FAKE/sendDocument"
-    assert b'name="chat_id"' in seen["body"] and b"-100" in seen["body"] and b'name="document"' in seen["body"]
+    assert (
+        b'name="chat_id"' in seen["body"]
+        and b"-100" in seen["body"]
+        and b'name="document"' in seen["body"]
+    )
 
 
-@pytest.mark.parametrize("status,body", [
-    (400, '{"ok": false, "description": "chat not found"}'),
-    (200, '{"ok": true, "result": {}}'),
-    (502, "<html>bad gateway</html>"),
-])
+@pytest.mark.parametrize(
+    "status,body",
+    [
+        (400, '{"ok": false, "description": "chat not found"}'),
+        (200, '{"ok": true, "result": {}}'),
+        (502, "<html>bad gateway</html>"),
+    ],
+)
 async def test_uploader_failure_never_leaks_the_token(status, body):
     async with bot_api(status, body) as (base, _seen):
         up = TelegramUploader("123:SECRET-TOKEN", base_url=base)
@@ -251,7 +324,11 @@ async def test_uploader_network_error_never_leaks_the_token():
     up = TelegramUploader("123:SECRET-TOKEN", base_url="http://127.0.0.1:9", timeout=5)
     with pytest.raises(UploadFailed) as e:
         await up.send_document(-100, "a.jpg", JPEG, "image/jpeg")
-    assert "SECRET-TOKEN" not in str(e.value) and e.value.__cause__ is None and e.value.__suppress_context__
+    assert (
+        "SECRET-TOKEN" not in str(e.value)
+        and e.value.__cause__ is None
+        and e.value.__suppress_context__
+    )
 
 
 # ---- driver's own offers ----
@@ -263,7 +340,9 @@ def test_driver_offers_list(env, flow, H):
     assert len(items) == 1 and items[0]["id"] == o and items[0]["price"] == 42_000
     assert items[0]["from_text"] == "Qo'shrabot" and items[0]["trip_id"] is None
     env.client.post(f"/api/offers/{o}/accept", headers=H(1))
-    assert env.client.get("/api/driver/offers", headers=H(5)).json()["items"][0]["trip_id"] is not None
+    assert (
+        env.client.get("/api/driver/offers", headers=H(5)).json()["items"][0]["trip_id"] is not None
+    )
 
 
 def test_driver_offers_only_for_drivers_and_only_own(env, flow, H):

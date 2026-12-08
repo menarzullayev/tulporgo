@@ -3,6 +3,7 @@
 Flow: driver sees the card + exact amount + unique reference -> uploads the receipt photo (PENDING ->
 AWAITING_REVIEW) -> an admin approves (-> PAID via billing.mark_paid) or rejects (-> FAILED).
 """
+
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.enums import PaymentStatus
 from tulporgo_core.errors import Conflict, Forbidden, Invalid
@@ -24,9 +25,15 @@ class P2PProvider(GatewayProvider):
         return bool(self.settings.p2p_card_number.strip())
 
     async def start(self, payment: Payment, *, recurring: bool = False, **texts: str) -> dict:
-        return {"type": "p2p", "card": self.settings.p2p_card_number, "holder": self.settings.p2p_card_holder,
-                "amount": payment.amount, "currency": "UZS", "reference": reference(payment),
-                "payment_id": payment.id}
+        return {
+            "type": "p2p",
+            "card": self.settings.p2p_card_number,
+            "holder": self.settings.p2p_card_holder,
+            "amount": payment.amount,
+            "currency": "UZS",
+            "reference": reference(payment),
+            "payment_id": payment.id,
+        }
 
     async def verify(self, payload: dict) -> bool:
         """A receipt submission is acceptable when it names a payment and carries a file id."""

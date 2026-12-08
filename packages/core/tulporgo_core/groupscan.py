@@ -4,6 +4,7 @@ Rule-based and local: no message ever leaves the machine (localisation, decision
 local AI model later; `RuleClassifier` starts from the patterns of the 2026 group analysis (15 Samarqand groups).
 Nothing here stores the message — callers get a `Detection` and drop the text.
 """
+
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -13,15 +14,19 @@ from .enums import MessageClass, PlaceKind, RequestKind
 from .parser import GENERIC_PLACES, parse, suffix_role, when_and_seats
 from .places import PlaceIndex, PlaceRef, key, strip_suffix, to_latin
 
-MIN_CONFIDENCE = 0.6           # below this a message is not delivered (the local AI slot will look at these later)
+MIN_CONFIDENCE = (
+    0.6  # below this a message is not delivered (the local AI slot will look at these later)
+)
 
 
 def _rx(*parts: str) -> re.Pattern[str]:
     return re.compile("|".join(f"(?:{p})" for p in parts))
 
 
-CAR = r"taks\w*|taxi|moshin\w*|mashina\w*|labo|damas|nexia|neksiya|cobalt|kobalt|kobilt|gentra|jentra|spark|malibu|" \
-      r"lacetti|lasetti|kaptiva|captiva|onix|gazel\w*|isuzu|kamaz|porter"
+CAR = (
+    r"taks\w*|taxi|moshin\w*|mashina\w*|labo|damas|nexia|neksiya|cobalt|kobalt|kobilt|gentra|jentra|spark|malibu|"
+    r"lacetti|lasetti|kaptiva|captiva|onix|gazel\w*|isuzu|kamaz|porter"
+)
 NUM = r"\d|bir|ikki|uch|tort|besh"
 
 # (pattern, weight). Text is current Latin, lowercase, without apostrophes (see `_norm`).
@@ -31,26 +36,62 @@ PASSENGER = [
     (_rx(rf"\bketadigan (?:{CAR})"), 2.0),
     (_rx(rf"\b(?:{NUM})\s?(?:kishi|odam|nafar)(?:miz)?\s?(?:bor|bormiz)\b"), 2.0),
     (_rx(r"\b(?:pochta|posilka|yuk) bor\b"), 2.0),
-    (_rx(r"\bolib kelib ber\w*|\bolib keling\b|\bdostavka (?:kerak|kk)\b|\bsotib olib (?:kel|ber)\w*"), 2.0),
-    (_rx(r"\b(?:nujno|nujen|nujna|ishu|ishem) (?:taksi|mashin\w*|voditel\w*)",
-         r"\bkto (?:edet|poedet|edut|yedet)\b", r"\b(?:est|imeetsya) (?:posilka|gruz)\b"), 2.0),
-    (_rx(r"\b(?:ketaman|boraman|ketmoqchiman|ketishim kerak|borishim kerak|ketishimiz kerak)\b"), 1.5),
+    (
+        _rx(
+            r"\bolib kelib ber\w*|\bolib keling\b|\bdostavka (?:kerak|kk)\b|\bsotib olib (?:kel|ber)\w*"
+        ),
+        2.0,
+    ),
+    (
+        _rx(
+            r"\b(?:nujno|nujen|nujna|ishu|ishem) (?:taksi|mashin\w*|voditel\w*)",
+            r"\bkto (?:edet|poedet|edut|yedet)\b",
+            r"\b(?:est|imeetsya) (?:posilka|gruz)\b",
+        ),
+        2.0,
+    ),
+    (
+        _rx(r"\b(?:ketaman|boraman|ketmoqchiman|ketishim kerak|borishim kerak|ketishimiz kerak)\b"),
+        1.5,
+    ),
     (_rx(r"\bnech(?:a)? pul\b|\bqancha (?:oladi|turadi|boladi)\b|\bskolko stoit\b"), 1.0),
 ]
 DRIVER = [
     (_rx(rf"\b(?:{CAR})\s?(?:bor|b0r)\b"), 2.0),
     (_rx(rf"\b(?:(?:{NUM})\s?(?:ta\s)?)?joy(?:lar)? bor\b", r"\bbosh joy\b"), 2.0),
-    (_rx(r"\b(?:kishi|odam|yolovchi|passajir|pochta)\w*\s?(?:kerak|kk|olamiz|olaman|olib ketamiz)\b", r"\b\d\s?kk\b"), 2.0),
-    (_rx(r"\b(?:ketamiz|yuramiz|jonaymiz|yolga chiqamiz|ketyapmiz|chiqamiz|ketuvchi)\b(?!\s*\?)"), 1.5),
+    (
+        _rx(
+            r"\b(?:kishi|odam|yolovchi|passajir|pochta)\w*\s?(?:kerak|kk|olamiz|olaman|olib ketamiz)\b",
+            r"\b\d\s?kk\b",
+        ),
+        2.0,
+    ),
+    (
+        _rx(
+            r"\b(?:ketamiz|yuramiz|jonaymiz|yolga chiqamiz|ketyapmiz|chiqamiz|ketuvchi)\b(?!\s*\?)"
+        ),
+        1.5,
+    ),
     (_rx(r"\b(?:est|svobodn\w*) mest\w*\b", r"\bvozmu\b", r"\b(?:edu|poedu)\b"), 2.0),
     (_rx(r"\bdostavka (?:xizmati|qilamiz|qilaman)\b"), 2.0),
 ]
 
-DELIVERY = _rx(r"\bdostavka\b", r"\bolib kel\w*", r"\bsotib olib\b", r"\byetkazib ber\w*", r"\bkupit\b")
+DELIVERY = _rx(
+    r"\bdostavka\b", r"\bolib kel\w*", r"\bsotib olib\b", r"\byetkazib ber\w*", r"\bkupit\b"
+)
 PARCEL = _rx(r"\bpochta\w*", r"\bposilka\w*", r"\bjonat\w*", r"\bperedat\w*")
-CARGO = _rx(r"\byuk\w*", r"\bbagaj\w*", r"\bchemodan\w*", r"\bgruz\w*",
-            # goods vehicles: "labo kerak" is a cargo request (2026-11-11 group survey). Damas also carries people.
-            r"\blabo\w*", r"\bgazel\w*", r"\bisuzu\w*", r"\bkamaz\w*", r"\bporter\w*")
+CARGO = _rx(
+    r"\byuk\w*",
+    r"\bbagaj\w*",
+    r"\bchemodan\w*",
+    r"\bgruz\w*",
+    # goods vehicles: "labo kerak" is a cargo request (2026-11-11 group survey). Damas also carries people.
+    r"\blabo\w*",
+    r"\bgazel\w*",
+    r"\bisuzu\w*",
+    r"\bkamaz\w*",
+    r"\bporter\w*",
+)
 PEOPLE = _rx(rf"\b(?:{NUM})\s?(?:kishi|odam|nafar)", r"\bkishi\b", r"\bodam\b")
 BAZAAR = _rx(r"\bbozor\w*", r"\bbazar\w*")
 
@@ -84,10 +125,10 @@ class RuleClassifier:
 @dataclass(frozen=True)
 class Detection:
     kind: RequestKind
-    cargo: bool                       # people travelling with goods/luggage
-    from_place: PlaceRef | None       # None = not said
+    cargo: bool  # people travelling with goods/luggage
+    from_place: PlaceRef | None  # None = not said
     to_place: PlaceRef | None
-    depart_at: datetime | None        # naive UTC; None = now / not said
+    depart_at: datetime | None  # naive UTC; None = now / not said
     seats: int
     confidence: float
 
@@ -98,7 +139,7 @@ def _single_place(text: str, index: PlaceIndex) -> tuple[PlaceRef | None, PlaceR
     words = re.findall(r"[\w']+", to_latin(text))
     for n in (2, 1):
         for i in range(len(words) - n + 1):
-            chunk = " ".join(words[i:i + n])
+            chunk = " ".join(words[i : i + n])
             if key(strip_suffix(chunk)) in GENERIC_PLACES:
                 continue
             ref = index.exact(chunk)
@@ -116,13 +157,16 @@ def _kind(t: str, to_place: PlaceRef | None) -> tuple[RequestKind, bool]:
         return RequestKind.PARCEL, cargo
     if cargo and not people:
         return RequestKind.CARGO, True
-    if BAZAAR.search(t) or (to_place and to_place.kind == PlaceKind.POI and "bozor" in to_place.name.lower()):
+    if BAZAAR.search(t) or (
+        to_place and to_place.kind == PlaceKind.POI and "bozor" in to_place.name.lower()
+    ):
         return RequestKind.BAZAAR, cargo
     return RequestKind.PASSENGER, cargo
 
 
-def detect(text: str, index: PlaceIndex, now: datetime | None = None,
-           classifier: Classifier | None = None) -> Detection | None:
+def detect(
+    text: str, index: PlaceIndex, now: datetime | None = None, classifier: Classifier | None = None
+) -> Detection | None:
     """A request with at least one known place, or None (driver ads, chat, unknown places)."""
     if not text or not text.strip():
         return None

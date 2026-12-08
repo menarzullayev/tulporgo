@@ -13,8 +13,17 @@ from tulporgo_core.services import rides
 async def _request(s, settings, places, bus=None, **kw):
     p = await make_user(s)
     a, b, _ = places
-    r = await rides.create_request(s, p, settings, from_text="Qo'shrabot", to_text="Samarqand",
-                                   from_place_id=a.id, to_place_id=b.id, bus=bus, **kw)
+    r = await rides.create_request(
+        s,
+        p,
+        settings,
+        from_text="Qo'shrabot",
+        to_text="Samarqand",
+        from_place_id=a.id,
+        to_place_id=b.id,
+        bus=bus,
+        **kw,
+    )
     return p, r
 
 
@@ -29,7 +38,9 @@ async def test_full_flow_with_counter_price(s, settings, places, bus):
     await rides.start_trip(s, d.user, t)
     await rides.complete_trip(s, p, t, bus=bus)
     assert t.status == TripStatus.COMPLETED and r.status == RequestStatus.COMPLETED
-    assert any(isinstance(e, RequestCreated) for e in bus.published) and any(isinstance(e, OfferAccepted) for e in bus.published)
+    assert any(isinstance(e, RequestCreated) for e in bus.published) and any(
+        isinstance(e, OfferAccepted) for e in bus.published
+    )
 
 
 async def test_second_acceptance_is_rejected(s, settings, places):
@@ -41,7 +52,9 @@ async def test_second_acceptance_is_rejected(s, settings, places):
     await rides.accept_offer(s, p, o2)
     with pytest.raises(Conflict):
         await rides.accept_offer(s, p, o1)
-    assert o1.status in (OfferStatus.DECLINED, OfferStatus.SENT) and o2.status == OfferStatus.ACCEPTED
+    assert (
+        o1.status in (OfferStatus.DECLINED, OfferStatus.SENT) and o2.status == OfferStatus.ACCEPTED
+    )
 
 
 async def test_other_offers_declined_after_accept(s, settings, places):
@@ -61,7 +74,9 @@ async def test_driver_cancel_reopens_request_and_keeps_history(s, settings, plac
     await rides.cancel_trip(s, d1.user, t)
     assert r.status == RequestStatus.OPEN and t.status == TripStatus.CANCELLED
     t2 = await rides.accept_offer(s, p, await rides.send_offer(s, d2, r, settings, 42_000))
-    assert t2.id != t.id and r.status == RequestStatus.MATCHED          # re-matched; first trip still stored
+    assert (
+        t2.id != t.id and r.status == RequestStatus.MATCHED
+    )  # re-matched; first trip still stored
 
 
 async def test_passenger_cancel_closes_request(s, settings, places):
@@ -77,20 +92,22 @@ async def test_counter_must_be_lower_and_only_by_owner(s, settings, places):
     d = await make_driver(s, settings)
     o = await rides.send_offer(s, d, r, settings, 40_000)
     with pytest.raises(Invalid):
-        await rides.counter_offer(s, p, o, 45_000)                        # negative: counter higher than offer
+        await rides.counter_offer(s, p, o, 45_000)  # negative: counter higher than offer
     stranger = await make_user(s)
     with pytest.raises(Forbidden):
-        await rides.counter_offer(s, stranger, o, 30_000)                 # negative: not the passenger
+        await rides.counter_offer(s, stranger, o, 30_000)  # negative: not the passenger
 
 
 async def test_driver_without_subscription_cannot_offer(s, settings, free_settings, places):
     p, r = await _request(s, settings, places)
     d = await make_driver(s, settings)
-    d.subscription_until = utcnow() - timedelta(days=1)                   # trial over
+    d.subscription_until = utcnow() - timedelta(days=1)  # trial over
     with pytest.raises(Forbidden):
         await rides.send_offer(s, d, r, settings, 40_000)
     assert d not in await rides.matching_drivers(s, r, settings)
-    o = await rides.send_offer(s, d, r, free_settings, 40_000)            # free period (decision 44) → allowed
+    o = await rides.send_offer(
+        s, d, r, free_settings, 40_000
+    )  # free period (decision 44) → allowed
     assert o.status == OfferStatus.SENT
 
 
@@ -98,12 +115,14 @@ async def test_request_rules(s, settings, places):
     a, b, _ = places
     p = await make_user(s)
     with pytest.raises(Invalid):
-        await rides.create_request(s, p, settings, from_text="x", to_text="y", from_place_id=a.id, to_place_id=a.id)
+        await rides.create_request(
+            s, p, settings, from_text="x", to_text="y", from_place_id=a.id, to_place_id=a.id
+        )
     with pytest.raises(Invalid):
         await rides.create_request(s, p, settings, from_text="x", to_text="y", seats=9)
     for _ in range(rides.MAX_OPEN_REQUESTS):
         await rides.create_request(s, p, settings, from_text="x", to_text="y")
-    with pytest.raises(Conflict):                                          # negative: spam guard
+    with pytest.raises(Conflict):  # negative: spam guard
         await rides.create_request(s, p, settings, from_text="x", to_text="y")
     blocked = await make_user(s, is_blocked=True)
     with pytest.raises(Forbidden):
@@ -132,5 +151,7 @@ async def test_matching_prefers_home_area(s, settings, places):
 async def test_women_only_flag_copied(s, settings, places):
     a, b, _ = places
     w = await make_user(s, is_woman=True)
-    r = await rides.create_request(s, w, settings, from_text="x", to_text="y", from_place_id=a.id, to_place_id=b.id)
+    r = await rides.create_request(
+        s, w, settings, from_text="x", to_text="y", from_place_id=a.id, to_place_id=b.id
+    )
     assert r.women_only is True

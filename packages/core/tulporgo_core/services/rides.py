@@ -1,4 +1,5 @@
 """Passenger request → driver offers → (counter) → accept → trip (decisions 6, 7, 13)."""
+
 import secrets
 from datetime import datetime, timedelta
 from typing import Literal, overload
@@ -11,7 +12,14 @@ from ..config import Settings
 from ..db import rowcount, utcnow
 from ..enums import DriverStatus, OfferStatus, RequestSource, RequestStatus, TripStatus
 from ..errors import Conflict, Forbidden, Invalid, NotFound
-from ..events import OfferAccepted, OfferCountered, OfferCreated, RequestClosed, RequestCreated, TripCompleted
+from ..events import (
+    OfferAccepted,
+    OfferCountered,
+    OfferCreated,
+    RequestClosed,
+    RequestCreated,
+    TripCompleted,
+)
 from ..models import Driver, Offer, RideRequest, Trip, User
 from . import billing, pricing
 
@@ -19,10 +27,21 @@ MAX_OPEN_REQUESTS = 3
 MAX_PRICE = 5_000_000
 
 
-async def create_request(s: AsyncSession, passenger: User, settings: Settings, *, from_text: str, to_text: str,
-                         from_place_id: int | None = None, to_place_id: int | None = None,
-                         depart_at: datetime | None = None, seats: int = 1, note: str | None = None,
-                         source: str = RequestSource.BUTTONS, bus=None) -> RideRequest:
+async def create_request(
+    s: AsyncSession,
+    passenger: User,
+    settings: Settings,
+    *,
+    from_text: str,
+    to_text: str,
+    from_place_id: int | None = None,
+    to_place_id: int | None = None,
+    depart_at: datetime | None = None,
+    seats: int = 1,
+    note: str | None = None,
+    source: str = RequestSource.BUTTONS,
+    bus=None,
+) -> RideRequest:
     if passenger.is_blocked:
         raise Forbidden("blocked")
     if not (1 <= seats <= 8):
@@ -34,14 +53,31 @@ async def create_request(s: AsyncSession, passenger: User, settings: Settings, *
     now = utcnow()
     if depart_at and depart_at < now - timedelta(minutes=10):
         raise Invalid("depart_in_past")
-    open_count = len((await s.execute(select(RideRequest.id).where(
-        RideRequest.passenger_id == passenger.id, RideRequest.status == RequestStatus.OPEN))).all())
+    open_count = len(
+        (
+            await s.execute(
+                select(RideRequest.id).where(
+                    RideRequest.passenger_id == passenger.id,
+                    RideRequest.status == RequestStatus.OPEN,
+                )
+            )
+        ).all()
+    )
     if open_count >= MAX_OPEN_REQUESTS:
         raise Conflict("too_many_open_requests")
-    r = RideRequest(passenger_id=passenger.id, from_text=from_text.strip()[:128], to_text=to_text.strip()[:128],
-                    from_place_id=from_place_id, to_place_id=to_place_id, depart_at=depart_at, seats=seats,
-                    women_only=passenger.is_woman, note=(note or "").strip()[:256] or None, source=source,
-                    expires_at=max(now, depart_at or now) + timedelta(minutes=settings.request_ttl_minutes))
+    r = RideRequest(
+        passenger_id=passenger.id,
+        from_text=from_text.strip()[:128],
+        to_text=to_text.strip()[:128],
+        from_place_id=from_place_id,
+        to_place_id=to_place_id,
+        depart_at=depart_at,
+        seats=seats,
+        women_only=passenger.is_woman,
+        note=(note or "").strip()[:256] or None,
+        source=source,
+        expires_at=max(now, depart_at or now) + timedelta(minutes=settings.request_ttl_minutes),
+    )
     r.price_hint = await pricing.price_hint(s, from_place_id, to_place_id)
     s.add(r)
     await s.flush()
@@ -71,26 +107,54 @@ async def cancel_request(s: AsyncSession, passenger: User, r: RideRequest, bus=N
 
 async def expire_requests(s: AsyncSession, now: datetime | None = None, bus=None) -> list[int]:
     now = now or utcnow()
-    ids = [i for (i,) in (await s.execute(select(RideRequest.id).where(
-        RideRequest.status == RequestStatus.OPEN, RideRequest.expires_at < now))).all()]
+    ids = [
+        i
+        for (i,) in (
+            await s.execute(
+                select(RideRequest.id).where(
+                    RideRequest.status == RequestStatus.OPEN, RideRequest.expires_at < now
+                )
+            )
+        ).all()
+    ]
     if ids:
-        await s.execute(update(RideRequest).where(RideRequest.id.in_(ids)).values(status=RequestStatus.EXPIRED))
-        await s.execute(update(Offer).where(Offer.request_id.in_(ids),
-                                            Offer.status.in_([OfferStatus.SENT, OfferStatus.COUNTERED]))
-                        .values(status=OfferStatus.EXPIRED))
+        await s.execute(
+            update(RideRequest).where(RideRequest.id.in_(ids)).values(status=RequestStatus.EXPIRED)
+        )
+        await s.execute(
+            update(Offer)
+            .where(
+                Offer.request_id.in_(ids),
+                Offer.status.in_([OfferStatus.SENT, OfferStatus.COUNTERED]),
+            )
+            .values(status=OfferStatus.EXPIRED)
+        )
         if bus:
             for i in ids:
                 await bus.publish(RequestClosed(i, RequestStatus.EXPIRED))
     return ids
 
 
-async def matching_drivers(s: AsyncSession, r: RideRequest, settings: Settings, limit: int = 200) -> list[Driver]:
+async def matching_drivers(
+    s: AsyncSession, r: RideRequest, settings: Settings, limit: int = 200
+) -> list[Driver]:
     """Active, subscribed, unblocked drivers with enough seats; home-area drivers first, then by rating."""
-    rows = (await s.execute(
-        select(Driver).join(User, User.id == Driver.user_id)
-        .where(Driver.status == DriverStatus.ACTIVE, User.is_blocked.is_(False), Driver.seats >= r.seats,
-               Driver.user_id != r.passenger_id)
-    )).scalars().all()
+    rows = (
+        (
+            await s.execute(
+                select(Driver)
+                .join(User, User.id == Driver.user_id)
+                .where(
+                    Driver.status == DriverStatus.ACTIVE,
+                    User.is_blocked.is_(False),
+                    Driver.seats >= r.seats,
+                    Driver.user_id != r.passenger_id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
     now = utcnow()
     rows = [d for d in rows if billing.subscription_active(d, settings, now)]
     home = {r.from_place_id, r.to_place_id} - {None}
@@ -98,8 +162,15 @@ async def matching_drivers(s: AsyncSession, r: RideRequest, settings: Settings, 
     return rows[:limit]
 
 
-async def send_offer(s: AsyncSession, driver: Driver, r: RideRequest, settings: Settings, price: int,
-                     message: str | None = None, bus=None) -> Offer:
+async def send_offer(
+    s: AsyncSession,
+    driver: Driver,
+    r: RideRequest,
+    settings: Settings,
+    price: int,
+    message: str | None = None,
+    bus=None,
+) -> Offer:
     if driver.status != DriverStatus.ACTIVE:
         raise Forbidden("driver_not_active")
     if not billing.subscription_active(driver, settings):
@@ -112,20 +183,34 @@ async def send_offer(s: AsyncSession, driver: Driver, r: RideRequest, settings: 
         raise Invalid("bad_price")
     if driver.seats < r.seats:
         raise Invalid("not_enough_seats")
-    o = (await s.execute(select(Offer).where(Offer.request_id == r.id, Offer.driver_id == driver.id))).scalar_one_or_none()
-    if o and o.status in (OfferStatus.ACCEPTED, OfferStatus.WITHDRAWN, OfferStatus.DECLINED, OfferStatus.EXPIRED):
+    o = (
+        await s.execute(select(Offer).where(Offer.request_id == r.id, Offer.driver_id == driver.id))
+    ).scalar_one_or_none()
+    if o and o.status in (
+        OfferStatus.ACCEPTED,
+        OfferStatus.WITHDRAWN,
+        OfferStatus.DECLINED,
+        OfferStatus.EXPIRED,
+    ):
         raise Conflict("offer_closed")
     if o is None:
         o = Offer(request_id=r.id, driver_id=driver.id, price=price)
         s.add(o)
-    o.price, o.counter_price, o.status, o.message = price, None, OfferStatus.SENT, (message or "")[:256] or None
+    o.price, o.counter_price, o.status, o.message = (
+        price,
+        None,
+        OfferStatus.SENT,
+        (message or "")[:256] or None,
+    )
     await s.flush()
     if bus:
         await bus.publish(OfferCreated(o.id, r.id))
     return o
 
 
-async def counter_offer(s: AsyncSession, passenger: User, o: Offer, counter_price: int, bus=None) -> Offer:
+async def counter_offer(
+    s: AsyncSession, passenger: User, o: Offer, counter_price: int, bus=None
+) -> Offer:
     r = await get_request(s, o.request_id)
     if r.passenger_id != passenger.id:
         raise Forbidden("not_your_request")
@@ -140,12 +225,20 @@ async def counter_offer(s: AsyncSession, passenger: User, o: Offer, counter_pric
 
 
 @overload
-async def respond_counter(s: AsyncSession, driver: Driver, o: Offer, accept: Literal[False], bus=None) -> Offer: ...
+async def respond_counter(
+    s: AsyncSession, driver: Driver, o: Offer, accept: Literal[False], bus=None
+) -> Offer: ...
 @overload
-async def respond_counter(s: AsyncSession, driver: Driver, o: Offer, accept: Literal[True], bus=None) -> Trip: ...
+async def respond_counter(
+    s: AsyncSession, driver: Driver, o: Offer, accept: Literal[True], bus=None
+) -> Trip: ...
 @overload
-async def respond_counter(s: AsyncSession, driver: Driver, o: Offer, accept: bool, bus=None) -> Offer | Trip: ...
-async def respond_counter(s: AsyncSession, driver: Driver, o: Offer, accept: bool, bus=None) -> Offer | Trip:
+async def respond_counter(
+    s: AsyncSession, driver: Driver, o: Offer, accept: bool, bus=None
+) -> Offer | Trip: ...
+async def respond_counter(
+    s: AsyncSession, driver: Driver, o: Offer, accept: bool, bus=None
+) -> Offer | Trip:
     """Driver agrees to the passenger's price → trip at that price; or declines → offer back at the driver's price."""
     if o.driver_id != driver.id:
         raise Forbidden("not_your_offer")
@@ -171,21 +264,37 @@ async def accept_offer(s: AsyncSession, passenger: User, o: Offer, bus=None) -> 
 async def _make_trip(s: AsyncSession, o: Offer, price: int, bus) -> Trip:
     r = await get_request(s, o.request_id)
     # atomic OPEN → MATCHED: of two concurrent acceptances only one updates the row (works on every backend)
-    res = await s.execute(update(RideRequest).where(RideRequest.id == r.id, RideRequest.status == RequestStatus.OPEN)
-                          .values(status=RequestStatus.MATCHED).execution_options(synchronize_session="fetch"))
+    res = await s.execute(
+        update(RideRequest)
+        .where(RideRequest.id == r.id, RideRequest.status == RequestStatus.OPEN)
+        .values(status=RequestStatus.MATCHED)
+        .execution_options(synchronize_session="fetch")
+    )
     if rowcount(res) != 1:
         raise Conflict("request_not_open")
-    t = Trip(request_id=r.id, offer_id=o.id, driver_id=o.driver_id, passenger_id=r.passenger_id, price=price,
-             share_token=secrets.token_urlsafe(12))
+    t = Trip(
+        request_id=r.id,
+        offer_id=o.id,
+        driver_id=o.driver_id,
+        passenger_id=r.passenger_id,
+        price=price,
+        share_token=secrets.token_urlsafe(12),
+    )
     o.status, o.price = OfferStatus.ACCEPTED, price
     s.add(t)
     try:
-        await s.flush()                                    # unique(offer_id): one trip per offer
+        await s.flush()  # unique(offer_id): one trip per offer
     except IntegrityError as e:
         raise Conflict("already_matched") from e
-    await s.execute(update(Offer).where(Offer.request_id == r.id, Offer.id != o.id,
-                                        Offer.status.in_([OfferStatus.SENT, OfferStatus.COUNTERED]))
-                    .values(status=OfferStatus.DECLINED))
+    await s.execute(
+        update(Offer)
+        .where(
+            Offer.request_id == r.id,
+            Offer.id != o.id,
+            Offer.status.in_([OfferStatus.SENT, OfferStatus.COUNTERED]),
+        )
+        .values(status=OfferStatus.DECLINED)
+    )
     if bus:
         await bus.publish(OfferAccepted(o.id, t.id))
     return t
@@ -241,8 +350,8 @@ async def cancel_trip(s: AsyncSession, user: User, t: Trip, bus=None) -> Trip:
     if o is not None:
         o.status = OfferStatus.WITHDRAWN
     if actor == "driver" and r.expires_at and r.expires_at > utcnow():
-        r.status = RequestStatus.OPEN                      # other drivers can offer again; the cancelled trip stays
-        if bus:                                            # as history (complaints, driver reliability)
+        r.status = RequestStatus.OPEN  # other drivers can offer again; the cancelled trip stays
+        if bus:  # as history (complaints, driver reliability)
             await bus.publish(RequestCreated(r.id))
     else:
         r.status = RequestStatus.CANCELLED
@@ -260,6 +369,11 @@ async def trip_by_share_token(s: AsyncSession, token: str) -> Trip:
 
 
 async def _close_offers(s: AsyncSession, request_id: int) -> None:
-    await s.execute(update(Offer).where(Offer.request_id == request_id,
-                                        or_(Offer.status == OfferStatus.SENT, Offer.status == OfferStatus.COUNTERED))
-                    .values(status=OfferStatus.DECLINED))
+    await s.execute(
+        update(Offer)
+        .where(
+            Offer.request_id == request_id,
+            or_(Offer.status == OfferStatus.SENT, Offer.status == OfferStatus.COUNTERED),
+        )
+        .values(status=OfferStatus.DECLINED)
+    )

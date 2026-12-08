@@ -10,6 +10,7 @@ tampered, reordered or truncated file is refused on decrypt.
     python -m tulporgo_core.offsite decrypt IN OUT   # restore path: R2 object -> pg_dump file
     python -m tulporgo_core.offsite keygen           # a new key for TULPORGO_BACKUP_ENCRYPTION_KEY
 """
+
 import argparse
 import base64
 import json
@@ -46,7 +47,9 @@ def parse_key(value: str) -> bytes:
     except ValueError as e:
         raise OffsiteError("backup key is not base64") from e
     if len(raw) != 32:
-        raise OffsiteError("backup key must be 32 bytes (use `python -m tulporgo_core.offsite keygen`)")
+        raise OffsiteError(
+            "backup key must be 32 bytes (use `python -m tulporgo_core.offsite keygen`)"
+        )
     return raw
 
 
@@ -113,23 +116,41 @@ class R2Config:
 
     @classmethod
     def from_settings(cls, s: Settings) -> R2Config | None:
-        if not (s.r2_endpoint and s.r2_bucket and s.r2_access_key_id and s.r2_secret_access_key
-                and s.backup_encryption_key):
+        if not (
+            s.r2_endpoint
+            and s.r2_bucket
+            and s.r2_access_key_id
+            and s.r2_secret_access_key
+            and s.backup_encryption_key
+        ):
             return None
-        return cls(s.r2_endpoint, s.r2_bucket, s.r2_access_key_id, s.r2_secret_access_key, s.r2_prefix,
-                   max(1, s.offsite_keep_count), parse_key(s.backup_encryption_key))
+        return cls(
+            s.r2_endpoint,
+            s.r2_bucket,
+            s.r2_access_key_id,
+            s.r2_secret_access_key,
+            s.r2_prefix,
+            max(1, s.offsite_keep_count),
+            parse_key(s.backup_encryption_key),
+        )
 
 
 def r2_client(cfg: R2Config) -> S3Like:
     import boto3
-    return boto3.client("s3", endpoint_url=cfg.endpoint, aws_access_key_id=cfg.access_key_id,
-                        aws_secret_access_key=cfg.secret_access_key, region_name="auto")
+
+    return boto3.client(
+        "s3",
+        endpoint_url=cfg.endpoint,
+        aws_access_key_id=cfg.access_key_id,
+        aws_secret_access_key=cfg.secret_access_key,
+        region_name="auto",
+    )
 
 
 def prune_remote(client: S3Like, cfg: R2Config) -> list[str]:
     objs = client.list_objects_v2(Bucket=cfg.bucket, Prefix=cfg.prefix).get("Contents", [])
     objs.sort(key=lambda o: o["LastModified"], reverse=True)
-    gone = [o["Key"] for o in objs[cfg.keep:]]
+    gone = [o["Key"] for o in objs[cfg.keep :]]
     for k in gone:
         client.delete_object(Bucket=cfg.bucket, Key=k)
     return gone
@@ -138,7 +159,7 @@ def prune_remote(client: S3Like, cfg: R2Config) -> list[str]:
 def _state(state_dir: Path) -> dict:
     try:
         return json.loads((state_dir / STATE_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {"uploaded": []}
 
 
@@ -154,7 +175,9 @@ def upload(client: S3Like, cfg: R2Config, dump: Path, work_dir: Path) -> str:
     return key
 
 
-def process_once(backups: Path, state_dir: Path, cfg: R2Config | None, client: S3Like | None) -> str | None:
+def process_once(
+    backups: Path, state_dir: Path, cfg: R2Config | None, client: S3Like | None
+) -> str | None:
     """Copy the newest dump if it has not been copied yet. Returns the R2 key, or None when there is nothing to do."""
     if cfg is None or client is None:
         return None
@@ -174,12 +197,14 @@ def process_once(backups: Path, state_dir: Path, cfg: R2Config | None, client: S
 def watch(backups: Path, state_dir: Path, settings: Settings, interval: int = 600) -> None:
     cfg = R2Config.from_settings(settings)
     if cfg is None:
-        log.warning("offsite: R2 or TULPORGO_BACKUP_ENCRYPTION_KEY not configured — nothing is copied")
+        log.warning(
+            "offsite: R2 or TULPORGO_BACKUP_ENCRYPTION_KEY not configured — nothing is copied"
+        )
     client = r2_client(cfg) if cfg else None
     while True:
         try:
             process_once(backups, state_dir, cfg, client)
-        except Exception:  # noqa: BLE001 — retry on the next tick; a failed copy must not stop the service
+        except Exception:
             log.exception("offsite: copy failed, will retry")
         time.sleep(interval)
 

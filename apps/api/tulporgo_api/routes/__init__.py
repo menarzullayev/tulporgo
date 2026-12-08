@@ -3,6 +3,7 @@
 Auth is `Authorization: tma <initData>` or, outside Telegram, `tgweb <token>` (see `tulporgo_api.deps.current_user`);
 only `/api/share/{token}` and `/api/auth/telegram/*` are public.
 """
+
 from fastapi import APIRouter
 
 from . import auth_telegram, driver, me, places, requests, share, trips

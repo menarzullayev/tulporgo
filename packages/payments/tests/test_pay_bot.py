@@ -1,5 +1,6 @@
 """Bot flows through a real aiogram Dispatcher with a fake Bot session (no network): /obuna, checkout screens,
 Stars invoices, P2P receipt + admin review, notifications and reminders."""
+
 import asyncio
 import importlib
 import itertools
@@ -58,7 +59,11 @@ class FakeSession(BaseSession):
     async def make_request(self, bot, method, timeout=None):  # noqa: ASYNC109
         self.calls.append(method)
         if isinstance(method, (SendMessage, SendInvoice, SendPhoto, SendDocument)):
-            return Message(message_id=next(_n), date=datetime.now(), chat=Chat(id=method.chat_id, type="private"))
+            return Message(
+                message_id=next(_n),
+                date=datetime.now(),
+                chat=Chat(id=method.chat_id, type="private"),
+            )
         if isinstance(method, CreateInvoiceLink):
             return "https://t.me/$fake-sub-link"
         return True
@@ -66,14 +71,25 @@ class FakeSession(BaseSession):
 
 class Env:
     def __init__(self, maker, cfg, bus, bot, dp, session):
-        self.maker, self.cfg, self.bus, self.bot, self.dp, self.session = maker, cfg, bus, bot, dp, session
+        self.maker, self.cfg, self.bus, self.bot, self.dp, self.session = (
+            maker,
+            cfg,
+            bus,
+            bot,
+            dp,
+            session,
+        )
 
     @property
     def calls(self):
         return self.session.calls
 
     def of(self, cls, chat_id=None):
-        return [c for c in self.calls if isinstance(c, cls) and (chat_id is None or getattr(c, "chat_id", None) == chat_id)]
+        return [
+            c
+            for c in self.calls
+            if isinstance(c, cls) and (chat_id is None or getattr(c, "chat_id", None) == chat_id)
+        ]
 
     def texts(self, chat_id):
         out = []
@@ -93,15 +109,29 @@ class Env:
         return TgUser(id=uid, is_bot=False, first_name="Ali", language_code="en")
 
     async def say(self, uid, text=None, **kw):
-        m = Message(message_id=next(_n), date=datetime.now(), chat=Chat(id=uid, type="private"), text=text,
-                    from_user=self.tg(uid), **kw)
+        m = Message(
+            message_id=next(_n),
+            date=datetime.now(),
+            chat=Chat(id=uid, type="private"),
+            text=text,
+            from_user=self.tg(uid),
+            **kw,
+        )
         await self.feed(message=m)
 
     async def press(self, uid, data):
-        m = Message(message_id=next(_n), date=datetime.now(), chat=Chat(id=uid, type="private"), text="x",
-                    from_user=TgUser(id=1, is_bot=True, first_name="bot"))
-        await self.feed(callback_query=CallbackQuery(id=str(next(_n)), from_user=self.tg(uid), chat_instance="ci",
-                                                     data=data, message=m))
+        m = Message(
+            message_id=next(_n),
+            date=datetime.now(),
+            chat=Chat(id=uid, type="private"),
+            text="x",
+            from_user=TgUser(id=1, is_bot=True, first_name="bot"),
+        )
+        await self.feed(
+            callback_query=CallbackQuery(
+                id=str(next(_n)), from_user=self.tg(uid), chat_instance="ci", data=data, message=m
+            )
+        )
 
     async def seed_driver(self, **kw):
         async with self.maker() as s:
@@ -169,6 +199,7 @@ def buttons(call):
 
 # ------------------------------------------------------------------ /obuna
 
+
 async def test_obuna_for_non_driver(env):
     await env.say(77, "/obuna")
     out = env.of(SendMessage, 77)
@@ -180,8 +211,16 @@ async def test_obuna_lists_plans_with_decision_10_prices(env):
     await env.say(tg, "/obuna")
     m = env.of(SendMessage, tg)[0]
     labels = [b.text for b in buttons(m)]
-    assert any("29 000" in x for x in labels) and any("59 000" in x for x in labels) and any("99 000" in x for x in labels)
-    assert [b.callback_data for b in buttons(m)] == ["pay:pl:basic", "pay:pl:pro", "pay:pl:business"]
+    assert (
+        any("29 000" in x for x in labels)
+        and any("59 000" in x for x in labels)
+        and any("99 000" in x for x in labels)
+    )
+    assert [b.callback_data for b in buttons(m)] == [
+        "pay:pl:basic",
+        "pay:pl:pro",
+        "pay:pl:business",
+    ]
     assert "auto-posting, up to 15 groups" in m.text and "unlimited groups, priority" in m.text
 
 
@@ -191,13 +230,19 @@ async def test_obuna_during_free_period_says_free_and_offers_nothing(free_env):
     await env.say(tg, "/obuna")
     m = env.of(SendMessage, tg)[0]
     assert "free" in m.text.lower() and env.cfg.free_period_until.strftime("%d.%m.%Y") in m.text
-    assert m.reply_markup is None                          # nothing to pay
+    assert m.reply_markup is None  # nothing to pay
 
 
 async def test_checkout_screens_blocked_during_free_period(free_env):
     env = free_env
     tg = await env.seed_driver()
-    for data in ("pay:pl:pro", "pay:mo:pro:1", "pay:go:pro:1:click", "pay:tc:pro:1:click", "pay:home"):
+    for data in (
+        "pay:pl:pro",
+        "pay:mo:pro:1",
+        "pay:go:pro:1:click",
+        "pay:tc:pro:1:click",
+        "pay:home",
+    ):
         await env.press(tg, data)
         text, alert = env.last_alert()
         assert alert and "free" in text.lower()
@@ -220,18 +265,22 @@ async def test_plan_to_months_to_providers_navigation(env):
     await env.press(tg, "pay:pl:pro")
     e = env.of(EditMessageText)[-1]
     assert [b.callback_data for b in buttons(e)][:4] == [f"pay:mo:pro:{m}" for m in (1, 3, 6, 12)]
-    assert "708 000" in buttons(e)[3].text                  # 12 x 59 000, no discount
+    assert "708 000" in buttons(e)[3].text  # 12 x 59 000, no discount
     await env.press(tg, "pay:mo:pro:3")
     e = env.of(EditMessageText)[-1]
-    assert [b.callback_data for b in buttons(e)][:4] == [f"pay:go:pro:3:{p}" for p in ("p2p", "stars", "click", "payme")]
+    assert [b.callback_data for b in buttons(e)][:4] == [
+        f"pay:go:pro:3:{p}" for p in ("p2p", "stars", "click", "payme")
+    ]
 
 
 async def test_unconfigured_providers_not_offered(tmp_path):
     e, eng = await make_env(tmp_path, click_secret_key="", payme_key="", p2p_card_number="")
     tg = await e.seed_driver()
     await e.press(tg, "pay:mo:pro:1")
-    assert [b.callback_data for b in buttons(e.of(EditMessageText)[-1])][:1] == ["pay:go:pro:1:stars"]
-    await e.press(tg, "pay:tc:pro:1:click")                 # forged callback for a hidden provider
+    assert [b.callback_data for b in buttons(e.of(EditMessageText)[-1])][:1] == [
+        "pay:go:pro:1:stars"
+    ]
+    await e.press(tg, "pay:tc:pro:1:click")  # forged callback for a hidden provider
     assert e.last_alert()[1] is True and await e.payments() == []
     detach_routers()
     await eng.dispose()
@@ -239,8 +288,19 @@ async def test_unconfigured_providers_not_offered(tmp_path):
 
 async def test_forged_callbacks_are_harmless(env):
     tg = await env.seed_driver()
-    for data in ("pay:pl:gold", "pay:mo:pro:7", "pay:mo:pro:x", "pay:go:pro:5:click", "pay:go:pro", "pay:tc:pro:5:click", "pay:tc:pro", "pay:tc:gold:1:click", "pay:go:pro:1:nope",
-                 "pay:rc:abc", "pay:rc:99999"):
+    for data in (
+        "pay:pl:gold",
+        "pay:mo:pro:7",
+        "pay:mo:pro:x",
+        "pay:go:pro:5:click",
+        "pay:go:pro",
+        "pay:tc:pro:5:click",
+        "pay:tc:pro",
+        "pay:tc:gold:1:click",
+        "pay:go:pro:1:nope",
+        "pay:rc:abc",
+        "pay:rc:99999",
+    ):
         await env.press(tg, data)
     assert await env.payments() == []
 
@@ -251,6 +311,7 @@ async def test_non_driver_cannot_open_checkout(env):
 
 
 # ------------------------------------------------------------------ Click / Payme buttons
+
 
 @pytest.mark.parametrize("provider,host", [("click", "my.click.uz"), ("payme", "test.paycom.uz")])
 async def test_url_providers_show_pay_button(env, provider, host):
@@ -264,6 +325,7 @@ async def test_url_providers_show_pay_button(env, provider, host):
 
 
 # ------------------------------------------------------------------ P2P
+
 
 async def p2p_start(env):
     tg = await env.seed_driver()
@@ -287,7 +349,10 @@ async def test_p2p_receipt_goes_to_admins_with_styled_buttons(env):
     (photo,) = env.of(SendPhoto, ADMIN)
     assert photo.photo == "PH1" and f"#{p.id}" in photo.caption
     b = buttons(photo)
-    assert [(x.callback_data, x.style) for x in b] == [(f"pay:ok:{p.id}", "success"), (f"pay:no:{p.id}", "danger")]
+    assert [(x.callback_data, x.style) for x in b] == [
+        (f"pay:ok:{p.id}", "success"),
+        (f"pay:no:{p.id}", "danger"),
+    ]
     assert any("Receipt received" in t for t in env.texts(tg))
 
 
@@ -310,7 +375,7 @@ async def test_admin_approves_driver_notified_once(env):
     assert len(success) == 1 and "Pro" in success[0]
     assert any(isinstance(c, (EditMessageText, EditMessageCaption)) for c in env.calls)
     until = (await env.driver(tg)).subscription_until
-    await env.press(ADMIN, f"pay:ok:{p.id}")                # double approval: no-op, no second notification
+    await env.press(ADMIN, f"pay:ok:{p.id}")  # double approval: no-op, no second notification
     assert (await env.driver(tg)).subscription_until == until
     assert len([t for t in env.texts(tg) if "Payment received" in t]) == 1
     assert env.last_alert()[1] is True
@@ -321,7 +386,7 @@ async def test_non_admin_cannot_approve(env):
     tg = await p2p_start(env)
     await env.say(tg, photo=[PhotoSize(file_id="PH1", file_unique_id="u1", width=1, height=1)])
     (p,) = await env.payments()
-    await env.press(tg, f"pay:ok:{p.id}")                   # the driver tries to approve their own payment
+    await env.press(tg, f"pay:ok:{p.id}")  # the driver tries to approve their own payment
     assert env.last_alert() == ("Admins only.", True)
     assert (await env.payments())[0].status == PaymentStatus.AWAITING_REVIEW
     other = await env.seed_driver()
@@ -336,8 +401,10 @@ async def test_admin_rejects_driver_told(env):
     await env.press(ADMIN, f"pay:no:{p.id}")
     assert (await env.payments())[0].status == PaymentStatus.FAILED
     assert any("not confirmed" in t for t in env.texts(tg))
-    await env.press(ADMIN, f"pay:ok:{p.id}")                # approving a rejected payment is refused
-    assert (await env.payments())[0].status == PaymentStatus.FAILED and (await env.driver(tg)).plan != "pro"
+    await env.press(ADMIN, f"pay:ok:{p.id}")  # approving a rejected payment is refused
+    assert (await env.payments())[0].status == PaymentStatus.FAILED and (
+        await env.driver(tg)
+    ).plan != "pro"
 
 
 async def test_admin_cannot_approve_payment_without_receipt(env):
@@ -358,6 +425,7 @@ async def test_receipt_button_for_someone_elses_payment_refused(env):
 
 
 # ------------------------------------------------------------------ Stars
+
 
 async def stars_start(env):
     tg = await env.seed_driver()
@@ -384,8 +452,15 @@ async def test_stars_multi_month_has_no_recurring_link(env):
 
 
 async def pre_checkout(env, tg, payload, amount, currency="XTR"):
-    await env.feed(pre_checkout_query=PreCheckoutQuery(id="q1", from_user=env.tg(tg), currency=currency,
-                                                       total_amount=amount, invoice_payload=payload))
+    await env.feed(
+        pre_checkout_query=PreCheckoutQuery(
+            id="q1",
+            from_user=env.tg(tg),
+            currency=currency,
+            total_amount=amount,
+            invoice_payload=payload,
+        )
+    )
     return env.of(AnswerPreCheckoutQuery)[-1]
 
 
@@ -401,21 +476,35 @@ async def test_pre_checkout_ok_and_every_refusal(env):
 
 
 def success_msg(env, tg, p, amount=None, charge="CHG1", **kw):
-    sp = SuccessfulPayment(currency="XTR", total_amount=p.amount if amount is None else amount,
-                           invoice_payload=f"pay:{p.id}", telegram_payment_charge_id=charge,
-                           provider_payment_charge_id="", **kw)
-    return Message(message_id=next(_n), date=datetime.now(), chat=Chat(id=tg, type="private"),
-                   from_user=env.tg(tg), successful_payment=sp)
+    sp = SuccessfulPayment(
+        currency="XTR",
+        total_amount=p.amount if amount is None else amount,
+        invoice_payload=f"pay:{p.id}",
+        telegram_payment_charge_id=charge,
+        provider_payment_charge_id="",
+        **kw,
+    )
+    return Message(
+        message_id=next(_n),
+        date=datetime.now(),
+        chat=Chat(id=tg, type="private"),
+        from_user=env.tg(tg),
+        successful_payment=sp,
+    )
 
 
 async def test_successful_payment_activates_and_notifies_once_even_if_replayed(env):
     tg, p = await stars_start(env)
     await env.feed(message=success_msg(env, tg, p))
     (p2,) = await env.payments()
-    assert p2.status == PaymentStatus.PAID and p2.external_id == "CHG1" and (await env.driver(tg)).plan == "pro"
+    assert (
+        p2.status == PaymentStatus.PAID
+        and p2.external_id == "CHG1"
+        and (await env.driver(tg)).plan == "pro"
+    )
     assert len([t for t in env.texts(tg) if "Payment received" in t]) == 1
     until = (await env.driver(tg)).subscription_until
-    await env.feed(message=success_msg(env, tg, p))          # Telegram re-delivers the same update
+    await env.feed(message=success_msg(env, tg, p))  # Telegram re-delivers the same update
     assert (await env.driver(tg)).subscription_until == until
     assert len([t for t in env.texts(tg) if "Payment received" in t]) == 1
 
@@ -423,7 +512,9 @@ async def test_successful_payment_activates_and_notifies_once_even_if_replayed(e
 async def test_successful_payment_with_wrong_amount_is_not_paid_and_admin_alerted(env):
     tg, p = await stars_start(env)
     await env.feed(message=success_msg(env, tg, p, amount=p.amount - 5))
-    assert (await env.payments())[0].status == PaymentStatus.PENDING and (await env.driver(tg)).plan != "pro"
+    assert (await env.payments())[0].status == PaymentStatus.PENDING and (
+        await env.driver(tg)
+    ).plan != "pro"
     assert any("manual check" in t for t in env.texts(ADMIN))
     assert not any("Payment received" in t for t in env.texts(tg))
 
@@ -439,15 +530,18 @@ async def test_stars_recurring_renewal_extends_again(env):
 
 async def test_bot_subscription_updated_tells_the_user(env):
     tg, p = await stars_start(env)
-    ev = lambda state, payload=None: BotSubscriptionUpdated(user=env.tg(tg), invoice_payload=payload or f"pay:{p.id}",  # noqa: E731
-                                                            state=state)
+    ev = lambda state, payload=None: BotSubscriptionUpdated(
+        user=env.tg(tg),
+        invoice_payload=payload or f"pay:{p.id}",
+        state=state,
+    )
     await env.feed(subscription=ev("canceled"))
     assert any("cancelled" in t for t in env.texts(tg))
     await env.feed(subscription=ev("failed"))
     assert any("payment failed" in t for t in env.texts(tg))
     n = len(env.texts(tg))
-    await env.feed(subscription=ev("canceled", "pay:999999"))   # unknown payload: silent
-    await env.feed(subscription=ev("exploded"))                 # unknown state: silent
+    await env.feed(subscription=ev("canceled", "pay:999999"))  # unknown payload: silent
+    await env.feed(subscription=ev("exploded"))  # unknown state: silent
     assert len(env.texts(tg)) == n
     assert (await env.payments())[0].payload["stars_subscription"] == "failed"
 
@@ -455,12 +549,16 @@ async def test_bot_subscription_updated_tells_the_user(env):
 async def test_bot_subscription_updated_for_another_users_payment_is_ignored(env):
     tg, p = await stars_start(env)
     other = await env.seed_driver()
-    await env.feed(subscription=BotSubscriptionUpdated(user=env.tg(other), invoice_payload=f"pay:{p.id}",
-                                                       state="canceled"))
+    await env.feed(
+        subscription=BotSubscriptionUpdated(
+            user=env.tg(other), invoice_payload=f"pay:{p.id}", state="canceled"
+        )
+    )
     assert env.texts(other) == [] or not any("cancel" in t for t in env.texts(other))
 
 
 # ------------------------------------------------------------------ jobs
+
 
 async def test_reminder_sent_three_days_before_expiry_only_once(env):
     near = await env.seed_driver()
@@ -474,7 +572,7 @@ async def test_reminder_sent_three_days_before_expiry_only_once(env):
     sent: set = set()
     assert await jobs.run_reminders(env.bot, env.maker, env.cfg, now=now, sent=sent) == 1
     assert any("ends on" in t for t in env.texts(near)) and env.texts(far) == []
-    assert await jobs.run_reminders(env.bot, env.maker, env.cfg, now=now, sent=sent) == 0   # no spam
+    assert await jobs.run_reminders(env.bot, env.maker, env.cfg, now=now, sent=sent) == 0  # no spam
     m = env.of(SendMessage, near)[-1]
     assert buttons(m)[0].callback_data == "pay:home"
 
@@ -507,10 +605,11 @@ async def test_setup_jobs_notifies_driver_for_payments_confirmed_elsewhere(env):
         await s.commit()
         pid = p.id
     handle = jobs.setup_jobs(env.bot, env.maker, env.cfg, bus=env.bus)
-    await handle                                            # usable with or without await
-    await asyncio.sleep(0.05)                               # let the first reminder pass finish
-    async with env.maker() as s:                            # simulate the API process confirming the payment
+    await handle  # usable with or without await
+    await asyncio.sleep(0.05)  # let the first reminder pass finish
+    async with env.maker() as s:  # simulate the API process confirming the payment
         from tulporgo_payments import service
+
         pay = await s.get(Payment, pid)
         await service.confirm(s, pay, bus=env.bus, external_id="c1")
         await s.commit()
@@ -521,22 +620,27 @@ async def test_setup_jobs_notifies_driver_for_payments_confirmed_elsewhere(env):
     handle.cancel()
     assert len([t for t in env.texts(tg) if "Payment received" in t]) == 1
     await asyncio.gather(*paybot.PENDING, return_exceptions=True)
-    assert len([t for t in env.texts(tg) if "Payment received" in t]) == 1   # notified flag prevents repeats
+    assert (
+        len([t for t in env.texts(tg) if "Payment received" in t]) == 1
+    )  # notified flag prevents repeats
 
 
 # ------------------------------------------------------------------ terms acceptance before any purchase
+
 
 @pytest.mark.parametrize("provider", ["stars", "click", "payme", "p2p"])
 async def test_no_payment_or_invoice_without_terms_confirmation(env, provider):
     tg = await env.seed_driver()
     await env.press(tg, f"pay:go:pro:1:{provider}")
-    assert await env.payments() == [] and env.of(SendInvoice) == [] and env.of(CreateInvoiceLink) == []
+    assert (
+        await env.payments() == [] and env.of(SendInvoice) == [] and env.of(CreateInvoiceLink) == []
+    )
     e = env.of(EditMessageText)[-1]
     assert "accept" in e.text and TERMS_URL in e.text
     b = buttons(e)
     assert b[0].url == TERMS_URL
     assert (b[1].callback_data, b[1].style) == (f"pay:tc:pro:1:{provider}", "success")
-    await env.press(tg, f"pay:tc:pro:1:{provider}")          # the explicit confirm produces the payment
+    await env.press(tg, f"pay:tc:pro:1:{provider}")  # the explicit confirm produces the payment
     assert len(await env.payments()) == 1
 
 
@@ -564,11 +668,23 @@ async def test_terms_command_shows_link(env):
 
 # ------------------------------------------------------------------ /paysupport
 
+
 def reply_msg(env, uid, text, origin_text):
-    origin = Message(message_id=next(_n), date=datetime.now(), chat=Chat(id=uid, type="private"), text=origin_text,
-                     from_user=TgUser(id=1, is_bot=True, first_name="bot"))
-    return Message(message_id=next(_n), date=datetime.now(), chat=Chat(id=uid, type="private"), text=text,
-                   from_user=env.tg(uid), reply_to_message=origin)
+    origin = Message(
+        message_id=next(_n),
+        date=datetime.now(),
+        chat=Chat(id=uid, type="private"),
+        text=origin_text,
+        from_user=TgUser(id=1, is_bot=True, first_name="bot"),
+    )
+    return Message(
+        message_id=next(_n),
+        date=datetime.now(),
+        chat=Chat(id=uid, type="private"),
+        text=text,
+        from_user=env.tg(uid),
+        reply_to_message=origin,
+    )
 
 
 async def test_paysupport_forwards_next_message_to_admins_with_payment_ids(env):
@@ -580,7 +696,7 @@ async def test_paysupport_forwards_next_message_to_admins_with_payment_ids(env):
     assert f"[support:{tg}]" in fwd.text and "I paid but nothing happened" in fwd.text
     assert f"#{p.id} stars/pending" in fwd.text
     assert any("sent to the admins" in t for t in env.texts(tg))
-    await env.say(tg, "second message, not in support mode")     # the mode is one-shot
+    await env.say(tg, "second message, not in support mode")  # the mode is one-shot
     assert len(env.of(SendMessage, ADMIN)) == 1
 
 
@@ -599,7 +715,9 @@ async def test_paysupport_rejects_non_text(env):
 
 async def test_admin_reply_reaches_the_user(env):
     tg = await env.seed_driver()
-    await env.feed(message=reply_msg(env, ADMIN, "Fixed, thanks", f"Payment support [support:{tg}]"))
+    await env.feed(
+        message=reply_msg(env, ADMIN, "Fixed, thanks", f"Payment support [support:{tg}]")
+    )
     assert any("Fixed, thanks" in t for t in env.texts(tg))
     assert any("Reply sent" in t for t in env.texts(ADMIN))
 
@@ -612,6 +730,7 @@ async def test_non_admin_cannot_use_the_support_reply_channel(env):
 
 
 # ------------------------------------------------------------------ /refund (Stars, admin only)
+
 
 async def paid_stars(env):
     tg, p = await stars_start(env)
@@ -629,19 +748,21 @@ async def test_admin_refund_calls_telegram_and_shortens_subscription(env):
     assert p2.status == PaymentStatus.REFUNDED
     assert (await env.driver(tg)).subscription_until < before
     assert any("refunded" in t for t in env.texts(tg))
-    await env.say(ADMIN, f"/refund {p.id}")                 # double refund: no second Telegram call
+    await env.say(ADMIN, f"/refund {p.id}")  # double refund: no second Telegram call
     assert len(env.of(RefundStarPayment)) == 1 and any("already" in t for t in env.texts(ADMIN))
 
 
 async def test_non_admin_refund_refused(env):
     tg, p = await paid_stars(env)
     await env.say(tg, f"/refund {p.id}")
-    assert env.of(RefundStarPayment) == [] and (await env.payments())[0].status == PaymentStatus.PAID
+    assert (
+        env.of(RefundStarPayment) == [] and (await env.payments())[0].status == PaymentStatus.PAID
+    )
     assert any("Admins only" in t for t in env.texts(tg))
 
 
 async def test_refund_of_unpaid_or_non_stars_or_unknown_refused(env):
-    tg, p = await stars_start(env)                           # pending Stars payment
+    tg, p = await stars_start(env)  # pending Stars payment
     await env.press(tg, "pay:tc:pro:1:click")
     for arg in (str(p.id), "2", "999999", "abc", ""):
         await env.say(ADMIN, f"/refund {arg}".strip())

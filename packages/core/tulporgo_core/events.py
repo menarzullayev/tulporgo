@@ -3,6 +3,7 @@
 In one process use InMemoryBus; across processes RedisBus publishes JSON on one pub/sub channel.
 Handlers must be idempotent — Redis pub/sub is at-most-once.
 """
+
 import asyncio
 import json
 import logging
@@ -84,8 +85,20 @@ class UserbotStopped(Event):
 
 
 EVENT_TYPES: dict[str, type[Event]] = {
-    c.__name__: c for c in (RequestCreated, RequestClosed, OfferCreated, OfferCountered, OfferAccepted, TripCompleted,
-                            DriverRegistered, DriverVerified, PaymentConfirmed, ReferralGranted, UserbotStopped)
+    c.__name__: c
+    for c in (
+        RequestCreated,
+        RequestClosed,
+        OfferCreated,
+        OfferCountered,
+        OfferAccepted,
+        TripCompleted,
+        DriverRegistered,
+        DriverVerified,
+        PaymentConfirmed,
+        ReferralGranted,
+        UserbotStopped,
+    )
 }
 
 Handler = Callable[[Event], Awaitable[None]]
@@ -118,7 +131,7 @@ class InMemoryBus:
         for h in self._handlers.get(type(event), []):
             try:
                 await h(event)
-            except Exception:                      # one failing handler must not stop the others
+            except Exception:  # one failing handler must not stop the others
                 log.exception("event handler failed for %s", event.name)
 
 
@@ -142,7 +155,7 @@ class RedisBus(InMemoryBus):
                 if msg and msg.get("type") == "message":
                     try:
                         await self.dispatch(decode(msg["data"]))
-                    except (KeyError, ValueError, TypeError):
+                    except KeyError, ValueError, TypeError:
                         log.warning("dropped malformed event")
         finally:
             await pubsub.unsubscribe(CHANNEL)

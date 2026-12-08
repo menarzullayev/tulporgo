@@ -1,4 +1,5 @@
 """KPIs (decision 53) and the weekly report text for the owner."""
+
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -36,20 +37,51 @@ class Kpi:
 async def compute(s: AsyncSession, now: datetime | None = None) -> Kpi:
     now = now or utcnow()
     week = now - timedelta(days=7)
-    scalar = lambda q: s.scalar(q)  # noqa: E731
+    scalar = lambda q: s.scalar(q)
     v = {
         "drivers": await scalar(select(func.count(Driver.id))) or 0,
-        "userbot_drivers": await scalar(select(func.count(UserbotAccount.id))
-                                        .where(UserbotAccount.status.in_([UserbotStatus.CONNECTED, UserbotStatus.PAUSED,
-                                                                          UserbotStatus.FLOOD_WAIT]))) or 0,
-        "daily_requests": round((await scalar(select(func.count(RideRequest.id))
-                                              .where(RideRequest.created_at >= week)) or 0) / 7, 1),
-        "daily_trips": round((await scalar(select(func.count(Trip.id)).where(
-            Trip.created_at >= week, Trip.status != TripStatus.CANCELLED)) or 0) / 7, 1),
-        "active_drivers": await scalar(select(func.count(distinct(Trip.driver_id))).where(
-            Trip.completed_at >= week, Trip.status == TripStatus.COMPLETED)) or 0,
-        "blocked_userbots": await scalar(select(func.count(UserbotAccount.id))
-                                         .where(UserbotAccount.status == UserbotStatus.STOPPED)) or 0,
+        "userbot_drivers": await scalar(
+            select(func.count(UserbotAccount.id)).where(
+                UserbotAccount.status.in_(
+                    [UserbotStatus.CONNECTED, UserbotStatus.PAUSED, UserbotStatus.FLOOD_WAIT]
+                )
+            )
+        )
+        or 0,
+        "daily_requests": round(
+            (
+                await scalar(
+                    select(func.count(RideRequest.id)).where(RideRequest.created_at >= week)
+                )
+                or 0
+            )
+            / 7,
+            1,
+        ),
+        "daily_trips": round(
+            (
+                await scalar(
+                    select(func.count(Trip.id)).where(
+                        Trip.created_at >= week, Trip.status != TripStatus.CANCELLED
+                    )
+                )
+                or 0
+            )
+            / 7,
+            1,
+        ),
+        "active_drivers": await scalar(
+            select(func.count(distinct(Trip.driver_id))).where(
+                Trip.completed_at >= week, Trip.status == TripStatus.COMPLETED
+            )
+        )
+        or 0,
+        "blocked_userbots": await scalar(
+            select(func.count(UserbotAccount.id)).where(
+                UserbotAccount.status == UserbotStatus.STOPPED
+            )
+        )
+        or 0,
     }
     return Kpi(now, v)
 
@@ -57,7 +89,10 @@ async def compute(s: AsyncSession, now: datetime | None = None) -> Kpi:
 def report(kpi: Kpi, launch_day: datetime | None = None) -> str:
     """Uzbek (new alphabet is applied by the bot's text layer) plain-text weekly report."""
     day = (kpi.at - launch_day).days if launch_day else None
-    lines = [f"TulporGo — haftalik KPI ({kpi.at:%Y-%m-%d})" + (f", ishga tushganiga {day} kun" if day is not None else "")]
+    lines = [
+        f"TulporGo — haftalik KPI ({kpi.at:%Y-%m-%d})"
+        + (f", ishga tushganiga {day} kun" if day is not None else "")
+    ]
     for k, label in LABELS.items():
         t30, t60 = TARGETS[k]
         val = kpi.values[k]

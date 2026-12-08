@@ -4,6 +4,7 @@ Stateless: `base64url(json{sub, exp}) . base64url(HMAC-SHA256)`. The key is deri
 label, so it differs from the Mini App initData key and a token cannot be used as anything else. Sent as
 `Authorization: tgweb <token>`.
 """
+
 import base64
 import hashlib
 import hmac

@@ -3,6 +3,7 @@
 A new third-party gateway is ONE class: subclass `GatewayProvider`, set `name`, implement `configured`, `start`
 and `verify`, then register it in `providers/__init__.py`. See `other.py` for a documented stub.
 """
+
 from abc import abstractmethod
 from collections.abc import Awaitable, Callable
 from typing import Any
