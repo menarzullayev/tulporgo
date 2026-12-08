@@ -59,7 +59,7 @@ brand = [
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 timeout = 60
-pythonpath = ["packages/core", "packages/payments", "apps/bot", "apps/userbot", "apps/api"]
+pythonpath = ["packages/core", "packages/payments", "apps/bot", "apps/userbot", "apps/api", "apps/api/tests", "apps/bot/tests", "apps/userbot/tests", "packages/core/tests", "packages/payments/tests", "tests/contract", "tests/e2e"]
 filterwarnings = [
     # a background thread failing after a test (e.g. a DB connection outliving its event loop) must fail the run
     "error::pytest.PytestUnhandledThreadExceptionWarning",

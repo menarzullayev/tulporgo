@@ -20,12 +20,16 @@ _ids = itertools.count(1000)
 async def engine():
     url = os.environ.get("TULPORGO_TEST_DATABASE_URL", "sqlite+aiosqlite:///:memory:")
     eng = make_engine(url)
+    # alembic_version is not in Base.metadata: a migration test that left it behind would make the
+    # next test's downgrade run against tables that are gone (random order exposed this)
     async with eng.begin() as c:
         await c.run_sync(Base.metadata.drop_all)
+        await c.execute(text("DROP TABLE IF EXISTS alembic_version"))
         await c.run_sync(Base.metadata.create_all)
     yield eng
     async with eng.begin() as c:
         await c.run_sync(Base.metadata.drop_all)
+        await c.execute(text("DROP TABLE IF EXISTS alembic_version"))
     await eng.dispose()
 
 
