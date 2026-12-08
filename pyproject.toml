@@ -15,6 +15,7 @@ dependencies = [
     "fastapi>=0.165.2,<0.166",
     "uvicorn[standard]>=0.56.0,<0.57",
     "aiohttp>=3.14.5",
+    "structlog>=26.1.0,<27",
     "telethon>=1.46.0",
     "cryptography>=51.0.1,<52",
     "redis>=5.3.1,<6",
@@ -64,7 +65,7 @@ filterwarnings = [
     # a background thread failing after a test (e.g. a DB connection outliving its event loop) must fail the run
     "error::pytest.PytestUnhandledThreadExceptionWarning",
 ]
-testpaths = ["packages/core/tests", "packages/payments/tests", "apps/bot/tests", "apps/userbot/tests", "apps/api/tests", "tests/e2e", "tests/contract"]
+testpaths = ["packages/core/tests", "packages/payments/tests", "apps/bot/tests", "apps/userbot/tests", "apps/api/tests", "tests/e2e", "tests/contract", "tests/observability"]
 
 [tool.ruff]
 # decision 0007.5: strict set, line length 100, target py314
@@ -201,3 +202,7 @@ disable_error_code = ["union-attr", "var-annotated", "no-any-return"]
 [[tool.mypy.overrides]]
 module = ["telethon", "telethon.*", "boto3", "boto3.*", "botocore", "botocore.*"]
 ignore_missing_imports = true
+
+[tool.tg-standard]
+# decision 0008.79: CI smoke check runs this entry point with no arguments
+logging = "tulporgo.observability.logging:configure_logging"

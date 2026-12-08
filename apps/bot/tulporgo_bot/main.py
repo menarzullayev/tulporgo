@@ -10,6 +10,8 @@ from aiogram.enums import ParseMode
 from tulporgo_core.config import Settings, get_settings
 from tulporgo_core.db import make_engine, make_sessionmaker
 from tulporgo_core.events import InMemoryBus, RedisBus
+from tulporgo.observability.context_aiogram import HandlerLogContext, UpdateLogContext
+from tulporgo.observability.logging import configure_logging
 
 from .context import ContextMiddleware
 
@@ -42,6 +44,9 @@ def make_storage(settings: Settings):
 
 def build_dispatcher(settings: Settings, maker, bus, storage=None) -> Dispatcher:
     dp = Dispatcher(storage=storage or MemoryStorage())
+    dp.update.outer_middleware(UpdateLogContext())
+    dp.message.middleware(HandlerLogContext())
+    dp.callback_query.middleware(HandlerLogContext())
     mw = ContextMiddleware(maker, settings, bus)
     for observer in (dp.message, dp.callback_query, dp.inline_query, dp.pre_checkout_query, dp.my_chat_member,
                      dp.chat_join_request, dp.guest_message):
@@ -85,7 +90,7 @@ def finish_dispatcher(dp: Dispatcher) -> Dispatcher:
 
 
 async def run() -> None:
-    logging.basicConfig(level=logging.INFO)
+    configure_logging("INFO")
     settings = get_settings()
     maker = make_sessionmaker(make_engine(settings.database_url))
     bus = make_bus(settings)

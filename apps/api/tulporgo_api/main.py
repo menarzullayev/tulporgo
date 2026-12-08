@@ -10,6 +10,9 @@ from tulporgo_core.db import make_engine, make_sessionmaker
 from tulporgo_core.errors import DomainError
 from tulporgo_core.events import InMemoryBus, RedisBus
 
+from tulporgo.observability.context_asgi import RequestLogContext
+from tulporgo.observability.logging import configure_logging
+
 log = logging.getLogger(__name__)
 OPTIONAL_ROUTERS = [
     "tulporgo_api.routes:router",
@@ -20,8 +23,10 @@ OPTIONAL_ROUTERS = [
 
 
 def create_app(settings: Settings | None = None, maker=None, bus=None) -> FastAPI:
+    configure_logging("INFO")
     settings = settings or get_settings()
     app = FastAPI(title="TulporGo API", version="0.1.0")
+    app.add_middleware(RequestLogContext)
     app.state.settings = settings
     app.state.maker = maker or make_sessionmaker(make_engine(settings.database_url))
     if bus is None:
