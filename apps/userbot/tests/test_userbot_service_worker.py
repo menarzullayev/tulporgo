@@ -224,7 +224,12 @@ async def test_worker_loops_survives_errors_and_shuts_down_gracefully(bus):
     sched = CountingScheduler(fail_first=True)
     w = Worker(sched, bus, tick_seconds=0.01)
     task = asyncio.create_task(w.run())
-    await asyncio.sleep(0.15)
+    # wait for the condition, not a fixed sleep: a loaded CI runner was slower than 0.15 s
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + 5
+    while sched.ticks < 3:
+        assert loop.time() < deadline, "loop did not survive the first failure"
+        await asyncio.sleep(0.01)
     w.stop.set()
     await asyncio.wait_for(task, 2)
     assert sched.ticks >= 3 and sched.closed  # the first failure did not end the loop
