@@ -29,6 +29,9 @@ jobs:
     uses: menarzullayev/.github/.github/workflows/ci-node.yml@v1.6
     with:
       working-directory: apps/miniapp
+      # Vitest 5 forks need Node 24 (legacy default 20 fails to start workers)
+      node-version: "24"
+      standards-ref: v1.6
       diff-cover-min: 0
       required-files: false
       fluent-check: false
