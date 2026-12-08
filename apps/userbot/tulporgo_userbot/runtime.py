@@ -1,5 +1,6 @@
 """Process-wide runtime objects shared by the API router and the bot router: the Telethon client factory and the
 pending-login registry. Tests install a fake factory with `set_factory()` — no real login ever happens."""
+
 from .client import ClientFactory, make_telethon_factory
 from .login import LoginRegistry
 
@@ -15,7 +16,7 @@ def set_factory(factory: ClientFactory | None) -> None:
 def get_factory() -> ClientFactory:
     global _factory
     if _factory is None:
-        _factory = make_telethon_factory()                       # raises NotConfigured without API id/hash
+        _factory = make_telethon_factory()  # raises NotConfigured without API id/hash
     return _factory
 
 

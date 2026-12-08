@@ -20,6 +20,7 @@ Login runs ONLY here, never in chat (Telegram blocks login codes sent as message
 
 Errors are DomainErrors: JSON {error: <stable code>, detail}.
 """
+
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -77,7 +78,9 @@ async def _secret(request: Request, field: str) -> str:
     return value
 
 
-async def _driver(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)) -> Driver:
+async def _driver(
+    user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
+) -> Driver:
     return await service.require_driver(s, user)
 
 
@@ -93,14 +96,20 @@ async def _connected_account(s: AsyncSession, driver: Driver) -> UserbotAccount:
 
 
 @router.get("/status")
-async def status(driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session),
-                 settings: Settings = Depends(get_settings)):
+async def status(
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
     return await _view(s, driver, settings)
 
 
 @router.post("/consent")
-async def consent(driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session),
-                  settings: Settings = Depends(get_settings)):
+async def consent(
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
     await service.accept_consent(s, driver, settings)
     return await _view(s, driver, settings)
 
@@ -113,17 +122,27 @@ def _login_result(result) -> tuple[str, int]:
 
 
 @router.post("/login/start")
-async def login_start(body: PhoneIn, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session),
-                      settings: Settings = Depends(get_settings)):
-    service.require_consent(await service.get_account(s, driver))      # no consent -> no login (decision 8)
+async def login_start(
+    body: PhoneIn,
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
+    service.require_consent(
+        await service.get_account(s, driver)
+    )  # no consent -> no login (decision 8)
     service.require_plan(driver, settings)
     await runtime.logins().start(driver.id, service.normalize_phone(body.phone))
     return {"status": "code_sent"}
 
 
 @router.post("/login/code")
-async def login_code(request: Request, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session),
-                     settings: Settings = Depends(get_settings)):
+async def login_code(
+    request: Request,
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
     account = service.require_consent(await service.get_account(s, driver))
     result = await runtime.logins().submit_code(driver.id, await _secret(request, "code"))
     if result.status == "password_required":
@@ -134,8 +153,12 @@ async def login_code(request: Request, driver: Driver = Depends(_driver), s: Asy
 
 
 @router.post("/login/password")
-async def login_password(request: Request, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session),
-                         settings: Settings = Depends(get_settings)):
+async def login_password(
+    request: Request,
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
     account = service.require_consent(await service.get_account(s, driver))
     result = await runtime.logins().submit_password(driver.id, await _secret(request, "password"))
     session_string, tg_user_id = _login_result(result)
@@ -150,53 +173,94 @@ async def login_cancel(driver: Driver = Depends(_driver)):
 
 
 @router.post("/groups/sync")
-async def groups_sync(driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session),
-                      settings: Settings = Depends(get_settings), bus=Depends(get_bus)):
+async def groups_sync(
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+    bus=Depends(get_bus),
+):
     account = await _connected_account(s, driver)
     await refresh_groups(s, account, settings, runtime.get_factory(), bus)
     return await _view(s, driver, settings)
 
 
 @router.put("/groups")
-async def groups_select(body: GroupsIn, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session),
-                        settings: Settings = Depends(get_settings)):
+async def groups_select(
+    body: GroupsIn,
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
     account = await service.require_account(s, driver)
     await service.select_groups(s, account, driver, settings, body.chat_ids)
     return await _view(s, driver, settings)
 
 
 @router.patch("/groups/{group_id}")
-async def group_enabled(group_id: int, body: GroupEnabledIn, driver: Driver = Depends(_driver),
-                        s: AsyncSession = Depends(get_session), settings: Settings = Depends(get_settings)):
+async def group_enabled(
+    group_id: int,
+    body: GroupEnabledIn,
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
     account = await service.require_account(s, driver)
     await service.set_group_enabled(s, account, driver, settings, group_id, body.enabled)
     return await _view(s, driver, settings)
 
 
 @router.put("/settings")
-async def settings_update(body: SettingsIn, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session),
-                          settings: Settings = Depends(get_settings)):
+async def settings_update(
+    body: SettingsIn,
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
     account = await service.require_account(s, driver)
-    await service.update_limits(s, account, settings, interval_minutes=body.interval_minutes,
-                                jitter_minutes=body.jitter_minutes, daily_max_posts=body.daily_max_posts,
-                                clear_daily_cap=body.clear_daily_cap, acknowledge_risk=body.acknowledge_risk)
+    await service.update_limits(
+        s,
+        account,
+        settings,
+        interval_minutes=body.interval_minutes,
+        jitter_minutes=body.jitter_minutes,
+        daily_max_posts=body.daily_max_posts,
+        clear_daily_cap=body.clear_daily_cap,
+        acknowledge_risk=body.acknowledge_risk,
+    )
     return await _view(s, driver, settings)
 
 
 @router.get("/template")
-async def template_get(user: User = Depends(current_user), driver: Driver = Depends(_driver),
-                       s: AsyncSession = Depends(get_session), settings: Settings = Depends(get_settings)):
+async def template_get(
+    user: User = Depends(current_user),
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
     account = await service.get_account(s, driver)
     tpl = template.loads(account.post_template) if account else None
     if tpl is None:
         return {"template": None, "preview": None}
-    return {"template": {"from": tpl.from_, "to": tpl.to, "time": tpl.time, "seats": tpl.seats, "price": tpl.price},
-            "preview": template.build_post_text(tpl, lang_of(user.lang), settings)}
+    return {
+        "template": {
+            "from": tpl.from_,
+            "to": tpl.to,
+            "time": tpl.time,
+            "seats": tpl.seats,
+            "price": tpl.price,
+        },
+        "preview": template.build_post_text(tpl, lang_of(user.lang), settings),
+    }
 
 
 @router.put("/template")
-async def template_put(body: TemplateIn, user: User = Depends(current_user), driver: Driver = Depends(_driver),
-                       s: AsyncSession = Depends(get_session), settings: Settings = Depends(get_settings)):
+async def template_put(
+    body: TemplateIn,
+    user: User = Depends(current_user),
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
     account = await service.require_account(s, driver)
     tpl = template.make_template(body.from_, body.to, body.time, body.seats, body.price)
     account.post_template = template.dumps(tpl)
@@ -205,34 +269,43 @@ async def template_put(body: TemplateIn, user: User = Depends(current_user), dri
 
 
 @router.post("/pause")
-async def pause(driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session),
-                settings: Settings = Depends(get_settings)):
+async def pause(
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
     await service.pause(s, await service.require_account(s, driver))
     return await _view(s, driver, settings)
 
 
 @router.post("/resume")
-async def resume(driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session),
-                 settings: Settings = Depends(get_settings)):
+async def resume(
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
     service.require_plan(driver, settings)
     await service.resume(s, await service.require_account(s, driver))
     return await _view(s, driver, settings)
 
 
 @router.post("/logout")
-async def logout(driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session),
-                 settings: Settings = Depends(get_settings)):
-    """"Hisobni uzish": end the session on Telegram, delete it here, and drop any half-finished login."""
+async def logout(
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
+    """ "Hisobni uzish": end the session on Telegram, delete it here, and drop any half-finished login."""
     account = await service.require_account(s, driver)
     await runtime.cancel_login(driver.id)
     factory = None
     if account.session_encrypted:
         try:
             factory = runtime.get_factory()
-        except NotConfigured:                      # no API credentials: still delete the local session
+        except NotConfigured:  # no API credentials: still delete the local session
             factory = None
     await service.disconnect_account(s, account, settings, factory)
     return await _view(s, driver, settings)
 
 
-router.include_router(feedapi.router)                      # decision 73: /api/userbot/feed
+router.include_router(feedapi.router)  # decision 73: /api/userbot/feed

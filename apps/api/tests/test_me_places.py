@@ -1,6 +1,8 @@
 import pytest
 
-pytest_plugins = ["api_fixtures"]  # shared fixtures; a file named conftest.py would shadow the core one
+pytest_plugins = [
+    "api_fixtures"
+]  # shared fixtures; a file named conftest.py would shadow the core one
 
 
 def test_me_creates_profile_without_phone_or_driver(env, H):
@@ -18,9 +20,18 @@ def test_me_never_exposes_phone_number(env, H):
     assert "998901234567" not in res.text
 
 
-@pytest.mark.parametrize("path,method", [("/api/me", "get"), ("/api/me", "patch"), ("/api/plans", "get"),
-                                         ("/api/places", "get"), ("/api/requests/mine", "get"),
-                                         ("/api/trips/mine", "get"), ("/api/driver/offers", "get")])
+@pytest.mark.parametrize(
+    "path,method",
+    [
+        ("/api/me", "get"),
+        ("/api/me", "patch"),
+        ("/api/plans", "get"),
+        ("/api/places", "get"),
+        ("/api/requests/mine", "get"),
+        ("/api/trips/mine", "get"),
+        ("/api/driver/offers", "get"),
+    ],
+)
 def test_authenticated_routes_reject_missing_auth(env, path, method):
     res = getattr(env.client, method)(path)
     assert res.status_code == 401
@@ -57,17 +68,24 @@ def test_patch_me_rejects_unknown_language(env, H):
 def test_plans_come_from_core_billing(env, H):
     res = env.client.get("/api/plans", headers=H(10)).json()
     prices = {p["plan"]: p["price_uzs"] for p in res["plans"]}
-    assert prices == {"basic": 29_000, "pro": 59_000, "business": 99_000}     # decision 10
+    assert prices == {"basic": 29_000, "pro": 59_000, "business": 99_000}  # decision 10
     assert res["free_period"] is True and res["trial_days"] == 7
 
 
 # ---- places ----
 def test_search_finds_every_spelling(env, H):
     for q in ("koshrabad", "Qo'shrabot", "qushrabot"):
-        names = [p["name"] for p in env.client.get("/api/places", params={"q": q}, headers=H(10)).json()["items"]]
+        names = [
+            p["name"]
+            for p in env.client.get("/api/places", params={"q": q}, headers=H(10)).json()["items"]
+        ]
         assert "Qo'shrabot" in names, q
     items = env.client.get("/api/places", params={"q": "Самарканд"}, headers=H(10)).json()["items"]
-    assert items and items[0]["name"] == "Samarqand shahri" and items[0]["parent"] == "Samarqand viloyati"
+    assert (
+        items
+        and items[0]["name"] == "Samarqand shahri"
+        and items[0]["parent"] == "Samarqand viloyati"
+    )
 
 
 def test_search_without_query_returns_popular_places_first(env, H):
@@ -77,26 +95,31 @@ def test_search_without_query_returns_popular_places_first(env, H):
 
 
 def test_search_no_match_and_overlong_query(env, H):
-    assert env.client.get("/api/places", params={"q": "zzzzzzzz"}, headers=H(10)).json() == {"items": []}
+    assert env.client.get("/api/places", params={"q": "zzzzzzzz"}, headers=H(10)).json() == {
+        "items": []
+    }
     assert env.client.get("/api/places", params={"q": "a" * 65}, headers=H(10)).status_code == 422
 
 
 def test_place_index_is_cached_on_app_state_and_rebuildable(env, H):
     from tulporgo_api.routes.places import invalidate_place_index
+
     env.client.get("/api/places", params={"q": "samarqand"}, headers=H(10))
     app = env.client.app
     first = app.state.place_index
     env.client.get("/api/places", params={"q": "samarqand"}, headers=H(10))
-    assert app.state.place_index is first                  # served from the cache
+    assert app.state.place_index is first  # served from the cache
     invalidate_place_index(app)
     env.client.get("/api/places", params={"q": "samarqand"}, headers=H(10))
-    assert app.state.place_index is not first              # rebuilt on demand
+    assert app.state.place_index is not first  # rebuilt on demand
 
 
 def test_children_and_roots(env, H):
     kids = env.client.get("/api/places/2/children", headers=H(10)).json()["items"]
     assert {p["name"] for p in kids} == {"Qo'shrabot", "Samarqand shahri", "Oqtepa"}
-    assert [p["name"] for p in env.client.get("/api/places/roots", headers=H(10)).json()["items"]] == ["O'zbekiston"]
+    assert [
+        p["name"] for p in env.client.get("/api/places/roots", headers=H(10)).json()["items"]
+    ] == ["O'zbekiston"]
     assert env.client.get("/api/places/5/children", headers=H(10)).json() == {"items": []}
 
 
@@ -106,11 +129,20 @@ def test_children_of_unknown_place_is_404(env, H):
 
 
 def test_nearest_snaps_to_closest_known_place(env, H):
-    res = env.client.get("/api/places/nearest", params={"lat": 39.66, "lon": 66.97}, headers=H(10)).json()
+    res = env.client.get(
+        "/api/places/nearest", params={"lat": 39.66, "lon": 66.97}, headers=H(10)
+    ).json()
     assert res["item"]["name"] == "Samarqand shahri" and res["distance_km"] < 5
 
 
 def test_nearest_far_from_anything_is_404_and_bad_coordinates_422(env, H):
-    far = env.client.get("/api/places/nearest", params={"lat": 41.3, "lon": 69.2}, headers=H(10))   # Tashkent
+    far = env.client.get(
+        "/api/places/nearest", params={"lat": 41.3, "lon": 69.2}, headers=H(10)
+    )  # Tashkent
     assert far.status_code == 404 and far.json()["error"] == "place_not_found"
-    assert env.client.get("/api/places/nearest", params={"lat": 91, "lon": 0}, headers=H(10)).status_code == 422
+    assert (
+        env.client.get(
+            "/api/places/nearest", params={"lat": 91, "lon": 0}, headers=H(10)
+        ).status_code
+        == 422
+    )

@@ -1,5 +1,6 @@
 """Login with Telegram (OpenID Connect): no network. A generated RSA key + JWKS and a fake token endpoint
 (an injected `send`) stand in for oauth.telegram.org."""
+
 import base64
 import json
 import time
@@ -63,8 +64,17 @@ class FakeTelegram:
 
 
 def sign_id_token(nonce_value: str, key=KEY, **over) -> str:
-    claims = {"iss": telegram_oidc.ISSUER, "aud": CLIENT_ID, "sub": "sub-opaque", "id": 777001, "name": "Ali Valiyev",
-              "preferred_username": "ali_v", "iat": int(time.time()), "exp": int(time.time()) + 600, "nonce": nonce_value}
+    claims = {
+        "iss": telegram_oidc.ISSUER,
+        "aud": CLIENT_ID,
+        "sub": "sub-opaque",
+        "id": 777001,
+        "name": "Ali Valiyev",
+        "preferred_username": "ali_v",
+        "iat": int(time.time()),
+        "exp": int(time.time()) + 600,
+        "nonce": nonce_value,
+    }
     claims.update(over)
     claims = {k: v for k, v in claims.items() if v is not None}
     return jwt.encode(claims, key, algorithm="RS256", headers={"kid": KID})
@@ -112,14 +122,20 @@ def login(env, tg):
 
 # ---------- off by default ----------
 
+
 def test_config_reports_disabled_without_a_secret(env):
     assert env.settings.login_client_secret == ""
-    assert env.client.get("/api/auth/telegram/config").json() == {"enabled": False, "client_id": None}
+    assert env.client.get("/api/auth/telegram/config").json() == {
+        "enabled": False,
+        "client_id": None,
+    }
 
 
 def test_disabled_start_and_callback_are_404(env):
     assert env.client.get("/api/auth/telegram/start", follow_redirects=False).status_code == 404
-    res = env.client.get("/api/auth/telegram/callback", params={"code": "c", "state": "s"}, follow_redirects=False)
+    res = env.client.get(
+        "/api/auth/telegram/callback", params={"code": "c", "state": "s"}, follow_redirects=False
+    )
     assert res.status_code == 404 and res.json()["error"] == "login_disabled"
 
 
@@ -130,10 +146,14 @@ def test_disabled_rejects_even_a_correctly_signed_tgweb_token(env):
 
 
 def test_config_when_enabled(login):
-    assert login.client.get("/api/auth/telegram/config").json() == {"enabled": True, "client_id": CLIENT_ID}
+    assert login.client.get("/api/auth/telegram/config").json() == {
+        "enabled": True,
+        "client_id": CLIENT_ID,
+    }
 
 
 # ---------- happy path ----------
+
 
 def test_start_redirects_to_telegram_with_pkce_state_and_nonce(login):
     res, q = login.start()
@@ -142,7 +162,9 @@ def test_start_redirects_to_telegram_with_pkce_state_and_nonce(login):
     assert q["client_id"] == CLIENT_ID and q["response_type"] == "code"
     assert "openid" in q["scope"].split()
     assert q["redirect_uri"] == "https://tulporgo.uz/api/auth/telegram/callback"
-    assert q["code_challenge_method"] == "S256" and q["state"] and q["nonce"] and q["code_challenge"]
+    assert (
+        q["code_challenge_method"] == "S256" and q["state"] and q["nonce"] and q["code_challenge"]
+    )
 
 
 def test_start_asks_for_the_phone_and_to_let_the_bot_write_by_default(login):
@@ -167,6 +189,7 @@ def test_phone_can_be_switched_off(login, env):
 
 # ---------- decision 66: the Telegram-verified phone number ----------
 
+
 def _phone_of(env, tg_id: int = 777001):
     return env.db(lambda s: _phone(s, tg_id))
 
@@ -174,13 +197,18 @@ def _phone_of(env, tg_id: int = 777001):
 async def _phone(s, tg_id):
     from sqlalchemy import select
     from tulporgo_core.models import User
+
     return (await s.execute(select(User.phone).where(User.tg_id == tg_id))).scalar_one_or_none()
 
 
 def test_a_verified_phone_is_stored_for_a_user_without_one(login, env):
-    res = login.run(mint=lambda n: sign_id_token(n, phone_number="+998 90 123-45-67", phone_number_verified=True))
+    res = login.run(
+        mint=lambda n: sign_id_token(
+            n, phone_number="+998 90 123-45-67", phone_number_verified=True
+        )
+    )
     assert res.status_code == 302 and "tgweb" in fragment(res)
-    assert _phone_of(env) == "+998901234567"                       # normalised like a number shared in the bot
+    assert _phone_of(env) == "+998901234567"  # normalised like a number shared in the bot
 
 
 def test_a_phone_the_user_already_gave_is_never_replaced(login, env):
@@ -192,7 +220,9 @@ def test_a_phone_the_user_already_gave_is_never_replaced(login, env):
 
 def test_an_unverified_phone_is_ignored(login, env):
     # negative: Telegram says the number is not verified
-    login.run(mint=lambda n: sign_id_token(n, phone_number="+998901234567", phone_number_verified=False))
+    login.run(
+        mint=lambda n: sign_id_token(n, phone_number="+998901234567", phone_number_verified=False)
+    )
     assert _phone_of(env) is None
 
 
@@ -223,7 +253,10 @@ def test_happy_path_logs_in_and_the_token_authenticates(login, tg, env):
 
     # the code exchange: HTTP Basic client_id:secret, PKCE verifier matching the challenge, same redirect_uri
     req = tg.token_requests[0]
-    assert req["headers"]["Authorization"] == "Basic " + base64.b64encode(f"{CLIENT_ID}:{SECRET}".encode()).decode()
+    assert (
+        req["headers"]["Authorization"]
+        == "Basic " + base64.b64encode(f"{CLIENT_ID}:{SECRET}".encode()).decode()
+    )
     form = req["data"]
     assert form["grant_type"] == "authorization_code" and form["code"] == "auth-code"
     assert telegram_oidc.pkce_challenge(form["code_verifier"]) == q["code_challenge"]
@@ -248,6 +281,7 @@ def test_jwks_is_cached_between_logins(login, tg):
 
 # ---------- state ----------
 
+
 def test_missing_unknown_and_replayed_state_are_refused(login, tg):
     assert login.callback(code="c").status_code == 400
     assert login.callback(code="c", state="never-issued").status_code == 400
@@ -256,7 +290,7 @@ def test_missing_unknown_and_replayed_state_are_refused(login, tg):
     assert login.callback(code="c", state=q["state"]).status_code == 302
     replay = login.callback(code="c", state=q["state"])
     assert replay.status_code == 400 and replay.json()["error"] == "bad_state"
-    assert len(tg.token_requests) == 1                      # the replay never reached the token endpoint
+    assert len(tg.token_requests) == 1  # the replay never reached the token endpoint
 
 
 def test_store_entries_expire_and_are_single_use():
@@ -266,7 +300,7 @@ def test_store_entries_expire_and_are_single_use():
     store.put("s2", LoginAttempt("v", "n", "/app/", 600.0))
     assert store.pop("s1") is not None and store.pop("s1") is None
     now[0] = 601.0
-    assert store.pop("s2") is None                          # negative: expired after the 10 minute TTL
+    assert store.pop("s2") is None  # negative: expired after the 10 minute TTL
 
 
 def test_user_cancelling_at_telegram_returns_to_the_app_without_a_session(login):
@@ -277,20 +311,52 @@ def test_user_cancelling_at_telegram_returns_to_the_app_without_a_session(login)
 
 # ---------- id_token verification (negatives) ----------
 
-@pytest.mark.parametrize(("case", "mint", "code"), [
-    ("wrong_iss", lambda n: sign_id_token(n, iss="https://evil.example"), "bad_issuer"),
-    ("wrong_aud", lambda n: sign_id_token(n, aud="999999"), "bad_audience"),
-    ("expired", lambda n: sign_id_token(n, exp=int(time.time()) - 10), "expired"),
-    ("bad_signature", lambda n: sign_id_token(n, key=OTHER_KEY), "bad_token"),
-    ("wrong_nonce", lambda n: sign_id_token("some-other-nonce"), "bad_nonce"),
-    ("missing_nonce", lambda n: sign_id_token(n, nonce=None), "bad_nonce"),
-    ("alg_none", lambda n: jwt.encode({"iss": telegram_oidc.ISSUER, "aud": CLIENT_ID, "id": 1, "sub": "s", "nonce": n,
-                                      "exp": int(time.time()) + 60}, None, algorithm="none"), "bad_alg"),
-    ("alg_hs256", lambda n: jwt.encode({"iss": telegram_oidc.ISSUER, "aud": CLIENT_ID, "id": 1, "sub": "s", "nonce": n,
-                                       "exp": int(time.time()) + 60}, "x" * 40, algorithm="HS256"), "bad_alg"),
-    ("garbage", lambda n: "not.a.jwt", "bad_token"),
-    ("no_id_claim", lambda n: sign_id_token(n, id=None), "bad_token"),
-])
+
+@pytest.mark.parametrize(
+    ("case", "mint", "code"),
+    [
+        ("wrong_iss", lambda n: sign_id_token(n, iss="https://evil.example"), "bad_issuer"),
+        ("wrong_aud", lambda n: sign_id_token(n, aud="999999"), "bad_audience"),
+        ("expired", lambda n: sign_id_token(n, exp=int(time.time()) - 10), "expired"),
+        ("bad_signature", lambda n: sign_id_token(n, key=OTHER_KEY), "bad_token"),
+        ("wrong_nonce", lambda n: sign_id_token("some-other-nonce"), "bad_nonce"),
+        ("missing_nonce", lambda n: sign_id_token(n, nonce=None), "bad_nonce"),
+        (
+            "alg_none",
+            lambda n: jwt.encode(
+                {
+                    "iss": telegram_oidc.ISSUER,
+                    "aud": CLIENT_ID,
+                    "id": 1,
+                    "sub": "s",
+                    "nonce": n,
+                    "exp": int(time.time()) + 60,
+                },
+                None,
+                algorithm="none",
+            ),
+            "bad_alg",
+        ),
+        (
+            "alg_hs256",
+            lambda n: jwt.encode(
+                {
+                    "iss": telegram_oidc.ISSUER,
+                    "aud": CLIENT_ID,
+                    "id": 1,
+                    "sub": "s",
+                    "nonce": n,
+                    "exp": int(time.time()) + 60,
+                },
+                "x" * 40,
+                algorithm="HS256",
+            ),
+            "bad_alg",
+        ),
+        ("garbage", lambda n: "not.a.jwt", "bad_token"),
+        ("no_id_claim", lambda n: sign_id_token(n, id=None), "bad_token"),
+    ],
+)
 def test_bad_id_tokens_never_log_in(login, env, case, mint, code):
     res = login.run(mint=mint)
     assert res.status_code == 302
@@ -307,16 +373,31 @@ def test_token_endpoint_rejection_is_reported(login, tg):
 
 # ---------- return_to (open redirect) ----------
 
-@pytest.mark.parametrize("bad", [
-    "https://evil.example/app/", "//evil.example/app/", "/\\evil.example", "/other", "/apple", "/app/../evil",
-    "/app/%2e%2e/evil", "javascript:alert(1)", "app/", "/app/\r\nSet-Cookie: x=1", "/app\\..\\evil",
-])
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "https://evil.example/app/",
+        "//evil.example/app/",
+        "/\\evil.example",
+        "/other",
+        "/apple",
+        "/app/../evil",
+        "/app/%2e%2e/evil",
+        "javascript:alert(1)",
+        "app/",
+        "/app/\r\nSet-Cookie: x=1",
+        "/app\\..\\evil",
+    ],
+)
 def test_open_redirects_in_return_to_are_refused(login, bad):
     res, _ = login.start(return_to=bad)
     assert res.status_code == 422 and res.json()["error"] == "bad_return_to"
 
 
-@pytest.mark.parametrize("good", ["/app", "/app/", "/app/#/trips", "/app/?page=userbot", "/app/#/trip/5"])
+@pytest.mark.parametrize(
+    "good", ["/app", "/app/", "/app/#/trips", "/app/?page=userbot", "/app/#/trip/5"]
+)
 def test_return_to_inside_the_app_is_accepted(good):
     assert safe_return_to(good, Settings()) == good
 
@@ -330,16 +411,22 @@ def test_return_to_follows_the_configured_miniapp_url():
 
 # ---------- web session token on the API ----------
 
+
 def test_forged_expired_and_garbage_tgweb_tokens_are_401(login, env):
     good = web_session.issue(31, TOKEN, 1)
-    h = lambda t: {"Authorization": f"tgweb {t}"}  # noqa: E731
+    h = lambda t: {"Authorization": f"tgweb {t}"}
     assert env.client.get("/api/me", headers=h(good)).status_code == 200
     forged = [
-        web_session.issue(31, "999:OTHER-BOT-TOKEN", 1),                       # signed with another key
-        good.split(".")[0] + "." + good.split(".")[1][:-2] + "AA",             # tampered signature
-        web_session.issue(31, TOKEN, 1).split(".")[0].replace("A", "B", 1) + "." + good.split(".")[1],
-        web_session.issue(31, TOKEN, 1, now=time.time() - 3 * 3600),           # expired an hour ago
-        "garbage", "a.b", ".", "",
+        web_session.issue(31, "999:OTHER-BOT-TOKEN", 1),  # signed with another key
+        good.split(".")[0] + "." + good.split(".")[1][:-2] + "AA",  # tampered signature
+        web_session.issue(31, TOKEN, 1).split(".")[0].replace("A", "B", 1)
+        + "."
+        + good.split(".")[1],
+        web_session.issue(31, TOKEN, 1, now=time.time() - 3 * 3600),  # expired an hour ago
+        "garbage",
+        "a.b",
+        ".",
+        "",
     ]
     for t in forged:
         assert env.client.get("/api/me", headers=h(t)).status_code == 401, t
@@ -354,13 +441,18 @@ def test_a_tgweb_token_for_a_blocked_user_is_403(login, env):
 def test_a_tgweb_token_cannot_be_replayed_as_init_data_and_vice_versa(login, env):
     token = web_session.issue(31, TOKEN, 1)
     assert env.client.get("/api/me", headers={"Authorization": f"tma {token}"}).status_code == 401
-    assert env.client.get("/api/me", headers={"Authorization": "tgweb " + auth(31)["Authorization"][4:]}).status_code == 401
+    assert (
+        env.client.get(
+            "/api/me", headers={"Authorization": "tgweb " + auth(31)["Authorization"][4:]}
+        ).status_code
+        == 401
+    )
 
 
 def test_mini_app_init_data_auth_still_works(login, env):
-    assert env.client.get("/api/me", headers=auth(31)).status_code == 200          # login enabled
+    assert env.client.get("/api/me", headers=auth(31)).status_code == 200  # login enabled
     env.settings.login_client_secret = ""
-    assert env.client.get("/api/me", headers=auth(31)).status_code == 200          # and disabled
+    assert env.client.get("/api/me", headers=auth(31)).status_code == 200  # and disabled
     assert env.client.get("/api/me").status_code == 401
 
 

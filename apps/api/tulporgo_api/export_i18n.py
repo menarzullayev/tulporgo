@@ -5,6 +5,7 @@
 
 Keys lose the `api.` prefix (`api.home.title` -> `home.title`). Placeholders such as {n} are left for the client.
 """
+
 import json
 import sys
 from pathlib import Path
@@ -18,7 +19,7 @@ DEFAULT_OUT = Path(__file__).resolve().parents[3] / "apps" / "miniapp" / "src" /
 
 def build() -> dict[str, dict[str, str]]:
     keys = sorted(k for k in catalog() if k.startswith(PREFIX))
-    return {lg.value: {k[len(PREFIX):]: t(k, lg) for k in keys} for lg in Lang}
+    return {lg.value: {k[len(PREFIX) :]: t(k, lg) for k in keys} for lg in Lang}
 
 
 def render(d: dict[str, str]) -> str:

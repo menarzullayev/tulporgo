@@ -6,23 +6,27 @@ license = "AGPL-3.0-or-later"
 requires-python = ">=3.14"
 dependencies = [
     "aiogram>=3.34.0,<4",
-    "sqlalchemy[asyncio]>=2.1.9,<3",
+    "sqlalchemy[asyncio]>=2.1.10,<3",
     "alembic>=1.20.1",
     "aiosqlite>=0.22.1",
     "asyncpg>=0.32.0",
     "pydantic>=2.14.4,<3",
-    "pydantic-settings>=2.16.3",
-    "fastapi>=0.165.0",
-    "uvicorn[standard]>=0.55.0",
+    "pydantic-settings>=2.16.4,<3",
+    "fastapi>=0.165.2,<0.166",
+    "uvicorn[standard]>=0.56.0,<0.57",
     "aiohttp>=3.14.5",
     "telethon>=1.46.0",
-    "cryptography>=50.0.2",
-    "redis>=8.2.0",
+    "cryptography>=51.0.1,<52",
+    "redis>=5.3.1,<6",
     "python-multipart>=0.0.34",
     "pyjwt[crypto]==2.15.1",
     "boto3>=1.44.13",
     "markdown-it-py>=4.3.0",
 ]
+
+[build-system]
+requires = ["uv_build>=0.11.3,<0.12"]
+build-backend = "uv_build"
 
 [project.optional-dependencies]
 mysql = ["aiomysql>=0.3.2", "pymysql<1.2"]  # PyMySQL 1.2 removed escape_bytes_prefixed, which aiomysql 0.3 still calls
@@ -32,9 +36,13 @@ dev = [
     "httpx>=0.29.0",  # in-process ASGI test client
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
-    "ruff>=0.17.6",
+    "pytest-cov>=7.1.0,<8",
+    "pytest-timeout>=2.4.0,<3",
+    "pytest-randomly>=5.1.0,<6",
+    "pytest-xdist>=3.8.0,<4",
+    "ruff>=0.17.6,<0.18",
     "fakeredis>=2.41.0",
-    "mypy==2.4.1",
+    "mypy>=2.4.1,<3",
 ]
 brand = [
     "pillow>=13.0.0",
@@ -46,12 +54,12 @@ brand = [
 ]
 
 [tool.uv]
-package = false
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-pythonpath = ["packages/core", "packages/payments", "apps/bot", "apps/userbot", "apps/api"]
+timeout = 60
+pythonpath = ["packages/core", "packages/payments", "apps/bot", "apps/userbot", "apps/api", "apps/api/tests", "apps/bot/tests", "apps/userbot/tests", "packages/core/tests", "packages/payments/tests", "tests/contract", "tests/e2e"]
 filterwarnings = [
     # a background thread failing after a test (e.g. a DB connection outliving its event loop) must fail the run
     "error::pytest.PytestUnhandledThreadExceptionWarning",
@@ -59,17 +67,34 @@ filterwarnings = [
 testpaths = ["packages/core/tests", "packages/payments/tests", "apps/bot/tests", "apps/userbot/tests", "apps/api/tests", "tests/e2e", "tests/contract"]
 
 [tool.ruff]
-line-length = 120
+# decision 0007.5: strict set, line length 100, target py314
+line-length = 100
 target-version = "py314"
 extend-exclude = ["brand", "content", "naming", "bot", "tools", "apps/miniapp"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "ASYNC"]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM", "S", "ASYNC", "RUF", "PT", "T20", "DTZ", "TID"]
 ignore = ["E501"]
+# 0007.5: Uzbek apostrophes and dashes are real letters/punctuation, not confusables
+allowed-confusables = ["‘", "’", "ʻ", "ʼ", "´", "–"]
 
 [tool.ruff.lint.per-file-ignores]
+# 0007.5: assert is the test idiom (permanent)
+"**/tests/**" = ["S101", "E501", "PT018", "PT006", "PT011", "TID252", "N803", "RUF059", "RUF001", "RUF003", "S105", "S106", "S107", "S311", "S324", "S608", "DTZ001", "DTZ005", "DTZ011", "C408", "SIM105", "SIM115", "E731", "C416", "RUF005", "RUF002", "N802", "N817", "DTZ901"]
+# shortcut: tests use legacy idioms (composite asserts, relative conftest imports, naive datetimes in fixtures); PR2 characterization pass removes them
 "packages/core/tulporgo_core/text/alphabet.py" = ["E702", "B023", "B905"]
 "packages/core/migrations/versions/*" = ["W291"]
+# i18n text is Uzbek/Russian by design (0007.16): Cyrillic and typographic characters are content (permanent)
+"**/locales/**" = ["RUF001", "RUF002", "RUF003"]
+# CLI and operator scripts: print is the program output (ruling 0008.22, permanent)
+"packages/core/tulporgo_core/manage.py" = ["T201"]
+"packages/core/tulporgo_core/offsite.py" = ["T201", "N803"]
+"apps/api/tulporgo_api/export_i18n.py" = ["T201"]
+"apps/api/tulporgo_api/export_openapi.py" = ["T201"]
+# shortcut: legacy package and app code (relative imports, exception names N818, asserts, bare datetimes, ambiguous text in docstrings);
+# remove each entry as its module is moved to L3 in PR2 (decision 0007.3); none is a new exception
+"packages/**/*.py" = ["E501", "TID252", "N818", "N803", "S101", "S105", "S106", "RUF001", "RUF002", "RUF003", "RUF059", "SIM105", "C416", "S311", "DTZ901", "E731", "SIM115", "S608", "PT006", "PT011", "DTZ001", "DTZ005", "DTZ011", "C408", "RUF005", "N802", "N817", "S324", "S107"]
+"apps/**/*.py" = ["E501", "TID252", "N818", "N803", "S101", "S105", "S106", "RUF001", "RUF002", "RUF003", "RUF059", "SIM105", "C416", "S311", "DTZ901", "E731", "SIM115", "S608", "PT006", "PT011", "DTZ001", "DTZ005", "DTZ011", "C408", "RUF005", "N802", "N817", "S324", "S107", "T201"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query", "fastapi.Body", "fastapi.Path",
@@ -81,5 +106,98 @@ python_version = "3.14"
 mypy_path = "packages/core,packages/payments,apps/bot,apps/userbot,apps/api"
 packages = ["tulporgo_core", "tulporgo_payments", "tulporgo_bot", "tulporgo_userbot", "tulporgo_api"]
 explicit_package_bases = true
-ignore_missing_imports = true
+strict = true
 warn_unused_ignores = true
+plugins = ["pydantic.mypy"]
+
+# Temporary (decision 0007.6, orchestrator rule for PR1): these modules still have legacy strict errors
+# (no-untyped-def, type-arg, no-untyped-call, no-any-return, union-attr, var-annotated).
+# shortcut: missing annotations in 74 modules; PR2b removes each module from this list as it is typed. Never add a module here.
+[[tool.mypy.overrides]]
+module = [
+    "tulporgo_api.deps",
+    "tulporgo_api.main",
+    "tulporgo_api.routes.auth_telegram",
+    "tulporgo_api.routes.common",
+    "tulporgo_api.routes.driver",
+    "tulporgo_api.routes.me",
+    "tulporgo_api.routes.places",
+    "tulporgo_api.routes.requests",
+    "tulporgo_api.routes.share",
+    "tulporgo_api.routes.trips",
+    "tulporgo_api.telegram_api",
+    "tulporgo_bot.context",
+    "tulporgo_bot.delivery",
+    "tulporgo_bot.handlers",
+    "tulporgo_bot.handlers.admin",
+    "tulporgo_bot.handlers.cards",
+    "tulporgo_bot.handlers.commands",
+    "tulporgo_bot.handlers.common",
+    "tulporgo_bot.handlers.driver",
+    "tulporgo_bot.handlers.errors",
+    "tulporgo_bot.handlers.groupcmds",
+    "tulporgo_bot.handlers.guest",
+    "tulporgo_bot.handlers.joinguard",
+    "tulporgo_bot.handlers.mytrips",
+    "tulporgo_bot.handlers.notify",
+    "tulporgo_bot.handlers.offers",
+    "tulporgo_bot.handlers.order",
+    "tulporgo_bot.handlers.picker",
+    "tulporgo_bot.handlers.privacy",
+    "tulporgo_bot.handlers.recipients",
+    "tulporgo_bot.handlers.start",
+    "tulporgo_bot.handlers.trips",
+    "tulporgo_bot.jobs",
+    "tulporgo_bot.main",
+    "tulporgo_bot.topics",
+    "tulporgo_bot.widgets",
+    "tulporgo_userbot.api",
+    "tulporgo_userbot.bot",
+    "tulporgo_userbot.cards",
+    "tulporgo_userbot.client",
+    "tulporgo_userbot.feedapi",
+    "tulporgo_userbot.feedbot",
+    "tulporgo_userbot.login",
+    "tulporgo_userbot.notifier",
+    "tulporgo_userbot.reader",
+    "tulporgo_userbot.scheduler",
+    "tulporgo_userbot.service",
+    "tulporgo_userbot.sync",
+    "tulporgo_userbot.template",
+    "tulporgo_userbot.worker",
+    "tulporgo_core.db",
+    "tulporgo_core.events",
+    "tulporgo_core.i18n",
+    "tulporgo_core.models",
+    "tulporgo_core.offsite",
+    "tulporgo_core.places",
+    "tulporgo_core.services.billing",
+    "tulporgo_core.services.drivers",
+    "tulporgo_core.services.groupfeed",
+    "tulporgo_core.services.kpi",
+    "tulporgo_core.services.privacy",
+    "tulporgo_core.services.referral",
+    "tulporgo_core.services.rides",
+    "tulporgo_core.text.alphabet",
+    "tulporgo_payments.api",
+    "tulporgo_payments.bot",
+    "tulporgo_payments.jobs",
+    "tulporgo_payments.providers.base",
+    "tulporgo_payments.providers.click",
+    "tulporgo_payments.providers.other",
+    "tulporgo_payments.providers.p2p",
+    "tulporgo_payments.providers.payme",
+    "tulporgo_payments.providers.stars",
+    "tulporgo_payments.service",
+]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+disallow_any_generics = false
+warn_return_any = false
+disable_error_code = ["union-attr", "var-annotated", "no-any-return"]
+
+# Untyped third-party packages (no stubs): per-package only, never global (0008.31 style)
+[[tool.mypy.overrides]]
+module = ["telethon", "telethon.*", "boto3", "boto3.*", "botocore", "botocore.*"]
+ignore_missing_imports = true

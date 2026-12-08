@@ -1,4 +1,5 @@
 """Service rules, integration points and the worker loop."""
+
 import asyncio
 from datetime import datetime, timedelta
 
@@ -24,10 +25,18 @@ def acc(**kw) -> UserbotAccount:
 
 # ------------------------------------------------------------------ limits
 
-@pytest.mark.parametrize("stored,ack,expected", [(45, False, 45), (10, False, 45), (90, False, 90), (10, True, 10),
-                                                 (2, True, 5), (0, True, 5)])
+
+@pytest.mark.parametrize(
+    "stored,ack,expected",
+    [(45, False, 45), (10, False, 45), (90, False, 90), (10, True, 10), (2, True, 5), (0, True, 5)],
+)
 def test_effective_interval(settings, stored, ack, expected):
-    assert service.effective_interval(acc(min_interval_minutes=stored, risk_acknowledged=ack), settings) == expected
+    assert (
+        service.effective_interval(
+            acc(min_interval_minutes=stored, risk_acknowledged=ack), settings
+        )
+        == expected
+    )
 
 
 def test_effective_jitter_needs_acknowledgement_to_shrink(settings):
@@ -53,7 +62,7 @@ async def test_raising_the_interval_needs_no_acknowledgement(s, settings):
 
 
 def test_daily_cap_counts_the_tashkent_day():
-    now = datetime(2026, 11, 10, 20, 0)                       # 01:00 on 11 Nov in Tashkent (UTC+5)
+    now = datetime(2026, 11, 10, 20, 0)  # 01:00 on 11 Nov in Tashkent (UTC+5)
     assert service.day_start_utc(now) == datetime(2026, 11, 10, 19, 0)
     assert service.day_start_utc(datetime(2026, 11, 10, 3, 0)) == datetime(2026, 11, 9, 19, 0)
 
@@ -63,21 +72,30 @@ async def test_posts_today_counts_only_sent_posts_of_today(s, settings):
     a = await make_account(s, settings, d, groups=1)
     gid = a.groups[0].id
     now = utcnow()
-    s.add_all([UserbotPost(group_id=gid, status="sent", created_at=now),
-               UserbotPost(group_id=gid, status="failed", created_at=now),
-               UserbotPost(group_id=gid, status="sent", created_at=now - timedelta(days=2))])
+    s.add_all(
+        [
+            UserbotPost(group_id=gid, status="sent", created_at=now),
+            UserbotPost(group_id=gid, status="failed", created_at=now),
+            UserbotPost(group_id=gid, status="sent", created_at=now - timedelta(days=2)),
+        ]
+    )
     await s.commit()
     assert await service.posts_today(s, a, now) == 1
 
 
 # ------------------------------------------------------------------ consent / groups / status
 
+
 async def test_consent_is_idempotent_and_uses_safe_defaults(s, settings):
     d = await make_driver(s, settings)
     a1 = await service.accept_consent(s, d, settings)
     await s.commit()
     a2 = await service.accept_consent(s, d, settings)
-    assert a1.id == a2.id and (a1.min_interval_minutes, a1.jitter_minutes) == (45, 15) and not a1.risk_acknowledged
+    assert (
+        a1.id == a2.id
+        and (a1.min_interval_minutes, a1.jitter_minutes) == (45, 15)
+        and not a1.risk_acknowledged
+    )
     assert a1.status == UserbotStatus.NEEDS_LOGIN and a1.session_encrypted is None
 
 
@@ -96,7 +114,11 @@ async def test_finish_login_requires_consent_and_encrypts(s, settings):
         await service.finish_login(s, a, settings, "SESSION", 5)
     a.consent_at = utcnow()
     await service.finish_login(s, a, settings, "SESSION", 5)
-    assert a.session_encrypted != "SESSION" and "SESSION" not in a.session_encrypted and a.status == "connected"
+    assert (
+        a.session_encrypted != "SESSION"
+        and "SESSION" not in a.session_encrypted
+        and a.status == "connected"
+    )
 
 
 async def test_finish_login_clears_an_old_stop(s, settings):
@@ -109,6 +131,7 @@ async def test_finish_login_clears_an_old_stop(s, settings):
 
 async def test_sync_keeps_enabled_flags_and_adds_new_groups_off(s, settings):
     from tulporgo_userbot.client import GroupInfo
+
     d = await make_driver(s, settings)
     a = await make_account(s, settings, d, groups=1, enabled=True)
     await service.sync_groups(s, a, [GroupInfo(-1001, "Renamed"), GroupInfo(-5, "New")])
@@ -142,11 +165,17 @@ async def test_disconnect_deletes_posts_groups_and_session(s, maker, settings, f
 
 # ------------------------------------------------------------------ integration points
 
+
 def test_api_app_mounts_the_userbot_router(maker, bus, settings):
     from tulporgo_api.main import create_app
+
     paths = set(create_app(settings, maker=maker, bus=bus).openapi()["paths"])
-    assert {"/api/userbot/login/start", "/api/userbot/login/code", "/api/userbot/login/password",
-            "/api/userbot/logout"} <= paths
+    assert {
+        "/api/userbot/login/start",
+        "/api/userbot/login/code",
+        "/api/userbot/login/password",
+        "/api/userbot/logout",
+    } <= paths
 
 
 def test_bot_and_api_integration_points_resolve():
@@ -158,13 +187,18 @@ def test_bot_and_api_integration_points_resolve():
     from fastapi import APIRouter
     from tulporgo_api.main import OPTIONAL_ROUTERS as API_ROUTERS
     from tulporgo_bot.main import OPTIONAL_ROUTERS as BOT_ROUTERS
-    assert "tulporgo_userbot.bot:router" in BOT_ROUTERS and "tulporgo_userbot.api:router" in API_ROUTERS
+
+    assert (
+        "tulporgo_userbot.bot:router" in BOT_ROUTERS
+        and "tulporgo_userbot.api:router" in API_ROUTERS
+    )
     assert isinstance(importlib.import_module("tulporgo_userbot.bot").router, Router)
     assert isinstance(importlib.import_module("tulporgo_userbot.api").router, APIRouter)
     assert importlib.util.find_spec("tulporgo_userbot.__main__") is not None
 
 
 # ------------------------------------------------------------------ worker
+
 
 class CountingScheduler:
     def __init__(self, fail_first: bool = False) -> None:
@@ -190,10 +224,15 @@ async def test_worker_loops_survives_errors_and_shuts_down_gracefully(bus):
     sched = CountingScheduler(fail_first=True)
     w = Worker(sched, bus, tick_seconds=0.01)
     task = asyncio.create_task(w.run())
-    await asyncio.sleep(0.15)
+    # wait for the condition, not a fixed sleep: a loaded CI runner was slower than 0.15 s
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + 5
+    while sched.ticks < 3:
+        assert loop.time() < deadline, "loop did not survive the first failure"
+        await asyncio.sleep(0.01)
     w.stop.set()
     await asyncio.wait_for(task, 2)
-    assert sched.ticks >= 3 and sched.closed                       # the first failure did not end the loop
+    assert sched.ticks >= 3 and sched.closed  # the first failure did not end the loop
 
 
 async def test_worker_drops_the_client_on_userbot_stopped_and_wakes_on_plan_change(bus):
@@ -204,7 +243,7 @@ async def test_worker_drops_the_client_on_userbot_stopped_and_wakes_on_plan_chan
     assert sched.ticks == 1
     await bus.publish(UserbotStopped(account_id=7, reason="peer_flood"))
     await asyncio.sleep(0.05)
-    assert sched.forgotten == [7] and sched.ticks == 2             # woken immediately, not after 30 s
+    assert sched.forgotten == [7] and sched.ticks == 2  # woken immediately, not after 30 s
     await bus.publish(PaymentConfirmed(payment_id=1))
     await asyncio.sleep(0.05)
     assert sched.ticks == 3
@@ -212,7 +251,9 @@ async def test_worker_drops_the_client_on_userbot_stopped_and_wakes_on_plan_chan
     await asyncio.wait_for(task, 2)
 
 
-async def test_worker_stops_promptly_even_with_a_long_tick_interval(s, maker, settings, bus, factory, notifier):
+async def test_worker_stops_promptly_even_with_a_long_tick_interval(
+    s, maker, settings, bus, factory, notifier
+):
     d = await make_driver(s, settings)
     await make_account(s, settings, d, groups=1)
     sched = Scheduler(maker, settings, bus, factory, notifier)
@@ -221,4 +262,4 @@ async def test_worker_stops_promptly_even_with_a_long_tick_interval(s, maker, se
     await asyncio.sleep(0.3)
     w.stop.set()
     await asyncio.wait_for(task, 3)
-    assert all(c.disconnected for c in factory.clients)            # sessions are closed on shutdown
+    assert all(c.disconnected for c in factory.clients)  # sessions are closed on shutdown

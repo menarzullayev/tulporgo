@@ -8,6 +8,7 @@
 
 Only the driver's own filters, only his selected taxi groups, only existing places. Errors: JSON {error, detail}.
 """
+
 import re
 from typing import Literal
 
@@ -55,7 +56,9 @@ class PauseIn(BaseModel):
     paused: bool
 
 
-async def _driver(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)) -> Driver:
+async def _driver(
+    user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
+) -> Driver:
     return await service.require_driver(s, user)
 
 
@@ -81,7 +84,7 @@ async def _validate(s: AsyncSession, driver: Driver, body: FilterIn) -> None:
         raise Invalid("empty_route")
     mine = {g.chat_id for g in await _taxi_groups(s, driver)}
     if set(body.group_chat_ids) - mine:
-        raise Invalid("not_your_group")                       # never a group he did not select
+        raise Invalid("not_your_group")  # never a group he did not select
 
 
 def _apply(f: DriverFilter, body: FilterIn) -> None:
@@ -98,27 +101,59 @@ def _apply(f: DriverFilter, body: FilterIn) -> None:
 
 async def _out(s: AsyncSession, f: DriverFilter) -> dict:
     ids = {i for r in f.routes for i in (r.get("from"), r.get("to")) if i}
-    names = dict((await s.execute(select(Place.id, Place.name_uz).where(Place.id.in_(ids)))).all()) if ids else {}
+    names = (
+        dict((await s.execute(select(Place.id, Place.name_uz).where(Place.id.in_(ids)))).all())
+        if ids
+        else {}
+    )
 
     def place(i):
         return {"id": i, "name": names.get(i, "?")} if i else None
-    return {"id": f.id, "name": f.name, "enabled": f.enabled,
-            "routes": [{"from": place(r.get("from")), "to": place(r.get("to")), "on_way": bool(r.get("on_way"))}
-                       for r in f.routes],
-            "time_from": f.time_from, "time_to": f.time_to, "include_asap": f.include_asap,
-            "include_tomorrow": f.include_tomorrow, "weekdays": f.weekdays, "seats_min": f.seats_min,
-            "seats_max": f.seats_max, "kinds": f.kinds, "group_chat_ids": f.group_chat_ids}
+
+    return {
+        "id": f.id,
+        "name": f.name,
+        "enabled": f.enabled,
+        "routes": [
+            {
+                "from": place(r.get("from")),
+                "to": place(r.get("to")),
+                "on_way": bool(r.get("on_way")),
+            }
+            for r in f.routes
+        ],
+        "time_from": f.time_from,
+        "time_to": f.time_to,
+        "include_asap": f.include_asap,
+        "include_tomorrow": f.include_tomorrow,
+        "weekdays": f.weekdays,
+        "seats_min": f.seats_min,
+        "seats_max": f.seats_max,
+        "kinds": f.kinds,
+        "group_chat_ids": f.group_chat_ids,
+    }
 
 
 async def _state(s: AsyncSession, driver: Driver) -> dict:
     account = await service.get_account(s, driver)
-    filters = (await s.execute(select(DriverFilter).where(DriverFilter.driver_id == driver.id)
-                               .order_by(DriverFilter.id))).scalars().all()
+    filters = (
+        (
+            await s.execute(
+                select(DriverFilter)
+                .where(DriverFilter.driver_id == driver.id)
+                .order_by(DriverFilter.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
     return {
         "paused": driver.feed_paused,
         "delivery_linked": driver.delivery_chat_id is not None,
         "connected": bool(account and account.session_encrypted),
-        "consent_ok": bool(account and account.consent_at and account.consent_version >= service.CONSENT_VERSION),
+        "consent_ok": bool(
+            account and account.consent_at and account.consent_version >= service.CONSENT_VERSION
+        ),
         "groups": [{"chat_id": g.chat_id, "title": g.title} for g in await _taxi_groups(s, driver)],
         "filters": [await _out(s, f) for f in filters],
         "kinds": [k.value for k in RequestKind],
@@ -129,7 +164,7 @@ async def _state(s: AsyncSession, driver: Driver) -> dict:
 async def _own(s: AsyncSession, driver: Driver, filter_id: int) -> DriverFilter:
     f = await s.get(DriverFilter, filter_id)
     if f is None or f.driver_id != driver.id:
-        raise NotFound("filter_not_found")                   # someone else's filter looks like a missing one
+        raise NotFound("filter_not_found")  # someone else's filter looks like a missing one
     return f
 
 
@@ -139,9 +174,16 @@ async def feed_state(driver: Driver = Depends(_driver), s: AsyncSession = Depend
 
 
 @router.post("/filters")
-async def filter_create(body: FilterIn, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)):
-    count = (await s.execute(select(func.count()).select_from(DriverFilter)
-                             .where(DriverFilter.driver_id == driver.id))).scalar_one()
+async def filter_create(
+    body: FilterIn, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)
+):
+    count = (
+        await s.execute(
+            select(func.count())
+            .select_from(DriverFilter)
+            .where(DriverFilter.driver_id == driver.id)
+        )
+    ).scalar_one()
     if count >= MAX_FILTERS:
         raise Invalid("too_many_filters")
     await _validate(s, driver, body)
@@ -153,8 +195,12 @@ async def filter_create(body: FilterIn, driver: Driver = Depends(_driver), s: As
 
 
 @router.put("/filters/{filter_id}")
-async def filter_update(filter_id: int, body: FilterIn, driver: Driver = Depends(_driver),
-                        s: AsyncSession = Depends(get_session)):
+async def filter_update(
+    filter_id: int,
+    body: FilterIn,
+    driver: Driver = Depends(_driver),
+    s: AsyncSession = Depends(get_session),
+):
     f = await _own(s, driver, filter_id)
     await _validate(s, driver, body)
     _apply(f, body)
@@ -163,14 +209,18 @@ async def filter_update(filter_id: int, body: FilterIn, driver: Driver = Depends
 
 
 @router.delete("/filters/{filter_id}")
-async def filter_delete(filter_id: int, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)):
+async def filter_delete(
+    filter_id: int, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)
+):
     await s.delete(await _own(s, driver, filter_id))
     await s.flush()
     return {"ok": True}
 
 
 @router.post("/pause")
-async def feed_pause(body: PauseIn, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)):
+async def feed_pause(
+    body: PauseIn, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)
+):
     driver.feed_paused = body.paused
     await s.flush()
     return await _state(s, driver)

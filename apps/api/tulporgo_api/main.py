@@ -1,4 +1,5 @@
 """HTTP API for the Mini App and payment callbacks: `uvicorn tulporgo_api.main:app`. Workstream W3 (+ W2/W4 routers)."""
+
 import importlib
 import logging
 
@@ -10,8 +11,12 @@ from tulporgo_core.errors import DomainError
 from tulporgo_core.events import InMemoryBus, RedisBus
 
 log = logging.getLogger(__name__)
-OPTIONAL_ROUTERS = ["tulporgo_api.routes:router", "tulporgo_api.legal:router", "tulporgo_userbot.api:router",
-                    "tulporgo_payments.api:router"]
+OPTIONAL_ROUTERS = [
+    "tulporgo_api.routes:router",
+    "tulporgo_api.legal:router",
+    "tulporgo_userbot.api:router",
+    "tulporgo_payments.api:router",
+]
 
 
 def create_app(settings: Settings | None = None, maker=None, bus=None) -> FastAPI:
@@ -22,6 +27,7 @@ def create_app(settings: Settings | None = None, maker=None, bus=None) -> FastAP
     if bus is None:
         if settings.redis_url:
             import redis.asyncio as redis
+
             bus = RedisBus(redis.from_url(settings.redis_url))
         else:
             bus = InMemoryBus()
@@ -48,6 +54,6 @@ def create_app(settings: Settings | None = None, maker=None, bus=None) -> FastAP
 
 
 def __getattr__(name: str):
-    if name == "app":                                    # lazy: importing the module must not need env settings
+    if name == "app":  # lazy: importing the module must not need env settings
         return create_app()
     raise AttributeError(name)

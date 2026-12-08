@@ -5,6 +5,7 @@ core.telegram.org/bots/webapps ("Validating data received via the Mini App") and
 Outside Telegram (Login with Telegram, off unless configured) the site sends `Authorization: tgweb <token>`, a short
 HMAC-signed session issued by routes/auth_telegram.py (see web_session.py).
 """
+
 import hashlib
 import hmac
 import json
@@ -55,12 +56,15 @@ def validate_init_data(init_data: str, bot_token: str, now: float | None = None)
     return pairs
 
 
-async def current_user(authorization: str = Header(default=""), settings: Settings = Depends(get_settings),
-                       s: AsyncSession = Depends(get_session)) -> User:
+async def current_user(
+    authorization: str = Header(default=""),
+    settings: Settings = Depends(get_settings),
+    s: AsyncSession = Depends(get_session),
+) -> User:
     scheme, _, data = authorization.partition(" ")
     scheme = scheme.lower()
     if scheme == "tgweb" and data:
-        if not settings.login_client_secret:           # Login with Telegram is off: no such sessions exist
+        if not settings.login_client_secret:  # Login with Telegram is off: no such sessions exist
             raise HTTPException(401, "web login is not enabled")
         try:
             tg_id = web_session.verify(data.strip(), settings.bot_token)
@@ -79,7 +83,9 @@ async def current_user(authorization: str = Header(default=""), settings: Settin
     u = fields.get("user") or {}
     if not u.get("id"):
         raise HTTPException(401, "no user")
-    user = await get_or_create_user(s, int(u["id"]), u.get("username"), u.get("first_name"), u.get("language_code"))
+    user = await get_or_create_user(
+        s, int(u["id"]), u.get("username"), u.get("first_name"), u.get("language_code")
+    )
     if user.is_blocked:
         raise HTTPException(403, "blocked")
     return user

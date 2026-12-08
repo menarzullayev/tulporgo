@@ -5,6 +5,7 @@ Safety: the real client is built with `flood_sleep_threshold=0`. By default Tele
 short FloodWaits (<= 60 s) — that would hide Telegram's limit from us. With 0 every FloodWaitError is raised, so the
 scheduler records it and stops (decision 8: FloodWait is never bypassed).
 """
+
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -23,13 +24,16 @@ class GroupInfo:
 @dataclass(frozen=True)
 class GroupMessage:
     """A new text message in a group the account is in (decision 73). Handed over in memory only, never stored."""
-    chat_id: int                        # marked id (-100…) as in UserbotGroup.chat_id
+
+    chat_id: int  # marked id (-100…) as in UserbotGroup.chat_id
     message_id: int
     sender_id: int | None
     sender_username: str | None
-    chat_username: str | None           # public groups: t.me/<username>/<id> links
+    chat_username: str | None  # public groups: t.me/<username>/<id> links
     text: str
-    sent_at: datetime | None = None     # when Telegram says it was posted (aware UTC) — for latency checks
+    sent_at: datetime | None = (
+        None  # when Telegram says it was posted (aware UTC) — for latency checks
+    )
 
 
 GroupMessageHandler = Callable[[GroupMessage], Awaitable[None]]
@@ -39,6 +43,7 @@ GroupMessageHandler = Callable[[GroupMessage], Awaitable[None]]
 class GroupDeletion:
     """Messages deleted in a group (decision 75: the passenger found a taxi). Telegram names the chat only for
     supergroups; for basic groups `chat_id` is None and the ids are unique within the account's message box."""
+
     chat_id: int | None
     message_ids: tuple[int, ...]
 
@@ -50,15 +55,19 @@ class UserbotClient(Protocol):
     async def connect(self) -> None: ...
     async def disconnect(self) -> None: ...
     async def is_authorized(self) -> bool: ...
-    async def send_code(self, phone: str) -> str: ...                  # returns phone_code_hash
-    async def sign_in_code(self, phone: str, code: str, code_hash: str) -> int: ...   # returns Telegram user id
+    async def send_code(self, phone: str) -> str: ...  # returns phone_code_hash
+    async def sign_in_code(
+        self, phone: str, code: str, code_hash: str
+    ) -> int: ...  # returns Telegram user id
     async def sign_in_password(self, password: str) -> int: ...
     def session_string(self) -> str: ...
     async def list_groups(self) -> list[GroupInfo]: ...
     async def send_message(self, chat_id: int, text: str) -> int: ...  # returns message id
     async def log_out(self) -> None: ...
-    def on_group_message(self, handler: GroupMessageHandler) -> None: ...    # live reading; never sends anything
-    def on_group_delete(self, handler: GroupDeletionHandler) -> None: ...    # decision 75
+    def on_group_message(
+        self, handler: GroupMessageHandler
+    ) -> None: ...  # live reading; never sends anything
+    def on_group_delete(self, handler: GroupDeletionHandler) -> None: ...  # decision 75
 
 
 # session string (None = brand new, unauthorised session) -> client
@@ -84,8 +93,14 @@ class TelethonClient:
         from telethon import TelegramClient
         from telethon.sessions import StringSession
 
-        self._client = TelegramClient(StringSession(session or ""), api_id, api_hash, device_model=DEVICE_MODEL,
-                                      app_version=APP_VERSION, flood_sleep_threshold=0)
+        self._client = TelegramClient(
+            StringSession(session or ""),
+            api_id,
+            api_hash,
+            device_model=DEVICE_MODEL,
+            app_version=APP_VERSION,
+            flood_sleep_threshold=0,
+        )
 
     async def connect(self) -> None:
         await self._client.connect()
@@ -120,14 +135,20 @@ class TelethonClient:
 
     async def send_message(self, chat_id: int, text: str) -> int:
         try:
-            msg = await self._client.send_message(chat_id, text, link_preview=False, parse_mode=None)
-        except ValueError:                                  # entity not in the in-memory cache after a restart
-            await self._client.get_dialogs()                # prime the cache once; NOT a retry of a Telegram error
-            msg = await self._client.send_message(chat_id, text, link_preview=False, parse_mode=None)
+            msg = await self._client.send_message(
+                chat_id, text, link_preview=False, parse_mode=None
+            )
+        except ValueError:  # entity not in the in-memory cache after a restart
+            await (
+                self._client.get_dialogs()
+            )  # prime the cache once; NOT a retry of a Telegram error
+            msg = await self._client.send_message(
+                chat_id, text, link_preview=False, parse_mode=None
+            )
         return msg.id
 
     async def log_out(self) -> None:
-        await self._client.log_out()                         # terminates the session on Telegram's side
+        await self._client.log_out()  # terminates the session on Telegram's side
 
     def on_group_message(self, handler: GroupMessageHandler) -> None:
         """New group messages from Telethon's update stream. Uses only the entities that come with the update (no
@@ -138,8 +159,17 @@ class TelethonClient:
             if event.is_private or not event.raw_text or event.out:
                 return
             sender, chat = event.sender, event.chat
-            await handler(GroupMessage(event.chat_id, event.id, event.sender_id, getattr(sender, "username", None),
-                                       getattr(chat, "username", None), event.raw_text, event.date))
+            await handler(
+                GroupMessage(
+                    event.chat_id,
+                    event.id,
+                    event.sender_id,
+                    getattr(sender, "username", None),
+                    getattr(chat, "username", None),
+                    event.raw_text,
+                    event.date,
+                )
+            )
 
         self._client.add_event_handler(_on, events.NewMessage(incoming=True))
 
@@ -161,4 +191,5 @@ def make_telethon_factory(api: TelegramApiSettings | None = None) -> ClientFacto
 
     def factory(session: str | None) -> UserbotClient:
         return TelethonClient(session, api.telegram_api_id, api.telegram_api_hash)
+
     return factory

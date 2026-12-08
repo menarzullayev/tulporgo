@@ -9,26 +9,39 @@ permissions:
   contents: read
 
 jobs:
-  lint-and-scan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync --group dev --python 3.14
-      - name: ruff
-        run: uv run ruff check packages apps tests
-      - name: types (mypy)
-        run: uv run mypy
-      - name: secret scan (decisions 46, 54)
-        run: python3 tools/secret_scan.py
+  # Standard Python gate (decision 0007.13): uv sync --locked, ruff, mypy, pytest, build, audit, gitleaks.
+  # PR1 settings (orchestrator rules): legacy coverage gate off (0008.16), no Fluent or Docker gate yet.
+  python:
+    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.7
+    with:
+      mode: standard
+      coverage-source: "apps packages"
+      # 0008.16: PR1/PR2 untested legacy lines; PR3 restores 80
+      diff-cover-min: 0
+      # tier-A files and Fluent keys come in PR3/PR4
+      required-files: false
+      fluent-check: false
+      test-command: "pytest -q"
+      standards-ref: v1.7
 
-  tests-sqlite:
+  # TypeScript mini app (decision 0007.14). Legacy npm mode until the pnpm move.
+  miniapp:
+    uses: menarzullayev/.github/.github/workflows/ci-node.yml@v1.6
+    with:
+      working-directory: apps/miniapp
+      # Vitest 5 forks need Node 24 (legacy default 20 fails to start workers)
+      node-version: "24"
+      standards-ref: v1.6
+      diff-cover-min: 0
+      required-files: false
+      fluent-check: false
+
+  # Repository secret scan kept from before PR1 (decisions 46, 54)
+  secret-scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync --group dev --python 3.14
-      - run: uv run pytest -q
+      - run: python3 tools/secret_scan.py
 
   tests-postgres:
     runs-on: ubuntu-latest
@@ -50,7 +63,7 @@ jobs:
       - run: uv run pytest -q packages/core/tests
 
   tests-mysql:
-    # decision 46: MySQL is optional — this job reports but never blocks a merge
+    # decision 46: MySQL is optional — this job reports but never blocks a merge (0008.43 makes it blocking in the DB PR)
     runs-on: ubuntu-latest
     continue-on-error: true
     services:
@@ -85,21 +98,3 @@ jobs:
       - name: brand
         run: |
           uv run python -m pytest -q -p no:cacheprovider brand/mascot/poses/vector brand/icons brand/telegram
-
-  miniapp:
-    # hashFiles() is only available at step level, so every step carries the guard
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        if: ${{ hashFiles('apps/miniapp/package.json') != '' }}
-        with:
-          node-version: 22
-      - name: install, lint, test, build
-        if: ${{ hashFiles('apps/miniapp/package.json') != '' }}
-        working-directory: apps/miniapp
-        run: |
-          npm ci
-          npm run lint --if-present
-          npm test --if-present
-          npm run build

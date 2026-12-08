@@ -5,6 +5,7 @@ currency XTR; subscription_period must be 2592000 and the price per period <= 10
 Our invoice payload is `pay:<payment_id>`; renewals of a subscription arrive as `successful_payment` with
 `is_recurring` and the same payload and create a fresh Payment row each period.
 """
+
 import json
 import logging
 import re
@@ -24,7 +25,7 @@ from .. import service
 from .base import GatewayProvider, TgCall
 
 log = logging.getLogger(__name__)
-SUBSCRIPTION_PERIOD = 2_592_000           # 30 days — the only value Telegram accepts
+SUBSCRIPTION_PERIOD = 2_592_000  # 30 days — the only value Telegram accepts
 MAX_SUBSCRIPTION_STARS = 10_000
 PAYLOAD_RE = re.compile(r"^pay:(\d+)$")
 API_BASE = "https://api.telegram.org"
@@ -41,6 +42,7 @@ def parse_payload(payload: str | None) -> int | None:
 
 def http_tg_call(token: str) -> TgCall:
     """Raw Bot API call over HTTP (used by the API process, which has no aiogram Bot)."""
+
     async def call(method: str, params: dict) -> Any:
         timeout = aiohttp.ClientTimeout(total=None, connect=15, sock_read=15)
         try:
@@ -56,6 +58,7 @@ def http_tg_call(token: str) -> TgCall:
         if not data.get("ok"):
             raise Invalid("telegram_error", str(data.get("description", "")))
         return data["result"]
+
     return call
 
 
@@ -65,14 +68,26 @@ class StarsProvider(GatewayProvider):
     def configured(self) -> bool:
         return self.settings.stars_rate_uzs > 0
 
-    def invoice_params(self, payment: Payment, *, title: str = "TulporGo", description: str = "Subscription",
-                       label: str = "Subscription", recurring: bool = False) -> dict:
+    def invoice_params(
+        self,
+        payment: Payment,
+        *,
+        title: str = "TulporGo",
+        description: str = "Subscription",
+        label: str = "Subscription",
+        recurring: bool = False,
+    ) -> dict:
         """Parameters shared by sendInvoice / createInvoiceLink. The amount is the stored Payment amount."""
         if payment.currency != "XTR":
             raise Invalid("not_stars_payment")
-        params: dict = {"title": title, "description": description, "payload": make_payload(payment),
-                        "currency": "XTR", "prices": [{"label": label, "amount": payment.amount}],
-                        "provider_token": ""}
+        params: dict = {
+            "title": title,
+            "description": description,
+            "payload": make_payload(payment),
+            "currency": "XTR",
+            "prices": [{"label": label, "amount": payment.amount}],
+            "provider_token": "",
+        }
         if recurring:
             if payment.months != 1:
                 raise Invalid("recurring_one_month_only")
@@ -86,12 +101,21 @@ class StarsProvider(GatewayProvider):
         link = None
         if self.tg_call is not None:
             link = await self.tg_call("createInvoiceLink", params)
-        return {"type": "stars", "invoice": params, "invoice_link": link, "stars": payment.amount,
-                "recurring": recurring, "payment_id": payment.id}
+        return {
+            "type": "stars",
+            "invoice": params,
+            "invoice_link": link,
+            "stars": payment.amount,
+            "recurring": recurring,
+            "payment_id": payment.id,
+        }
 
     async def verify(self, payload: dict) -> bool:
         """Structural check of a pre_checkout / successful_payment payload (DB checks live in the functions below)."""
-        return payload.get("currency") == "XTR" and parse_payload(payload.get("invoice_payload")) is not None
+        return (
+            payload.get("currency") == "XTR"
+            and parse_payload(payload.get("invoice_payload")) is not None
+        )
 
 
 def expected_amount(plan, months: int, settings) -> int:
@@ -99,8 +123,9 @@ def expected_amount(plan, months: int, settings) -> int:
     return billing.stars_amount(billing.price_of(plan, months), settings)
 
 
-async def validate_pre_checkout(s: AsyncSession, user: User, invoice_payload: str, currency: str,
-                                total_amount: int) -> str | None:
+async def validate_pre_checkout(
+    s: AsyncSession, user: User, invoice_payload: str, currency: str, total_amount: int
+) -> str | None:
     """None = approve; otherwise a short reason code for the refusal. Must be answered within 10 seconds."""
     pid = parse_payload(invoice_payload)
     if pid is None:
@@ -123,19 +148,35 @@ async def _exists(s: AsyncSession, pid: int) -> bool:
     return (await s.execute(select(Payment.id).where(Payment.id == pid))).first() is not None
 
 
-async def process_successful_payment(s: AsyncSession, user: User, *, invoice_payload: str, currency: str,
-                                     total_amount: int, charge_id: str, is_recurring: bool = False,
-                                     is_first_recurring: bool = False, expires_at: int | None = None,
-                                     bus=None) -> tuple[Payment, bool]:
+async def process_successful_payment(
+    s: AsyncSession,
+    user: User,
+    *,
+    invoice_payload: str,
+    currency: str,
+    total_amount: int,
+    charge_id: str,
+    is_recurring: bool = False,
+    is_first_recurring: bool = False,
+    expires_at: int | None = None,
+    bus=None,
+) -> tuple[Payment, bool]:
     """Returns (payment, newly_paid). Replays of the same charge are no-ops; amount/user mismatches raise."""
     pid = parse_payload(invoice_payload)
     if pid is None:
         raise Invalid("bad_payload")
     if not charge_id:
         raise Invalid("charge_id_required")
-    seen = (await s.execute(select(Payment).where(Payment.external_id == charge_id,
-                                                  Payment.provider == "stars"))).scalars().first()
-    if seen is not None:                                   # replayed update: nothing changes
+    seen = (
+        (
+            await s.execute(
+                select(Payment).where(Payment.external_id == charge_id, Payment.provider == "stars")
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if seen is not None:  # replayed update: nothing changes
         return seen, False
     origin = await service.get_payment(s, pid, lock=True)
     if origin.provider != "stars" or origin.currency != "XTR":
@@ -143,13 +184,22 @@ async def process_successful_payment(s: AsyncSession, user: User, *, invoice_pay
     if origin.user_id != user.id:
         raise Forbidden("wrong_user")
     if currency != "XTR" or total_amount != origin.amount:
-        raise Invalid("amount_mismatch", f"expected {origin.amount} XTR, got {total_amount} {currency}")
+        raise Invalid(
+            "amount_mismatch", f"expected {origin.amount} XTR, got {total_amount} {currency}"
+        )
     meta = {"charge_id": charge_id, "is_recurring": is_recurring, "expires_at": expires_at}
     if origin.status == PaymentStatus.PAID:
         if not (is_recurring and not is_first_recurring):
-            return origin, False                           # already paid with another charge: do not extend twice
-        renewal = Payment(user_id=origin.user_id, provider="stars", plan=origin.plan, months=origin.months,
-                          amount=origin.amount, currency="XTR", payload={"stars": meta, "origin_id": origin.id})
+            return origin, False  # already paid with another charge: do not extend twice
+        renewal = Payment(
+            user_id=origin.user_id,
+            provider="stars",
+            plan=origin.plan,
+            months=origin.months,
+            amount=origin.amount,
+            currency="XTR",
+            payload={"stars": meta, "origin_id": origin.id},
+        )
         s.add(renewal)
         await s.flush()
         await service.confirm(s, renewal, bus=bus, external_id=charge_id)
@@ -161,7 +211,9 @@ async def process_successful_payment(s: AsyncSession, user: User, *, invoice_pay
     return origin, True
 
 
-async def record_subscription_state(s: AsyncSession, invoice_payload: str, state: str) -> Payment | None:
+async def record_subscription_state(
+    s: AsyncSession, invoice_payload: str, state: str
+) -> Payment | None:
     """BotSubscriptionUpdated (Bot API 10.2): remember canceled / active / failed on the originating payment."""
     pid = parse_payload(invoice_payload)
     if pid is None or not await _exists(s, pid):
@@ -173,11 +225,12 @@ async def record_subscription_state(s: AsyncSession, invoice_payload: str, state
     return p
 
 
-
 RefundCall = Callable[[int, str], Awaitable[Any]]
 
 
-async def refund(s: AsyncSession, admin: User, payment: Payment, refund_call: RefundCall) -> tuple[Payment, bool]:
+async def refund(
+    s: AsyncSession, admin: User, payment: Payment, refund_call: RefundCall
+) -> tuple[Payment, bool]:
     """Admin refund of a paid Stars payment via refundStarPayment(user_id, telegram_payment_charge_id).
     Returns (payment, changed); a second refund is a no-op. The subscription is shortened by the paid period but
     never below now. Telegram is called first: if it fails nothing changes."""

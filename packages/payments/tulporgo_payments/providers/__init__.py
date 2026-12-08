@@ -1,4 +1,5 @@
 """Provider registry: one class per gateway (see base.GatewayProvider and other.py)."""
+
 from tulporgo_core.config import Settings
 
 from .base import GatewayProvider, TgCall
@@ -9,12 +10,17 @@ from .payme import PaymeProvider
 from .stars import StarsProvider
 
 PROVIDERS: dict[str, type[GatewayProvider]] = {
-    "p2p": P2PProvider, "stars": StarsProvider, "click": ClickProvider, "payme": PaymeProvider,
+    "p2p": P2PProvider,
+    "stars": StarsProvider,
+    "click": ClickProvider,
+    "payme": PaymeProvider,
     "other": OtherGateway,
 }
 
 
-def get_provider(name: str, settings: Settings, tg_call: TgCall | None = None) -> GatewayProvider | None:
+def get_provider(
+    name: str, settings: Settings, tg_call: TgCall | None = None
+) -> GatewayProvider | None:
     cls = PROVIDERS.get(name)
     if cls is None:
         return None

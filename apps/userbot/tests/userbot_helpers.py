@@ -1,4 +1,5 @@
 """Shared test helpers (fake Telethon client, driver/account builders). Not named conftest on purpose."""
+
 import itertools
 from datetime import timedelta
 
@@ -21,8 +22,8 @@ class FakeClient:
         self.connected = False
         self.disconnected = False
         self.logged_out = False
-        self.handlers: list = []                     # group-message hooks (decision 73 reader)
-        self.delete_handlers: list = []              # deletion hooks (decision 75)
+        self.handlers: list = []  # group-message hooks (decision 73 reader)
+        self.delete_handlers: list = []  # deletion hooks (decision 75)
 
     async def connect(self):
         self.connected = True
@@ -46,15 +47,18 @@ class FakeClient:
             raise self.f.code_error
         if code != self.f.good_code:
             from telethon.errors import PhoneCodeInvalidError
+
             raise PhoneCodeInvalidError(request=None)
         if self.f.needs_password:
             from telethon.errors import SessionPasswordNeededError
+
             raise SessionPasswordNeededError(request=None)
         return self.f.me_id
 
     async def sign_in_password(self, password: str) -> int:
         if password != self.f.good_password:
             from telethon.errors import PasswordHashInvalidError
+
             raise PasswordHashInvalidError(request=None)
         return self.f.me_id
 
@@ -113,8 +117,11 @@ class FakeFactory:
         self.good_code = "12345"
         self.good_password = "hunter2-2FA"
         self.me_id = 777_001
-        self.groups = [GroupInfo(-1001, "Samarqand taksi"), GroupInfo(-1002, "Toshkent yo'nalish"),
-                       GroupInfo(-1003, "Buxoro")]
+        self.groups = [
+            GroupInfo(-1001, "Samarqand taksi"),
+            GroupInfo(-1002, "Toshkent yo'nalish"),
+            GroupInfo(-1003, "Buxoro"),
+        ]
 
     def __call__(self, session: str | None) -> FakeClient:
         c = FakeClient(self, session)
@@ -130,16 +137,22 @@ class FakeNotifier:
         self.messages.append((tg_id, text))
 
 
-
-
-async def make_driver(s, settings, *, plan: Plan | None = None, tg_id: int | None = None, lang: str | None = None,
-                      subscribed: bool = True):
+async def make_driver(
+    s,
+    settings,
+    *,
+    plan: Plan | None = None,
+    tg_id: int | None = None,
+    lang: str | None = None,
+    subscribed: bool = True,
+):
     tg_id = tg_id or next(_ids)
     u = await users.get_or_create_user(s, tg_id, username=None, first_name="Haydovchi")
     u.phone = "+998901234567"
     u.lang = lang
-    d = await drivers.register_driver(s, u, settings, car_make="Cobalt", car_color="oq",
-                                      car_plate=f"30A{next(_ids) % 1000:03d}BC")
+    d = await drivers.register_driver(
+        s, u, settings, car_make="Cobalt", car_color="oq", car_plate=f"30A{next(_ids) % 1000:03d}BC"
+    )
     if plan:
         d.plan = plan
         d.subscription_until = utcnow() + timedelta(days=30 if subscribed else -2)
@@ -147,17 +160,40 @@ async def make_driver(s, settings, *, plan: Plan | None = None, tg_id: int | Non
     return d
 
 
-async def make_account(s, settings, driver, *, groups: int = 2, status: str = UserbotStatus.CONNECTED,
-                       consent: bool = True, with_template: bool = True, enabled: bool = True,
-                       interval: int | None = None, risk: bool = False):
-    acc = UserbotAccount(driver_id=driver.id, status=status, session_encrypted=crypto.encrypt_session(settings, SESSION_PLAIN),
-                         tg_user_id=777_001, consent_at=utcnow() if consent else None,
-                         consent_version=2 if consent else 1,
-                         min_interval_minutes=settings.userbot_min_interval_minutes if interval is None else interval,
-                         jitter_minutes=settings.userbot_jitter_minutes, risk_acknowledged=risk)
+async def make_account(
+    s,
+    settings,
+    driver,
+    *,
+    groups: int = 2,
+    status: str = UserbotStatus.CONNECTED,
+    consent: bool = True,
+    with_template: bool = True,
+    enabled: bool = True,
+    interval: int | None = None,
+    risk: bool = False,
+):
+    acc = UserbotAccount(
+        driver_id=driver.id,
+        status=status,
+        session_encrypted=crypto.encrypt_session(settings, SESSION_PLAIN),
+        tg_user_id=777_001,
+        consent_at=utcnow() if consent else None,
+        consent_version=2 if consent else 1,
+        min_interval_minutes=settings.userbot_min_interval_minutes
+        if interval is None
+        else interval,
+        jitter_minutes=settings.userbot_jitter_minutes,
+        risk_acknowledged=risk,
+    )
     if with_template:
-        acc.post_template = template.dumps(template.make_template("Samarqand", "Toshkent", "08:00", 3, 120000))
-    acc.groups = [UserbotGroup(chat_id=-1001 - i, title=f"Guruh {i + 1}", enabled=enabled) for i in range(groups)]
+        acc.post_template = template.dumps(
+            template.make_template("Samarqand", "Toshkent", "08:00", 3, 120000)
+        )
+    acc.groups = [
+        UserbotGroup(chat_id=-1001 - i, title=f"Guruh {i + 1}", enabled=enabled)
+        for i in range(groups)
+    ]
     s.add(acc)
     await s.commit()
     return acc

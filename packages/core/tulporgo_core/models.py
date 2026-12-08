@@ -1,4 +1,5 @@
 """TulporGo domain model (decisions 1–53). Portable across PostgreSQL / SQLite / MySQL: string enums, JSON, naive UTC."""
+
 from datetime import datetime
 
 from sqlalchemy import (
@@ -43,26 +44,30 @@ class User(Base):
     first_name: Mapped[str | None] = mapped_column(String(128))
     lang: Mapped[str | None] = mapped_column(String(8))
     phone: Mapped[str | None] = mapped_column(String(20))
-    is_woman: Mapped[bool] = mapped_column(Boolean, default=False)          # "ayol yo'lovchi" marker (decision 13)
+    is_woman: Mapped[bool] = mapped_column(
+        Boolean, default=False
+    )  # "ayol yo'lovchi" marker (decision 13)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
-    is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)        # blacklist (decision 13)
+    is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)  # blacklist (decision 13)
     referral_code: Mapped[str | None] = mapped_column(String(16), unique=True)
     referred_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = _now_col()
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
 
-    driver: Mapped[Driver | None] = relationship(back_populates="user", uselist=False, foreign_keys="Driver.user_id")
+    driver: Mapped[Driver | None] = relationship(
+        back_populates="user", uselist=False, foreign_keys="Driver.user_id"
+    )
 
 
 class Place(Base):
     __tablename__ = "places"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     kind: Mapped[str] = mapped_column(String(16), default=PlaceKind.DISTRICT)
-    name_uz: Mapped[str] = mapped_column(String(128), index=True)            # current Latin (canonical)
+    name_uz: Mapped[str] = mapped_column(String(128), index=True)  # current Latin (canonical)
     name_ru: Mapped[str | None] = mapped_column(String(128))
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("places.id"), index=True)
-    code: Mapped[str | None] = mapped_column(String(16))                    # SOATO when known
-    aliases: Mapped[list] = mapped_column(JSON, default=list)               # extra spellings, lowercase
+    code: Mapped[str | None] = mapped_column(String(16))  # SOATO when known
+    aliases: Mapped[list] = mapped_column(JSON, default=list)  # extra spellings, lowercase
     lat: Mapped[float | None]
     lon: Mapped[float | None]
     popularity: Mapped[int] = mapped_column(Integer, default=0)
@@ -80,7 +85,9 @@ class Driver(Base):
     car_plate: Mapped[str] = mapped_column(String(16))
     car_photo_file_id: Mapped[str | None] = mapped_column(String(256))
     seats: Mapped[int] = mapped_column(Integer, default=4)
-    license_file_id: Mapped[str | None] = mapped_column(String(256))        # optional docs → verified badge (12)
+    license_file_id: Mapped[str | None] = mapped_column(
+        String(256)
+    )  # optional docs → verified badge (12)
     techpass_file_id: Mapped[str | None] = mapped_column(String(256))
     verified: Mapped[bool] = mapped_column(Boolean, default=False)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -90,13 +97,19 @@ class Driver(Base):
     rating_count: Mapped[int] = mapped_column(Integer, default=0)
     plan: Mapped[str | None] = mapped_column(String(16))
     subscription_until: Mapped[datetime | None] = mapped_column(DateTime)
-    ambassador: Mapped[bool] = mapped_column(Boolean, default=False)          # "Elchi" tag (decision 52)
-    delivery_chat_id: Mapped[int | None] = mapped_column(BigInteger)          # driver's own channel for cards (73)
-    feed_paused: Mapped[bool] = mapped_column(Boolean, default=False)         # "pause all" quick toggle (73)
+    ambassador: Mapped[bool] = mapped_column(Boolean, default=False)  # "Elchi" tag (decision 52)
+    delivery_chat_id: Mapped[int | None] = mapped_column(
+        BigInteger
+    )  # driver's own channel for cards (73)
+    feed_paused: Mapped[bool] = mapped_column(
+        Boolean, default=False
+    )  # "pause all" quick toggle (73)
     created_at: Mapped[datetime] = _now_col()
 
     # eager: bot/API always need the driver's user (tg_id, name) and async sessions cannot lazy-load
-    user: Mapped[User] = relationship(back_populates="driver", foreign_keys=[user_id], lazy="selectin")
+    user: Mapped[User] = relationship(
+        back_populates="driver", foreign_keys=[user_id], lazy="selectin"
+    )
 
     @property
     def rating(self) -> float | None:
@@ -106,13 +119,14 @@ class Driver(Base):
 class DriverDocument(Base):
     """Encrypted server copy of a driver document (decision 57). One row per (driver, kind); a new upload replaces it.
     `data_encrypted` is a Fernet token, never plaintext; `sha256` is the hash of the plaintext (integrity check)."""
+
     __tablename__ = "driver_documents"
     __table_args__ = (UniqueConstraint("driver_id", "kind"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     driver_id: Mapped[int] = mapped_column(ForeignKey("drivers.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(16))                            # 'license' | 'techpass'
+    kind: Mapped[str] = mapped_column(String(16))  # 'license' | 'techpass'
     content_type: Mapped[str] = mapped_column(String(64))
-    size: Mapped[int] = mapped_column(Integer)                               # plaintext bytes
+    size: Mapped[int] = mapped_column(Integer)  # plaintext bytes
     sha256: Mapped[str] = mapped_column(String(64))
     # LONGBLOB on MySQL (plain BLOB tops out at 64 KB), BYTEA on PostgreSQL, BLOB on SQLite
     data_encrypted: Mapped[bytes] = mapped_column(LargeBinary().with_variant(LONGBLOB(), "mysql"))
@@ -130,11 +144,13 @@ class RideRequest(Base):
     to_place_id: Mapped[int | None] = mapped_column(ForeignKey("places.id"))
     from_text: Mapped[str] = mapped_column(String(128))
     to_text: Mapped[str] = mapped_column(String(128))
-    depart_at: Mapped[datetime | None] = mapped_column(DateTime)            # None = "hozir" / as soon as possible
+    depart_at: Mapped[datetime | None] = mapped_column(
+        DateTime
+    )  # None = "hozir" / as soon as possible
     seats: Mapped[int] = mapped_column(Integer, default=1)
     women_only: Mapped[bool] = mapped_column(Boolean, default=False)
     note: Mapped[str | None] = mapped_column(String(256))
-    price_hint: Mapped[int | None] = mapped_column(Integer)                 # so'm, decision 7
+    price_hint: Mapped[int | None] = mapped_column(Integer)  # so'm, decision 7
     status: Mapped[str] = mapped_column(String(16), default=RequestStatus.OPEN, index=True)
     source: Mapped[str] = mapped_column(String(16), default=RequestSource.BUTTONS)
     created_at: Mapped[datetime] = _now_col()
@@ -171,7 +187,9 @@ class Trip(Base):
     passenger_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     price: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(16), default=TripStatus.CONFIRMED)
-    share_token: Mapped[str] = mapped_column(String(32), unique=True)       # "share the trip" link (decision 13)
+    share_token: Mapped[str] = mapped_column(
+        String(32), unique=True
+    )  # "share the trip" link (decision 13)
     created_at: Mapped[datetime] = _now_col()
     started_at: Mapped[datetime | None] = mapped_column(DateTime)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -213,12 +231,12 @@ class Payment(Base):
     provider: Mapped[str] = mapped_column(String(16))
     plan: Mapped[str] = mapped_column(String(16))
     months: Mapped[int] = mapped_column(Integer, default=1)
-    amount: Mapped[int] = mapped_column(Integer)                            # so'm, or Stars for provider=stars
-    currency: Mapped[str] = mapped_column(String(3), default="UZS")         # UZS | XTR
+    amount: Mapped[int] = mapped_column(Integer)  # so'm, or Stars for provider=stars
+    currency: Mapped[str] = mapped_column(String(3), default="UZS")  # UZS | XTR
     status: Mapped[str] = mapped_column(String(16), default=PaymentStatus.PENDING, index=True)
     external_id: Mapped[str | None] = mapped_column(String(128), index=True)
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
-    receipt_file_id: Mapped[str | None] = mapped_column(String(256))        # P2P screenshot
+    receipt_file_id: Mapped[str | None] = mapped_column(String(256))  # P2P screenshot
     reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = _now_col()
     paid_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -228,7 +246,9 @@ class ReferralBonus(Base):
     __tablename__ = "referral_bonuses"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     referrer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    referred_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True)   # one bonus per new driver
+    referred_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"), unique=True
+    )  # one bonus per new driver
     days: Mapped[int] = mapped_column(Integer)
     granted_at: Mapped[datetime] = _now_col()
 
@@ -237,21 +257,29 @@ class UserbotAccount(Base):
     __tablename__ = "userbot_accounts"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     driver_id: Mapped[int] = mapped_column(ForeignKey("drivers.id"), unique=True)
-    session_encrypted: Mapped[str | None] = mapped_column(Text)            # Fernet token, never plain (decision 8)
+    session_encrypted: Mapped[str | None] = mapped_column(
+        Text
+    )  # Fernet token, never plain (decision 8)
     tg_user_id: Mapped[int | None] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(16), default=UserbotStatus.NEEDS_LOGIN)
-    consent_at: Mapped[datetime | None] = mapped_column(DateTime)          # risk-consent screen accepted
-    consent_version: Mapped[int] = mapped_column(Integer, default=1)       # 2 = also "may watch groups" (decision 73)
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime)  # risk-consent screen accepted
+    consent_version: Mapped[int] = mapped_column(
+        Integer, default=1
+    )  # 2 = also "may watch groups" (decision 73)
     min_interval_minutes: Mapped[int] = mapped_column(Integer, default=45)  # decision 48
     jitter_minutes: Mapped[int] = mapped_column(Integer, default=15)
     daily_max_posts: Mapped[int | None] = mapped_column(Integer)
-    risk_acknowledged: Mapped[bool] = mapped_column(Boolean, default=False)  # driver lowered limits after warning
+    risk_acknowledged: Mapped[bool] = mapped_column(
+        Boolean, default=False
+    )  # driver lowered limits after warning
     post_template: Mapped[str | None] = mapped_column(Text)
     flood_until: Mapped[datetime | None] = mapped_column(DateTime)
     stop_reason: Mapped[str | None] = mapped_column(String(256))
     created_at: Mapped[datetime] = _now_col()
 
-    groups: Mapped[list[UserbotGroup]] = relationship(back_populates="account", cascade="all, delete-orphan")
+    groups: Mapped[list[UserbotGroup]] = relationship(
+        back_populates="account", cascade="all, delete-orphan"
+    )
 
 
 class UserbotGroup(Base):
@@ -278,6 +306,7 @@ class UserbotPost(Base):
 
 class DriverFilter(Base):
     """What a driver wants from the groups he is in (decision 73). Empty lists mean "any"."""
+
     __tablename__ = "driver_filters"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     driver_id: Mapped[int] = mapped_column(ForeignKey("drivers.id"), index=True)
@@ -285,20 +314,23 @@ class DriverFilter(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     # [{"from": place id | null, "to": place id | null, "on_way": bool}] — matched at district level
     routes: Mapped[list] = mapped_column(JSON, default=list)
-    time_from: Mapped[str | None] = mapped_column(String(5))                # "18:00" local; None = any time
+    time_from: Mapped[str | None] = mapped_column(String(5))  # "18:00" local; None = any time
     time_to: Mapped[str | None] = mapped_column(String(5))
-    include_asap: Mapped[bool] = mapped_column(Boolean, default=True)       # "hozir" / no time given
+    include_asap: Mapped[bool] = mapped_column(Boolean, default=True)  # "hozir" / no time given
     include_tomorrow: Mapped[bool] = mapped_column(Boolean, default=True)
-    weekdays: Mapped[list] = mapped_column(JSON, default=list)              # 0 = Monday
+    weekdays: Mapped[list] = mapped_column(JSON, default=list)  # 0 = Monday
     seats_min: Mapped[int | None] = mapped_column(Integer)
     seats_max: Mapped[int | None] = mapped_column(Integer)
-    kinds: Mapped[list] = mapped_column(JSON, default=list)                 # RequestKind values
-    group_chat_ids: Mapped[list] = mapped_column(JSON, default=list)        # empty = every taxi group he selected
+    kinds: Mapped[list] = mapped_column(JSON, default=list)  # RequestKind values
+    group_chat_ids: Mapped[list] = mapped_column(
+        JSON, default=list
+    )  # empty = every taxi group he selected
     created_at: Mapped[datetime] = _now_col()
 
 
 class GroupReader(Base):
     """The one account that watches a group for everybody (decision 73)."""
+
     __tablename__ = "group_readers"
     chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
     account_id: Mapped[int] = mapped_column(ForeignKey("userbot_accounts.id"), index=True)
@@ -307,6 +339,7 @@ class GroupReader(Base):
 
 class FeedCard(Base):
     """A card the bot sent; deleted after 2 h. No text of the group message is kept (decision 73)."""
+
     __tablename__ = "feed_cards"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     driver_id: Mapped[int] = mapped_column(ForeignKey("drivers.id"), index=True)

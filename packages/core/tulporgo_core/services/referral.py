@@ -1,6 +1,7 @@
 """Referral (decision 52): personal link `?start=ref_<CODE>`; when the invited driver is VERIFIED both get +7 days
 and the inviter gets the "Elchi" (ambassador) tag. Verification, not sign-up, triggers the bonus — fake sign-ups pay
 nothing."""
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,7 +22,9 @@ async def link(s: AsyncSession, user: User, code: str) -> User | None:
     """Remember who invited `user`. Ignored if already linked; self-invites are rejected."""
     if user.referred_by_id:
         return None
-    inviter = (await s.execute(select(User).where(User.referral_code == code.upper()))).scalar_one_or_none()
+    inviter = (
+        await s.execute(select(User).where(User.referral_code == code.upper()))
+    ).scalar_one_or_none()
     if inviter is None:
         return None
     if inviter.id == user.id:
@@ -30,13 +33,19 @@ async def link(s: AsyncSession, user: User, code: str) -> User | None:
     return inviter
 
 
-async def grant_on_verification(s: AsyncSession, driver: Driver, settings: Settings, bus=None) -> ReferralBonus | None:
+async def grant_on_verification(
+    s: AsyncSession, driver: Driver, settings: Settings, bus=None
+) -> ReferralBonus | None:
     user = await s.get(User, driver.user_id)
     if not user or not user.referred_by_id:
         return None
-    if (await s.execute(select(ReferralBonus.id).where(ReferralBonus.referred_id == user.id))).first():
-        return None                                        # once per invited driver
-    inviter_driver = (await s.execute(select(Driver).where(Driver.user_id == user.referred_by_id))).scalar_one_or_none()
+    if (
+        await s.execute(select(ReferralBonus.id).where(ReferralBonus.referred_id == user.id))
+    ).first():
+        return None  # once per invited driver
+    inviter_driver = (
+        await s.execute(select(Driver).where(Driver.user_id == user.referred_by_id))
+    ).scalar_one_or_none()
     days = settings.referral_bonus_days
     bonus = ReferralBonus(referrer_id=user.referred_by_id, referred_id=user.id, days=days)
     s.add(bonus)

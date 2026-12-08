@@ -8,11 +8,16 @@ from ..db import utcnow
 from ..errors import Forbidden, Invalid
 from ..models import User
 
-CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"     # no 0/O/1/I
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I
 
 
-async def get_or_create_user(s: AsyncSession, tg_id: int, username: str | None = None,
-                             first_name: str | None = None, lang: str | None = None) -> User:
+async def get_or_create_user(
+    s: AsyncSession,
+    tg_id: int,
+    username: str | None = None,
+    first_name: str | None = None,
+    lang: str | None = None,
+) -> User:
     u = (await s.execute(select(User).where(User.tg_id == tg_id))).scalar_one_or_none()
     if u is None:
         u = User(tg_id=tg_id, username=username, first_name=first_name, lang=lang)

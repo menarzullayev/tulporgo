@@ -1,4 +1,4 @@
-# ruff: noqa: F401, F811  (fixtures are imported explicitly, see pay_fixtures.py)
+# ruff: noqa: F401  (fixtures are imported explicitly, see pay_fixtures.py)
 import base64
 import hashlib
 import hmac
@@ -22,11 +22,16 @@ AUTH = "Basic " + base64.b64encode(f"Paycom:{PAYME_KEY}".encode()).decode()
 
 
 def init_data(tg_id: int, token: str = TOKEN) -> str:
-    fields = {"auth_date": str(int(time.time())), "query_id": "AAE",
-              "user": json.dumps({"id": tg_id, "first_name": "Ali"})}
+    fields = {
+        "auth_date": str(int(time.time())),
+        "query_id": "AAE",
+        "user": json.dumps({"id": tg_id, "first_name": "Ali"}),
+    }
     check = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
     secret = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
-    return urlencode({**fields, "hash": hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()})
+    return urlencode(
+        {**fields, "hash": hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()}
+    )
 
 
 @pytest.fixture
@@ -43,10 +48,23 @@ async def env(tmp_path):
     async def fake_tg(method, params):
         calls.append((method, params))
         return "https://t.me/$invoice"
+
     app.state.tg_call = fake_tg
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
-        yield type("Env", (), {"client": client, "maker": maker, "cfg": cfg, "bus": bus, "app": app,
-                               "tg_calls": calls})
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://t"
+    ) as client:
+        yield type(
+            "Env",
+            (),
+            {
+                "client": client,
+                "maker": maker,
+                "cfg": cfg,
+                "bus": bus,
+                "app": app,
+                "tg_calls": calls,
+            },
+        )
     await eng.dispose()
 
 
@@ -70,23 +88,35 @@ def tma(tg_id):
 async def test_routes_are_mounted(env):
     assert (await env.client.get("/api/health")).json() == {"ok": True}
     paths = set(env.app.openapi()["paths"])
-    assert {"/api/payments/checkout", "/api/payments/click/prepare", "/api/payments/click/complete",
-            "/api/payments/payme"} <= paths
+    assert {
+        "/api/payments/checkout",
+        "/api/payments/click/prepare",
+        "/api/payments/click/complete",
+        "/api/payments/payme",
+    } <= paths
 
 
 async def test_checkout_requires_mini_app_auth(env):
-    r = await env.client.post("/api/payments/checkout", json={"plan": "pro", "months": 1, "provider": "click"})
+    r = await env.client.post(
+        "/api/payments/checkout", json={"plan": "pro", "months": 1, "provider": "click"}
+    )
     assert r.status_code == 401
     forged = {"Authorization": f"tma {init_data(1, token='999:OTHER')}"}
-    r = await env.client.post("/api/payments/checkout", headers=forged,
-                              json={"plan": "pro", "months": 1, "provider": "click"})
+    r = await env.client.post(
+        "/api/payments/checkout",
+        headers=forged,
+        json={"plan": "pro", "months": 1, "provider": "click"},
+    )
     assert r.status_code == 401 and await payments(env) == []
 
 
 async def test_checkout_click_returns_url_and_server_side_amount(env):
     tg = await seed_driver(env)
-    r = await env.client.post("/api/payments/checkout", headers=tma(tg), json={"plan": "pro", "months": 3,
-                                                                                "provider": "click"})
+    r = await env.client.post(
+        "/api/payments/checkout",
+        headers=tma(tg),
+        json={"plan": "pro", "months": 3, "provider": "click"},
+    )
     body = r.json()
     assert r.status_code == 200 and body["amount"] == 177_000 and body["start"]["type"] == "url"
     assert body["start"]["url"].startswith("https://my.click.uz/services/pay?")
@@ -94,33 +124,52 @@ async def test_checkout_click_returns_url_and_server_side_amount(env):
 
 async def test_client_sent_amount_is_ignored(env):
     tg = await seed_driver(env)
-    r = await env.client.post("/api/payments/checkout", headers=tma(tg),
-                              json={"plan": "basic", "months": 1, "provider": "payme", "amount": 1})
+    r = await env.client.post(
+        "/api/payments/checkout",
+        headers=tma(tg),
+        json={"plan": "basic", "months": 1, "provider": "payme", "amount": 1},
+    )
     assert r.status_code == 200 and r.json()["amount"] == 29_000
     assert [p.amount for p in await payments(env)] == [29_000]
 
 
 async def test_checkout_stars_returns_invoice_link_and_recurring(env):
     tg = await seed_driver(env)
-    r = await env.client.post("/api/payments/checkout", headers=tma(tg),
-                              json={"plan": "pro", "months": 1, "provider": "stars", "recurring": True})
+    r = await env.client.post(
+        "/api/payments/checkout",
+        headers=tma(tg),
+        json={"plan": "pro", "months": 1, "provider": "stars", "recurring": True},
+    )
     body = r.json()
-    assert r.status_code == 200 and body["currency"] == "XTR" and body["start"]["invoice_link"] == "https://t.me/$invoice"
-    assert env.tg_calls[0][0] == "createInvoiceLink" and env.tg_calls[0][1]["subscription_period"] == 2_592_000
+    assert (
+        r.status_code == 200
+        and body["currency"] == "XTR"
+        and body["start"]["invoice_link"] == "https://t.me/$invoice"
+    )
+    assert (
+        env.tg_calls[0][0] == "createInvoiceLink"
+        and env.tg_calls[0][1]["subscription_period"] == 2_592_000
+    )
 
 
 async def test_checkout_p2p_returns_card_instructions(env):
     tg = await seed_driver(env)
-    r = await env.client.post("/api/payments/checkout", headers=tma(tg),
-                              json={"plan": "pro", "months": 1, "provider": "p2p"})
+    r = await env.client.post(
+        "/api/payments/checkout",
+        headers=tma(tg),
+        json={"plan": "pro", "months": 1, "provider": "p2p"},
+    )
     assert r.json()["start"]["card"] == env.cfg.p2p_card_number
 
 
-@pytest.mark.parametrize("body,status,code", [
-    ({"plan": "pro", "months": 2, "provider": "click"}, 422, "bad_months"),
-    ({"plan": "gold", "months": 1, "provider": "click"}, 422, "bad_plan"),
-    ({"plan": "pro", "months": 1, "provider": "bitcoin"}, 422, "provider_unavailable"),
-])
+@pytest.mark.parametrize(
+    "body,status,code",
+    [
+        ({"plan": "pro", "months": 2, "provider": "click"}, 422, "bad_months"),
+        ({"plan": "gold", "months": 1, "provider": "click"}, 422, "bad_plan"),
+        ({"plan": "pro", "months": 1, "provider": "bitcoin"}, 422, "provider_unavailable"),
+    ],
+)
 async def test_checkout_validation_errors(env, body, status, code):
     tg = await seed_driver(env)
     r = await env.client.post("/api/payments/checkout", headers=tma(tg), json=body)
@@ -132,17 +181,24 @@ async def test_checkout_non_driver_forbidden(env):
         u = await make_user(s)
         tg = u.tg_id
         await s.commit()
-    r = await env.client.post("/api/payments/checkout", headers=tma(tg),
-                              json={"plan": "pro", "months": 1, "provider": "click"})
+    r = await env.client.post(
+        "/api/payments/checkout",
+        headers=tma(tg),
+        json={"plan": "pro", "months": 1, "provider": "click"},
+    )
     assert r.status_code == 403 and r.json()["error"] == "driver_required"
 
 
 async def test_checkout_refused_during_free_period(env):
     from datetime import date, timedelta
+
     env.app.state.settings = make_settings(free_period_until=date.today() + timedelta(days=5))
     tg = await seed_driver(env)
-    r = await env.client.post("/api/payments/checkout", headers=tma(tg),
-                              json={"plan": "pro", "months": 1, "provider": "click"})
+    r = await env.client.post(
+        "/api/payments/checkout",
+        headers=tma(tg),
+        json={"plan": "pro", "months": 1, "provider": "click"},
+    )
     assert r.status_code == 409 and r.json()["error"] == "free_period" and await payments(env) == []
     r = await env.client.get("/api/payments/providers", headers=tma(tg))
     assert r.json()["free_period"] is True
@@ -150,10 +206,19 @@ async def test_checkout_refused_during_free_period(env):
 
 # ---- Click over HTTP (form-encoded, as Click sends it)
 
+
 def click_form(p, action, secret="click-test-secret", prep=None, **kw):
-    r = {"click_trans_id": "900", "service_id": "1001", "click_paydoc_id": "1", "merchant_trans_id": str(p.id),
-         "amount": f"{p.amount}.00", "action": action, "error": "0", "error_note": "Success",
-         "sign_time": "2026-11-10 10:00:00"}
+    r = {
+        "click_trans_id": "900",
+        "service_id": "1001",
+        "click_paydoc_id": "1",
+        "merchant_trans_id": str(p.id),
+        "amount": f"{p.amount}.00",
+        "action": action,
+        "error": "0",
+        "error_note": "Success",
+        "sign_time": "2026-11-10 10:00:00",
+    }
     if action == "1":
         r["merchant_prepare_id"] = str(prep or p.id)
     r.update(kw)
@@ -167,8 +232,11 @@ def click_form(p, action, secret="click-test-secret", prep=None, **kw):
 
 async def test_click_http_flow_and_replay(env):
     tg = await seed_driver(env)
-    await env.client.post("/api/payments/checkout", headers=tma(tg),
-                          json={"plan": "pro", "months": 1, "provider": "click"})
+    await env.client.post(
+        "/api/payments/checkout",
+        headers=tma(tg),
+        json={"plan": "pro", "months": 1, "provider": "click"},
+    )
     p = (await payments(env))[0]
     r = await env.client.post("/api/payments/click/prepare", data=click_form(p, "0"))
     assert r.status_code == 200 and r.json()["error"] == 0
@@ -182,12 +250,17 @@ async def test_click_http_flow_and_replay(env):
 
 async def test_click_http_rejects_bad_signature_and_wrong_endpoint_action(env):
     tg = await seed_driver(env)
-    await env.client.post("/api/payments/checkout", headers=tma(tg),
-                          json={"plan": "pro", "months": 1, "provider": "click"})
+    await env.client.post(
+        "/api/payments/checkout",
+        headers=tma(tg),
+        json={"plan": "pro", "months": 1, "provider": "click"},
+    )
     p = (await payments(env))[0]
     r = await env.client.post("/api/payments/click/prepare", data=click_form(p, "0", secret="nope"))
     assert r.json()["error"] == -1
-    r = await env.client.post("/api/payments/click/prepare", data=click_form(p, "1"))   # Complete sent to Prepare
+    r = await env.client.post(
+        "/api/payments/click/prepare", data=click_form(p, "1")
+    )  # Complete sent to Prepare
     assert r.json()["error"] == -3
     r = await env.client.post("/api/payments/click/complete", data=click_form(p, "0"))
     assert r.json()["error"] == -3
@@ -196,27 +269,47 @@ async def test_click_http_rejects_bad_signature_and_wrong_endpoint_action(env):
 
 # ---- Payme over HTTP
 
+
 async def test_payme_http_flow_and_auth(env):
     tg = await seed_driver(env)
-    await env.client.post("/api/payments/checkout", headers=tma(tg),
-                          json={"plan": "basic", "months": 1, "provider": "payme"})
+    await env.client.post(
+        "/api/payments/checkout",
+        headers=tma(tg),
+        json={"plan": "basic", "months": 1, "provider": "payme"},
+    )
     p = (await payments(env))[0]
-    body = {"jsonrpc": "2.0", "id": 1, "method": "CheckPerformTransaction",
-            "params": {"amount": 2_900_000, "account": {"payment_id": str(p.id)}}}
-    r = await env.client.post("/api/payments/payme", json=body)                  # no Authorization header
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "CheckPerformTransaction",
+        "params": {"amount": 2_900_000, "account": {"payment_id": str(p.id)}},
+    }
+    r = await env.client.post("/api/payments/payme", json=body)  # no Authorization header
     assert r.status_code == 200 and r.json()["error"]["code"] == -32504
     r = await env.client.post("/api/payments/payme", json=body, headers={"Authorization": AUTH})
     assert r.json()["result"] == {"allow": True}
-    create = {**body, "method": "CreateTransaction",
-              "params": {**body["params"], "id": "c" * 24, "time": 1_700_000_000_000}}
-    assert (await env.client.post("/api/payments/payme", json=create, headers={"Authorization": AUTH})
-            ).json()["result"]["state"] == 1
-    perform = {"jsonrpc": "2.0", "id": 3, "method": "PerformTransaction", "params": {"id": "c" * 24}}
-    assert (await env.client.post("/api/payments/payme", json=perform, headers={"Authorization": AUTH})
-            ).json()["result"]["state"] == 2
+    create = {
+        **body,
+        "method": "CreateTransaction",
+        "params": {**body["params"], "id": "c" * 24, "time": 1_700_000_000_000},
+    }
+    assert (
+        await env.client.post("/api/payments/payme", json=create, headers={"Authorization": AUTH})
+    ).json()["result"]["state"] == 1
+    perform = {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "PerformTransaction",
+        "params": {"id": "c" * 24},
+    }
+    assert (
+        await env.client.post("/api/payments/payme", json=perform, headers={"Authorization": AUTH})
+    ).json()["result"]["state"] == 2
     assert (await payments(env))[0].status == PaymentStatus.PAID
 
 
 async def test_payme_http_garbage_body_is_json_rpc_error(env):
-    r = await env.client.post("/api/payments/payme", content=b"nope", headers={"Authorization": AUTH})
+    r = await env.client.post(
+        "/api/payments/payme", content=b"nope", headers={"Authorization": AUTH}
+    )
     assert r.status_code == 200 and r.json()["error"]["code"] == -32700

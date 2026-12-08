@@ -3,6 +3,7 @@
 Pure helpers plus `OidcClient` (token exchange and cached JWKS over aiohttp). Tests inject the `send` function, so no
 network is needed.
 """
+
 import base64
 import hashlib
 import json
@@ -19,7 +20,12 @@ ISSUER = "https://oauth.telegram.org"
 AUTH_URL = f"{ISSUER}/auth"
 TOKEN_URL = f"{ISSUER}/token"
 JWKS_URL = f"{ISSUER}/.well-known/jwks.json"
-ALGORITHMS = ("RS256", "ES256", "EdDSA", "ES256K")        # never "none" and never HMAC (the key would be public)
+ALGORITHMS = (
+    "RS256",
+    "ES256",
+    "EdDSA",
+    "ES256K",
+)  # never "none" and never HMAC (the key would be public)
 SCOPE = "openid profile"
 # decision 65: the user may let the bot write to them after a site login, so trip notices reach people who never
 # opened @tulporgobot. Telegram adds no claim for it; a refused message is still just a 403 in delivery.
@@ -43,7 +49,9 @@ def new_secret() -> str:
 
 
 def pkce_challenge(verifier: str) -> str:
-    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    return (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    )
 
 
 def scope(bot_access: bool, phone: bool = False) -> str:
@@ -53,15 +61,28 @@ def scope(bot_access: bool, phone: bool = False) -> str:
 def verified_phone(claims: dict[str, Any]) -> str | None:
     """The phone number from the id_token, or None when it is absent or Telegram says it is not verified."""
     phone = claims.get("phone_number")
-    if not isinstance(phone, str) or not phone.strip() or claims.get("phone_number_verified") is False:
+    if (
+        not isinstance(phone, str)
+        or not phone.strip()
+        or claims.get("phone_number_verified") is False
+    ):
         return None
     return phone
 
 
-def authorization_url(client_id: str, redirect_uri: str, state: str, nonce: str, verifier: str,
-                      scopes: str = SCOPE) -> str:
-    q = {"client_id": client_id, "redirect_uri": redirect_uri, "response_type": "code", "scope": scopes,
-         "state": state, "nonce": nonce, "code_challenge": pkce_challenge(verifier), "code_challenge_method": "S256"}
+def authorization_url(
+    client_id: str, redirect_uri: str, state: str, nonce: str, verifier: str, scopes: str = SCOPE
+) -> str:
+    q = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": scopes,
+        "state": state,
+        "nonce": nonce,
+        "code_challenge": pkce_challenge(verifier),
+        "code_challenge_method": "S256",
+    }
     return f"{AUTH_URL}?{urlencode(q)}"
 
 
@@ -77,8 +98,14 @@ def verify_id_token(token: str, jwks: dict[str, Any], client_id: str, nonce: str
         if not keys:
             raise OidcError("unknown_key")
         key = jwt.PyJWK(keys[0]).key
-        claims = jwt.decode(token, key, algorithms=[alg], audience=client_id, issuer=ISSUER,
-                            options={"require": ["exp", "iss", "aud", "sub"]})
+        claims = jwt.decode(
+            token,
+            key,
+            algorithms=[alg],
+            audience=client_id,
+            issuer=ISSUER,
+            options={"require": ["exp", "iss", "aud", "sub"]},
+        )
     except OidcError:
         raise
     except jwt.ExpiredSignatureError as e:
@@ -95,12 +122,15 @@ def verify_id_token(token: str, jwks: dict[str, Any], client_id: str, nonce: str
 
 
 # send(method, url, form fields or None, headers, per-operation timeout in seconds) -> (status, body)
-Send = Callable[[str, str, dict[str, str] | None, dict[str, str], float], Awaitable[tuple[int, bytes]]]
+Send = Callable[
+    [str, str, dict[str, str] | None, dict[str, str], float], Awaitable[tuple[int, bytes]]
+]
 TRANSPORT_ERRORS = (aiohttp.ClientError, TimeoutError, OSError)
 
 
-async def aiohttp_send(method: str, url: str, data: dict[str, str] | None, headers: dict[str, str],
-                       seconds: float) -> tuple[int, bytes]:
+async def aiohttp_send(
+    method: str, url: str, data: dict[str, str] | None, headers: dict[str, str], seconds: float
+) -> tuple[int, bytes]:
     limits = aiohttp.ClientTimeout(total=None, connect=seconds, sock_read=seconds)
     async with (
         aiohttp.ClientSession(timeout=limits, trust_env=True) as c,
@@ -117,12 +147,21 @@ class OidcClient:
         self._jwks: dict[str, Any] | None = None
         self._fetched = 0.0
 
-    async def exchange_code(self, code: str, verifier: str, redirect_uri: str, client_id: str, client_secret: str) -> str:
-        data = {"grant_type": "authorization_code", "code": code, "redirect_uri": redirect_uri,
-                "client_id": client_id, "code_verifier": verifier}
+    async def exchange_code(
+        self, code: str, verifier: str, redirect_uri: str, client_id: str, client_secret: str
+    ) -> str:
+        data = {
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": redirect_uri,
+            "client_id": client_id,
+            "code_verifier": verifier,
+        }
         basic = "Basic " + base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
         try:
-            status, raw = await self._send("POST", TOKEN_URL, data, {"Authorization": basic}, self._timeout)
+            status, raw = await self._send(
+                "POST", TOKEN_URL, data, {"Authorization": basic}, self._timeout
+            )
             body = json.loads(raw)
         except (*TRANSPORT_ERRORS, ValueError) as e:
             raise OidcError("token_unreachable") from e
@@ -153,4 +192,6 @@ class OidcClient:
         except OidcError as e:
             if e.code != "unknown_key":
                 raise
-        return verify_id_token(id_token, await self.jwks(refresh=True), client_id, nonce)   # key rotation
+        return verify_id_token(
+            id_token, await self.jwks(refresh=True), client_id, nonce
+        )  # key rotation

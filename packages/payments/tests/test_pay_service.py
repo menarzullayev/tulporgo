@@ -16,7 +16,7 @@ async def test_checkout_amount_comes_from_decision_10_prices(s, cfg):
         c = await service.start_checkout(s, d.user, cfg, "click", plan, 1)
         assert c.payment.amount == price
     c = await service.start_checkout(s, d.user, cfg, "payme", "pro", 12)
-    assert c.payment.amount == 59_000 * 12                   # no invented discount
+    assert c.payment.amount == 59_000 * 12  # no invented discount
 
 
 @pytest.mark.parametrize("months", [0, 2, 5, 13, -1])

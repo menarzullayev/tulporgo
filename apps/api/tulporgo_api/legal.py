@@ -5,6 +5,7 @@ banner was removed on 2026-11-11 (decisions 51, 68). The operator's name and pos
 (`TULPORGO_OPERATOR_NAME` / `_ADDRESS`, decision 67), so they never enter the public repository: the Markdown keeps
 `[ega: F.I.Sh.]` / `[ega: pochta manzili]` (ru: `[владелец: ФИО]` / `[владелец: почтовый адрес]`) and the page fills
 them in."""
+
 import html
 import os
 import re
@@ -17,16 +18,20 @@ from markdown_it import MarkdownIt
 
 DOCS = ("terms", "privacy", "userbot-consent")
 LANGS = ("uz", "ru")
-TITLES = {"terms": ("Foydalanish shartlari", "Условия использования"),
-          "privacy": ("Maxfiylik siyosati", "Политика конфиденциальности"),
-          "userbot-consent": ("Avto-e'lon roziligi", "Согласие на автообъявления")}
+TITLES = {
+    "terms": ("Foydalanish shartlari", "Условия использования"),
+    "privacy": ("Maxfiylik siyosati", "Политика конфиденциальности"),
+    "userbot-consent": ("Avto-e'lon roziligi", "Согласие на автообъявления"),
+}
 
 router = APIRouter()
 _md = MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table")
 _LINK = re.compile(r'href="(terms|privacy|userbot-consent)\.(uz|ru)\.md"')
 _OWNER_NAME = re.compile(r"`\[(?:ega: F\.I\.Sh\.|владелец: ФИО)\]`")
 _OWNER_ADDRESS = re.compile(r"`\[(?:ega: pochta manzili|владелец: почтовый адрес)\]`")
-_MD_PUNCT = re.compile(r"([!-/:-@\[-`{-~])")                # CommonMark: any ASCII punctuation may be backslash-escaped
+_MD_PUNCT = re.compile(
+    r"([!-/:-@\[-`{-~])"
+)  # CommonMark: any ASCII punctuation may be backslash-escaped
 
 
 def _plain(value: str) -> str:
@@ -38,7 +43,9 @@ def fill_owner(text: str, name: str, address: str) -> str:
     """Put the operator's details into the Markdown; an empty setting leaves its placeholder visible."""
     for pattern, value in ((_OWNER_NAME, name), (_OWNER_ADDRESS, address)):
         if value.strip():
-            text = pattern.sub(_plain(value).replace("\\", "\\\\"), text)   # template: backslashes doubled
+            text = pattern.sub(
+                _plain(value).replace("\\", "\\\\"), text
+            )  # template: backslashes doubled
     return text
 
 
@@ -48,11 +55,16 @@ def legal_dir() -> Path:
 
 
 @lru_cache(maxsize=32)
-def _render(path: Path, mtime: float, doc: str, lang: str, owner_name: str = "", owner_address: str = "") -> str:
+def _render(
+    path: Path, mtime: float, doc: str, lang: str, owner_name: str = "", owner_address: str = ""
+) -> str:
     source = fill_owner(path.read_text("utf-8"), owner_name, owner_address)
     body = _LINK.sub(lambda m: f'href="/legal/{m.group(1)}?lang={m.group(2)}"', _md.render(source))
     other = "ru" if lang == "uz" else "uz"
-    nav = " · ".join(f'<a href="/legal/{d}?lang={lang}">{html.escape(TITLES[d][LANGS.index(lang)])}</a>' for d in DOCS)
+    nav = " · ".join(
+        f'<a href="/legal/{d}?lang={lang}">{html.escape(TITLES[d][LANGS.index(lang)])}</a>'
+        for d in DOCS
+    )
     return f"""<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(TITLES[doc][LANGS.index(lang)])} — TulporGo</title>
@@ -85,6 +97,12 @@ async def legal_page(request: Request, doc: str, lang: str = "uz") -> HTMLRespon
     if not path.is_file():
         raise HTTPException(status_code=404)
     settings = getattr(request.app.state, "settings", None)
-    page = _render(path, path.stat().st_mtime, doc, lang,
-                   getattr(settings, "operator_name", ""), getattr(settings, "operator_address", ""))
+    page = _render(
+        path,
+        path.stat().st_mtime,
+        doc,
+        lang,
+        getattr(settings, "operator_name", ""),
+        getattr(settings, "operator_address", ""),
+    )
     return HTMLResponse(page, headers={"Cache-Control": "public, max-age=300"})

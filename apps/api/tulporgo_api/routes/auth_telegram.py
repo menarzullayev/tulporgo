@@ -4,6 +4,7 @@ OFF unless `Settings.login_client_secret` is set: `/start` and `/callback` answe
 `enabled: false`. On success the browser is redirected back into the Mini App with a web session token in the URL
 fragment (never sent to a server); the Mini App then sends `Authorization: tgweb <token>` (see deps.current_user).
 """
+
 import time
 from dataclasses import dataclass
 from typing import Annotated, Protocol
@@ -52,11 +53,13 @@ class InMemoryLoginStore:
         if len(self._items) >= MAX_PENDING:
             now = self._clock()
             self._items = {k: v for k, v in self._items.items() if v.expires > now}
-            if len(self._items) >= MAX_PENDING:            # still full: drop the oldest, never grow without bound
+            if (
+                len(self._items) >= MAX_PENDING
+            ):  # still full: drop the oldest, never grow without bound
                 self._items.pop(next(iter(self._items)))
         self._items[state] = attempt
 
-    def pop(self, state: str) -> LoginAttempt | None:      # single use: a replayed state finds nothing
+    def pop(self, state: str) -> LoginAttempt | None:  # single use: a replayed state finds nothing
         attempt = self._items.pop(state, None)
         return attempt if attempt and attempt.expires > self._clock() else None
 
@@ -101,13 +104,23 @@ def safe_return_to(value: str | None, settings: Settings) -> str:
     prefix = urlsplit(settings.miniapp_url).path.rstrip("/") or "/app"
     if value is None or value == "":
         return prefix + "/"
-    if len(value) > 512 or any(ord(c) < 32 or c in "\\\x7f" for c in value) or not value.startswith("/") \
-            or value.startswith("//"):
+    if (
+        len(value) > 512
+        or any(ord(c) < 32 or c in "\\\x7f" for c in value)
+        or not value.startswith("/")
+        or value.startswith("//")
+    ):
         raise Invalid("bad_return_to")
     u = urlsplit(value)
     path = unquote(u.path)
-    if u.scheme or u.netloc or "\\" in path or not (path == prefix or path.startswith(prefix + "/")) \
-            or ".." in path.split("/") or path.startswith("//"):
+    if (
+        u.scheme
+        or u.netloc
+        or "\\" in path
+        or not (path == prefix or path.startswith(prefix + "/"))
+        or ".." in path.split("/")
+        or path.startswith("//")
+    ):
         raise Invalid("bad_return_to")
     return value
 
@@ -133,47 +146,70 @@ async def login_config(settings: Settings = Depends(get_settings)) -> LoginConfi
     return LoginConfig(enabled=on, client_id=client_id(settings) if on else None)
 
 
-@router.get("/start", status_code=302, response_class=RedirectResponse, responses={302: {"description": "To Telegram"}})
-async def login_start(return_to: Annotated[str | None, Query(max_length=512)] = None,
-                      settings: Settings = Depends(require_enabled),
-                      store: LoginStore = Depends(get_login_store)) -> RedirectResponse:
+@router.get(
+    "/start",
+    status_code=302,
+    response_class=RedirectResponse,
+    responses={302: {"description": "To Telegram"}},
+)
+async def login_start(
+    return_to: Annotated[str | None, Query(max_length=512)] = None,
+    settings: Settings = Depends(require_enabled),
+    store: LoginStore = Depends(get_login_store),
+) -> RedirectResponse:
     target = safe_return_to(return_to, settings)
     state, nonce, verifier = oidc.new_secret(), oidc.new_secret(), oidc.new_secret()
     store.put(state, LoginAttempt(verifier, nonce, target, time.monotonic() + STATE_TTL))
-    url = oidc.authorization_url(client_id(settings), redirect_uri(settings), state, nonce, verifier,
-                                 oidc.scope(settings.login_bot_access, settings.login_phone))
+    url = oidc.authorization_url(
+        client_id(settings),
+        redirect_uri(settings),
+        state,
+        nonce,
+        verifier,
+        oidc.scope(settings.login_bot_access, settings.login_phone),
+    )
     return RedirectResponse(url, status_code=302, headers={"Cache-Control": "no-store"})
 
 
-@router.get("/callback", status_code=302, response_class=RedirectResponse, responses={302: {"description": "To the app"}})
-async def login_callback(code: Annotated[str | None, Query(max_length=2048)] = None,
-                         state: Annotated[str | None, Query(max_length=256)] = None,
-                         error: Annotated[str | None, Query(max_length=128)] = None,
-                         settings: Settings = Depends(require_enabled),
-                         store: LoginStore = Depends(get_login_store),
-                         client: oidc.OidcClient = Depends(get_oidc_client),
-                         s: AsyncSession = Depends(get_session)) -> RedirectResponse:
+@router.get(
+    "/callback",
+    status_code=302,
+    response_class=RedirectResponse,
+    responses={302: {"description": "To the app"}},
+)
+async def login_callback(
+    code: Annotated[str | None, Query(max_length=2048)] = None,
+    state: Annotated[str | None, Query(max_length=256)] = None,
+    error: Annotated[str | None, Query(max_length=128)] = None,
+    settings: Settings = Depends(require_enabled),
+    store: LoginStore = Depends(get_login_store),
+    client: oidc.OidcClient = Depends(get_oidc_client),
+    s: AsyncSession = Depends(get_session),
+) -> RedirectResponse:
     attempt = store.pop(state) if state else None
-    if attempt is None:                                    # unknown, expired or replayed: nowhere safe to redirect
+    if attempt is None:  # unknown, expired or replayed: nowhere safe to redirect
         raise DomainError("bad_state")
     if error or not code:
         return back_to_app(attempt.return_to, login_error="denied")
     cid = client_id(settings)
     try:
-        id_token = await client.exchange_code(code, attempt.verifier, redirect_uri(settings), cid,
-                                              settings.login_client_secret)
+        id_token = await client.exchange_code(
+            code, attempt.verifier, redirect_uri(settings), cid, settings.login_client_secret
+        )
         claims = await client.verified_claims(id_token, cid, attempt.nonce)
         tg_id = int(claims["id"])
     except oidc.OidcError as e:
         return back_to_app(attempt.return_to, login_error=e.code)
-    except (KeyError, ValueError, TypeError):
+    except KeyError, ValueError, TypeError:
         return back_to_app(attempt.return_to, login_error="bad_token")
     user = await get_or_create_user(s, tg_id, claims.get("preferred_username"), claims.get("name"))
     phone = oidc.verified_phone(claims) if settings.login_phone else None
-    if phone and not user.phone:              # decision 66: fill an empty number only, never replace one the user gave
+    if (
+        phone and not user.phone
+    ):  # decision 66: fill an empty number only, never replace one the user gave
         try:
             await set_phone(s, user, phone)
-        except Invalid:                       # not an Uzbek mobile number: log in anyway, keep no number
+        except Invalid:  # not an Uzbek mobile number: log in anyway, keep no number
             pass
     token = web_session.issue(tg_id, settings.bot_token, settings.web_session_hours)
     return back_to_app(attempt.return_to, tgweb=token)

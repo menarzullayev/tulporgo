@@ -1,5 +1,6 @@
 """Feed card text and buttons (decision 73). Plain HTML message + inline buttons, so old Telegram apps show it too
 (CLAUDE.md rule 6). User content (excerpt, usernames, group titles) is HTML-escaped and never alphabet-converted."""
+
 import html
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
@@ -45,7 +46,9 @@ def _route(det: Detection, lang: str) -> tuple[str, str]:
     unknown = t("feed.unknown_place", lang)
     frm = det.from_place.name if det.from_place else unknown
     to = det.to_place.name if det.to_place else unknown
-    return t(f"feed.kind.{det.kind}", lang), f"{html.escape(frm, quote=False)} → {html.escape(to, quote=False)}"
+    return t(
+        f"feed.kind.{det.kind}", lang
+    ), f"{html.escape(frm, quote=False)} → {html.escape(to, quote=False)}"
 
 
 def render_gone(det: Detection, lang: str) -> tuple[str, list[list[dict]]]:
@@ -54,15 +57,25 @@ def render_gone(det: Detection, lang: str) -> tuple[str, list[list[dict]]]:
     return f"<s>{kind} · {route}</s>\n{t('feed.gone', lang)}", []
 
 
-def render(det: Detection, groups: list[CardGroup], lang: str, now: datetime, *, excerpt: str = "",
-           author: str | None = None, filter_name: str | None = None) -> tuple[str, list[list[dict]]]:
+def render(
+    det: Detection,
+    groups: list[CardGroup],
+    lang: str,
+    now: datetime,
+    *,
+    excerpt: str = "",
+    author: str | None = None,
+    filter_name: str | None = None,
+) -> tuple[str, list[list[dict]]]:
     kind, route = _route(det, lang)
     head = f"<b>{kind}</b> · {route}"
     facts = [when_text(det, lang, now), t("feed.seats", lang, n=det.seats)]
     if det.cargo:
         facts.append(t("feed.cargo", lang))
     lines = [head, "🕒 " + " · ".join(facts)]
-    lines.append(t("feed.groups", lang, titles=html.escape(", ".join(g.title for g in groups), quote=False)))
+    lines.append(
+        t("feed.groups", lang, titles=html.escape(", ".join(g.title for g in groups), quote=False))
+    )
     text = " ".join(excerpt.split())
     if text:
         cut = text[:EXCERPT] + ("…" if len(text) > EXCERPT else "")
@@ -76,6 +89,10 @@ def render(det: Detection, groups: list[CardGroup], lang: str, now: datetime, *,
         link = message_link(g.chat_id, g.message_id, g.chat_username)
         if link:
             rows.append([{"text": t("feed.open", lang, title=g.title[:40]), "url": link}])
-    rows.append([{"text": t("feed.taken", lang), "callback_data": "feed:taken"},
-                 {"text": t("feed.pause", lang), "callback_data": "feed:pause"}])
+    rows.append(
+        [
+            {"text": t("feed.taken", lang), "callback_data": "feed:taken"},
+            {"text": t("feed.pause", lang), "callback_data": "feed:pause"},
+        ]
+    )
     return "\n".join(lines), rows

@@ -1,4 +1,5 @@
 """Status vocabularies. Stored as plain strings (no native DB enums) so migrations stay portable."""
+
 from enum import StrEnum
 
 
@@ -11,7 +12,7 @@ class Lang(StrEnum):
 
 
 class DriverStatus(StrEnum):
-    PENDING = "pending"        # registered, waiting for a quick check
+    PENDING = "pending"  # registered, waiting for a quick check
     ACTIVE = "active"
     SUSPENDED = "suspended"
     BLOCKED = "blocked"
@@ -23,7 +24,7 @@ class PlaceKind(StrEnum):
     DISTRICT = "district"
     CITY = "city"
     MAHALLA = "mahalla"
-    POI = "poi"                # bazaar, station, landmark
+    POI = "poi"  # bazaar, station, landmark
 
 
 class RequestStatus(StrEnum):
@@ -38,12 +39,12 @@ class RequestSource(StrEnum):
     BUTTONS = "buttons"
     TEXT = "text"
     MINIAPP = "miniapp"
-    GUEST = "guest"            # Guest Mode mention in a group (Bot API 10.0)
+    GUEST = "guest"  # Guest Mode mention in a group (Bot API 10.0)
 
 
 class OfferStatus(StrEnum):
     SENT = "sent"
-    COUNTERED = "countered"    # passenger proposed a lower price (decision 7)
+    COUNTERED = "countered"  # passenger proposed a lower price (decision 7)
     ACCEPTED = "accepted"
     DECLINED = "declined"
     WITHDRAWN = "withdrawn"
@@ -64,9 +65,9 @@ class ComplaintStatus(StrEnum):
 
 
 class Plan(StrEnum):
-    BASIC = "basic"            # Asosiy 29 000 so'm / month (decision 10)
-    PRO = "pro"                # Pro 59 000 — auto-post, up to 15 groups
-    BUSINESS = "business"      # Biznes 99 000 — unlimited groups, priority
+    BASIC = "basic"  # Asosiy 29 000 so'm / month (decision 10)
+    PRO = "pro"  # Pro 59 000 — auto-post, up to 15 groups
+    BUSINESS = "business"  # Biznes 99 000 — unlimited groups, priority
 
 
 class PaymentProvider(StrEnum):
@@ -79,7 +80,7 @@ class PaymentProvider(StrEnum):
 
 class PaymentStatus(StrEnum):
     PENDING = "pending"
-    AWAITING_REVIEW = "awaiting_review"   # P2P: receipt uploaded, an admin must confirm
+    AWAITING_REVIEW = "awaiting_review"  # P2P: receipt uploaded, an admin must confirm
     PAID = "paid"
     FAILED = "failed"
     CANCELLED = "cancelled"
@@ -89,9 +90,9 @@ class PaymentStatus(StrEnum):
 class UserbotStatus(StrEnum):
     NEEDS_LOGIN = "needs_login"
     CONNECTED = "connected"
-    PAUSED = "paused"          # stopped by the driver
+    PAUSED = "paused"  # stopped by the driver
     FLOOD_WAIT = "flood_wait"  # stopped by Telegram, resumes after flood_until
-    STOPPED = "stopped"        # PEER_FLOOD / banned / revoked — needs the driver
+    STOPPED = "stopped"  # PEER_FLOOD / banned / revoked — needs the driver
 
 
 class PostStatus(StrEnum):
@@ -102,14 +103,15 @@ class PostStatus(StrEnum):
 
 class RequestKind(StrEnum):
     """What a group message asks for (decision 73). A passenger trip may also carry cargo (`Detection.cargo`)."""
+
     PASSENGER = "passenger"
-    PARCEL = "parcel"          # pochta / posilka, no people
-    CARGO = "cargo"            # only goods (Damas / Labo)
-    DELIVERY = "delivery"      # buy or fetch something and bring it
-    BAZAAR = "bazaar"          # a trip to a bazaar (Mayiz bozor, Mol bozor, ...)
+    PARCEL = "parcel"  # pochta / posilka, no people
+    CARGO = "cargo"  # only goods (Damas / Labo)
+    DELIVERY = "delivery"  # buy or fetch something and bring it
+    BAZAAR = "bazaar"  # a trip to a bazaar (Mayiz bozor, Mol bozor, ...)
 
 
 class MessageClass(StrEnum):
-    REQUEST = "request"        # somebody needs a ride / a parcel carried
-    DRIVER_AD = "driver_ad"    # a driver offers seats — never becomes a card
+    REQUEST = "request"  # somebody needs a ride / a parcel carried
+    DRIVER_AD = "driver_ad"  # a driver offers seats — never becomes a card
     OTHER = "other"

@@ -1,8 +1,9 @@
 """The HTTP API contract as a file (GOAL.md §2 docs/): `docs/openapi.json`, generated from the running app.
 
-    uv run python -m tulporgo_api.export_openapi            # write
-    uv run python -m tulporgo_api.export_openapi --check    # exit 1 when the file is stale (CI)
+uv run python -m tulporgo_api.export_openapi            # write
+uv run python -m tulporgo_api.export_openapi --check    # exit 1 when the file is stale (CI)
 """
+
 import json
 import sys
 from pathlib import Path
@@ -27,7 +28,11 @@ def main(argv: list[str] | None = None, out: Path = OUT) -> int:
     text = render()
     if "--check" in args:
         ok = out.exists() and out.read_text(encoding="utf-8") == text
-        print("openapi: up to date" if ok else "openapi: STALE — run `uv run python -m tulporgo_api.export_openapi`")
+        print(
+            "openapi: up to date"
+            if ok
+            else "openapi: STALE — run `uv run python -m tulporgo_api.export_openapi`"
+        )
         return 0 if ok else 1
     out.write_text(text, encoding="utf-8", newline="\n")
     print(f"openapi: wrote {out}")

@@ -38,7 +38,7 @@ async def test_receipt_then_approve_extends_subscription_once(s, cfg, bus):
     assert changed and p.status == PaymentStatus.PAID and p.reviewed_by_id == adm.id
     assert d.plan == "pro" and d.subscription_until > before
     until = d.subscription_until
-    _, changed = await p2p.approve(s, adm, p, bus=bus)      # double approval: no-op
+    _, changed = await p2p.approve(s, adm, p, bus=bus)  # double approval: no-op
     assert not changed and d.subscription_until == until and len(bus.published) == 1
 
 
@@ -46,7 +46,7 @@ async def test_non_admin_cannot_approve_or_reject(s, cfg):
     d, c = await checkout(s, cfg)
     await p2p.attach_receipt(s, d.user, c.payment, "F")
     with pytest.raises(Forbidden):
-        await p2p.approve(s, d.user, c.payment)               # the driver cannot approve their own payment
+        await p2p.approve(s, d.user, c.payment)  # the driver cannot approve their own payment
     with pytest.raises(Forbidden):
         await p2p.reject(s, d.user, c.payment)
     assert c.payment.status == PaymentStatus.AWAITING_REVIEW

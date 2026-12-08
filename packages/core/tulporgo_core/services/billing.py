@@ -1,5 +1,6 @@
 """Plans, subscription state and the payment ledger (decisions 10, 44). Provider integrations (P2P, Stars, Click,
 Payme, …) implement `PaymentProvider` in their own modules (workstream W4); this module stays provider-agnostic."""
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -18,7 +19,7 @@ from ..models import Driver, Payment, User
 class PlanInfo:
     plan: Plan
     price_uzs: int
-    max_groups: int | None     # userbot groups; None = unlimited
+    max_groups: int | None  # userbot groups; None = unlimited
     autopost: bool
     priority: bool
 
@@ -31,15 +32,21 @@ PLANS = {
 
 
 def in_free_period(settings: Settings, today: date | None = None) -> bool:
-    return bool(settings.free_period_until and (today or utcnow().date()) <= settings.free_period_until)
+    return bool(
+        settings.free_period_until and (today or utcnow().date()) <= settings.free_period_until
+    )
 
 
 def subscription_active(driver: Driver, settings: Settings, now: datetime | None = None) -> bool:
     now = now or utcnow()
-    return in_free_period(settings, now.date()) or bool(driver.subscription_until and driver.subscription_until > now)
+    return in_free_period(settings, now.date()) or bool(
+        driver.subscription_until and driver.subscription_until > now
+    )
 
 
-def effective_plan(driver: Driver, settings: Settings, now: datetime | None = None) -> PlanInfo | None:
+def effective_plan(
+    driver: Driver, settings: Settings, now: datetime | None = None
+) -> PlanInfo | None:
     """During the free period everyone gets Business features (decision 44: everything free)."""
     if in_free_period(settings, (now or utcnow()).date()):
         return PLANS[Plan.BUSINESS]
@@ -50,7 +57,11 @@ def effective_plan(driver: Driver, settings: Settings, now: datetime | None = No
 
 def extend(driver: Driver, days: int, now: datetime | None = None) -> datetime:
     now = now or utcnow()
-    start = driver.subscription_until if driver.subscription_until and driver.subscription_until > now else now
+    start = (
+        driver.subscription_until
+        if driver.subscription_until and driver.subscription_until > now
+        else now
+    )
     driver.subscription_until = start + timedelta(days=days)
     return driver.subscription_until
 
@@ -66,19 +77,39 @@ def stars_amount(uzs: int, settings: Settings) -> int:
     return max(1, round(uzs / settings.stars_rate_uzs))
 
 
-async def create_payment(s: AsyncSession, user: User, provider: str, plan: Plan, months: int = 1,
-                         currency: str = "UZS", settings: Settings | None = None) -> Payment:
+async def create_payment(
+    s: AsyncSession,
+    user: User,
+    provider: str,
+    plan: Plan,
+    months: int = 1,
+    currency: str = "UZS",
+    settings: Settings | None = None,
+) -> Payment:
     amount = price_of(plan, months)
     if currency == "XTR":
         amount = stars_amount(amount, settings or Settings())
-    p = Payment(user_id=user.id, provider=provider, plan=plan, months=months, amount=amount, currency=currency)
+    p = Payment(
+        user_id=user.id,
+        provider=provider,
+        plan=plan,
+        months=months,
+        amount=amount,
+        currency=currency,
+    )
     s.add(p)
     await s.flush()
     return p
 
 
-async def mark_paid(s: AsyncSession, payment: Payment, driver: Driver, bus=None, external_id: str | None = None,
-                    reviewer: User | None = None) -> Payment:
+async def mark_paid(
+    s: AsyncSession,
+    payment: Payment,
+    driver: Driver,
+    bus=None,
+    external_id: str | None = None,
+    reviewer: User | None = None,
+) -> Payment:
     """Idempotent: a second confirmation of the same payment changes nothing."""
     if payment.status == PaymentStatus.PAID:
         return payment

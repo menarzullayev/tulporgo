@@ -7,6 +7,7 @@ Both requests are POSTs from Click carrying `sign_string` = MD5 over
 (all values concatenated exactly as received). `merchant_trans_id` is our Payment.id. Replies are JSON with
 `error` / `error_note`; error codes below follow the Click spec.
 """
+
 import hashlib
 import hmac
 from decimal import Decimal, InvalidOperation
@@ -36,13 +37,26 @@ BAD_REQUEST = -8
 CANCELLED = -9
 
 NOTES = {
-    OK: "Success", SIGN_FAILED: "SIGN CHECK FAILED!", BAD_AMOUNT: "Incorrect parameter amount",
-    ACTION_NOT_FOUND: "Action not found", ALREADY_PAID: "Already paid", USER_NOT_FOUND: "User does not exist",
-    TRANSACTION_NOT_FOUND: "Transaction does not exist", UPDATE_FAILED: "Failed to update user",
-    BAD_REQUEST: "Error in request from click", CANCELLED: "Transaction cancelled",
+    OK: "Success",
+    SIGN_FAILED: "SIGN CHECK FAILED!",
+    BAD_AMOUNT: "Incorrect parameter amount",
+    ACTION_NOT_FOUND: "Action not found",
+    ALREADY_PAID: "Already paid",
+    USER_NOT_FOUND: "User does not exist",
+    TRANSACTION_NOT_FOUND: "Transaction does not exist",
+    UPDATE_FAILED: "Failed to update user",
+    BAD_REQUEST: "Error in request from click",
+    CANCELLED: "Transaction cancelled",
 }
-PREPARE_FIELDS = ("click_trans_id", "service_id", "merchant_trans_id", "amount", "action", "sign_time",
-                  "sign_string")
+PREPARE_FIELDS = (
+    "click_trans_id",
+    "service_id",
+    "merchant_trans_id",
+    "amount",
+    "action",
+    "sign_time",
+    "sign_string",
+)
 COMPLETE_FIELDS = PREPARE_FIELDS + ("merchant_prepare_id",)
 
 
@@ -59,13 +73,19 @@ def check_sign(params: dict, secret: str, *, complete: bool) -> bool:
         expected = sign_string(params, secret, complete=complete)
     except KeyError:
         return False
-    return bool(secret) and hmac.compare_digest(expected, str(params.get("sign_string", "")).lower())
+    return bool(secret) and hmac.compare_digest(
+        expected, str(params.get("sign_string", "")).lower()
+    )
 
 
 def build_pay_url(settings: Settings, payment: Payment, return_url: str | None = None) -> str:
-    q = {"service_id": settings.click_service_id, "merchant_id": settings.click_merchant_id,
-         "amount": f"{payment.amount}.00", "transaction_param": payment.id,
-         "return_url": return_url or f"https://t.me/{settings.bot_username}"}
+    q = {
+        "service_id": settings.click_service_id,
+        "merchant_id": settings.click_merchant_id,
+        "amount": f"{payment.amount}.00",
+        "transaction_param": payment.id,
+        "return_url": return_url or f"https://t.me/{settings.bot_username}",
+    }
     return f"{PAY_URL}?{urlencode(q)}"
 
 
@@ -77,8 +97,13 @@ class ClickProvider(GatewayProvider):
         return bool(s.click_service_id and s.click_merchant_id and s.click_secret_key)
 
     async def start(self, payment: Payment, *, recurring: bool = False, **texts: str) -> dict:
-        return {"type": "url", "url": build_pay_url(self.settings, payment), "amount": payment.amount,
-                "currency": "UZS", "payment_id": payment.id}
+        return {
+            "type": "url",
+            "url": build_pay_url(self.settings, payment),
+            "amount": payment.amount,
+            "currency": "UZS",
+            "payment_id": payment.id,
+        }
 
     async def verify(self, payload: dict) -> bool:
         complete = str(payload.get("action")) == "1"
@@ -86,23 +111,31 @@ class ClickProvider(GatewayProvider):
 
 
 def reply(params: dict, code: int, **extra) -> dict:
-    out = {"click_trans_id": params.get("click_trans_id"), "merchant_trans_id": params.get("merchant_trans_id"),
-           **extra, "error": code, "error_note": NOTES[code]}
+    out = {
+        "click_trans_id": params.get("click_trans_id"),
+        "merchant_trans_id": params.get("merchant_trans_id"),
+        **extra,
+        "error": code,
+        "error_note": NOTES[code],
+    }
     return out
 
 
 def _amount_ok(raw: str, payment: Payment) -> bool | None:
     try:
         return Decimal(str(raw)) == Decimal(payment.amount)
-    except (InvalidOperation, ValueError):
+    except InvalidOperation, ValueError:
         return None
 
 
 async def _find(s: AsyncSession, merchant_trans_id: str) -> Payment | None:
     if not str(merchant_trans_id).isdigit():
         return None
-    p = (await s.execute(select(Payment).where(Payment.id == int(merchant_trans_id)).with_for_update())
-         ).scalar_one_or_none()
+    p = (
+        await s.execute(
+            select(Payment).where(Payment.id == int(merchant_trans_id)).with_for_update()
+        )
+    ).scalar_one_or_none()
     return p if p is not None and p.provider == "click" else None
 
 
@@ -111,7 +144,9 @@ async def handle(s: AsyncSession, settings: Settings, params: dict, bus=None) ->
     params = {k: ("" if v is None else str(v)) for k, v in params.items()}
     action = params.get("action")
     if action not in ("0", "1"):
-        return reply(params, ACTION_NOT_FOUND if action is not None and action != "" else BAD_REQUEST)
+        return reply(
+            params, ACTION_NOT_FOUND if action is not None and action != "" else BAD_REQUEST
+        )
     complete = action == "1"
     if any(params.get(f, "") == "" for f in (COMPLETE_FIELDS if complete else PREPARE_FIELDS)):
         return reply(params, BAD_REQUEST)
@@ -136,9 +171,14 @@ async def _prepare(s: AsyncSession, settings: Settings, params: dict, bus) -> di
     if p.status != PaymentStatus.PENDING:
         return reply(params, CANCELLED)
     p.external_id = params["click_trans_id"]
-    p.payload = {**(p.payload or {}), "click": {"click_trans_id": params["click_trans_id"],
-                                                 "click_paydoc_id": params.get("click_paydoc_id", ""),
-                                                 "prepared": True}}
+    p.payload = {
+        **(p.payload or {}),
+        "click": {
+            "click_trans_id": params["click_trans_id"],
+            "click_paydoc_id": params.get("click_paydoc_id", ""),
+            "prepared": True,
+        },
+    }
     return reply(params, OK, merchant_prepare_id=p.id)
 
 
@@ -147,15 +187,18 @@ async def _complete(s: AsyncSession, settings: Settings, params: dict, bus) -> d
     if p is None:
         return reply(params, USER_NOT_FOUND)
     click = (p.payload or {}).get("click") or {}
-    if (not click.get("prepared") or params["merchant_prepare_id"] != str(p.id)
-            or click.get("click_trans_id") != params["click_trans_id"]):
+    if (
+        not click.get("prepared")
+        or params["merchant_prepare_id"] != str(p.id)
+        or click.get("click_trans_id") != params["click_trans_id"]
+    ):
         return reply(params, TRANSACTION_NOT_FOUND)
     ok = _amount_ok(params["amount"], p)
     if ok is None:
         return reply(params, BAD_REQUEST)
     if not ok:
         return reply(params, BAD_AMOUNT)
-    if p.status == PaymentStatus.PAID:                     # replayed callback: nothing changes
+    if p.status == PaymentStatus.PAID:  # replayed callback: nothing changes
         return reply(params, ALREADY_PAID, merchant_confirm_id=p.id)
     if p.status != PaymentStatus.PENDING:
         return reply(params, CANCELLED)
@@ -163,7 +206,7 @@ async def _complete(s: AsyncSession, settings: Settings, params: dict, bus) -> d
         err = int(params.get("error") or 0)
     except ValueError:
         return reply(params, BAD_REQUEST)
-    if err < 0:                                            # Click reports the payment failed: close ours
+    if err < 0:  # Click reports the payment failed: close ours
         p.status = PaymentStatus.CANCELLED
         return reply(params, CANCELLED, merchant_confirm_id=p.id)
     try:

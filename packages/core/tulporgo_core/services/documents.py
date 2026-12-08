@@ -9,6 +9,7 @@ Development: with an empty key `store` does nothing and returns None. PRODUCTION
 
 Document bytes and the key are never logged and never put into error messages.
 """
+
 import hashlib
 from datetime import datetime, timedelta
 from typing import Literal
@@ -62,11 +63,19 @@ def _fernet(settings: Settings) -> Fernet:
     try:
         return Fernet(settings.documents_encryption_key.encode())
     except (ValueError, TypeError) as e:
-        raise DocumentsNotConfigured("documents_key_invalid", "documents_encryption_key is not a Fernet key") from e
+        raise DocumentsNotConfigured(
+            "documents_key_invalid", "documents_encryption_key is not a Fernet key"
+        ) from e
 
 
-async def store(s: AsyncSession, driver: Driver, kind: str, content: bytes, content_type: str,
-                settings: Settings) -> DriverDocument | None:
+async def store(
+    s: AsyncSession,
+    driver: Driver,
+    kind: str,
+    content: bytes,
+    content_type: str,
+    settings: Settings,
+) -> DriverDocument | None:
     """Encrypt and keep `content` as the driver's `kind` document, replacing an earlier one.
     Returns None (and does nothing) when no key is configured."""
     if not enabled(settings):
@@ -81,32 +90,53 @@ async def store(s: AsyncSession, driver: Driver, kind: str, content: bytes, cont
     if real is None or real not in ALLOWED_TYPES or content_type != real:
         raise Invalid("bad_file_type")
     token = _fernet(settings).encrypt(content)
-    row = (await s.execute(select(DriverDocument).where(DriverDocument.driver_id == driver.id,
-                                                        DriverDocument.kind == kind))).scalar_one_or_none()
+    row = (
+        await s.execute(
+            select(DriverDocument).where(
+                DriverDocument.driver_id == driver.id, DriverDocument.kind == kind
+            )
+        )
+    ).scalar_one_or_none()
     if row is None:
-        row = DriverDocument(driver_id=driver.id, kind=kind, content_type=real, size=len(content),
-                             sha256=hashlib.sha256(content).hexdigest(), data_encrypted=token)
+        row = DriverDocument(
+            driver_id=driver.id,
+            kind=kind,
+            content_type=real,
+            size=len(content),
+            sha256=hashlib.sha256(content).hexdigest(),
+            data_encrypted=token,
+        )
         s.add(row)
     else:
         row.content_type, row.size, row.data_encrypted = real, len(content), token
         row.sha256 = hashlib.sha256(content).hexdigest()
         row.created_at = utcnow()
-        row.delete_after = None                      # a new upload is under review again, not a rejected copy
+        row.delete_after = None  # a new upload is under review again, not a rejected copy
     await s.flush()
     return row
 
 
 async def has_server_copy(s: AsyncSession, driver: Driver) -> bool:
-    return bool(await s.scalar(select(func.count()).select_from(DriverDocument)
-                               .where(DriverDocument.driver_id == driver.id)))
+    return bool(
+        await s.scalar(
+            select(func.count())
+            .select_from(DriverDocument)
+            .where(DriverDocument.driver_id == driver.id)
+        )
+    )
 
 
 async def load(s: AsyncSession, driver: Driver, kind: str, settings: Settings) -> tuple[bytes, str]:
     """Decrypt a stored document -> (bytes, content type). Admin use only: the caller checks the role."""
     if not enabled(settings):
         raise DocumentsNotConfigured("documents_key_missing")
-    row = (await s.execute(select(DriverDocument).where(DriverDocument.driver_id == driver.id,
-                                                        DriverDocument.kind == kind))).scalar_one_or_none()
+    row = (
+        await s.execute(
+            select(DriverDocument).where(
+                DriverDocument.driver_id == driver.id, DriverDocument.kind == kind
+            )
+        )
+    ).scalar_one_or_none()
     if row is None:
         raise NotFound("document_not_found")
     try:
@@ -124,17 +154,26 @@ async def delete_for_driver(s: AsyncSession, driver: Driver) -> int:
     return rowcount(res)
 
 
-async def mark_rejected(s: AsyncSession, driver: Driver, settings: Settings, now: datetime | None = None) -> int:
+async def mark_rejected(
+    s: AsyncSession, driver: Driver, settings: Settings, now: datetime | None = None
+) -> int:
     """Decision 63: an admin rejected the documents. Keep the server copy `rejected_documents_keep_days` more days
     (a dispute, a second look), then `purge_rejected` removes it. Returns the number of rows marked."""
     until = (now or utcnow()) + timedelta(days=settings.rejected_documents_keep_days)
-    res = await s.execute(update(DriverDocument).where(DriverDocument.driver_id == driver.id)
-                          .values(delete_after=until))
+    res = await s.execute(
+        update(DriverDocument)
+        .where(DriverDocument.driver_id == driver.id)
+        .values(delete_after=until)
+    )
     return rowcount(res)
 
 
 async def purge_rejected(s: AsyncSession, now: datetime | None = None) -> int:
     """Delete the rejected copies whose time is up; documents that were never rejected are not touched."""
-    res = await s.execute(delete(DriverDocument).where(DriverDocument.delete_after.is_not(None),
-                                                       DriverDocument.delete_after <= (now or utcnow())))
+    res = await s.execute(
+        delete(DriverDocument).where(
+            DriverDocument.delete_after.is_not(None),
+            DriverDocument.delete_after <= (now or utcnow()),
+        )
+    )
     return rowcount(res)

@@ -1,5 +1,6 @@
 """deploy/.env.example is what a fresh server starts from (`cp .env.example .env`): every settings class must accept it.
 Found by a deploy rehearsal on a clean clone: empty `KEY=` lines made int/date settings fail and `migrate` exit 1."""
+
 from datetime import date
 from pathlib import Path
 
@@ -35,7 +36,7 @@ def test_example_has_empty_values_on_purpose():
 
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
 def test_every_settings_class_accepts_the_example(example_env, cls):
-    cls(_env_file=None)                                   # must not raise
+    cls(_env_file=None)  # must not raise
 
 
 def test_empty_means_default_not_empty_string(example_env):
