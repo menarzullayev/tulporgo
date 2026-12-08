@@ -37,6 +37,9 @@ dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0,<8",
+    "pytest-timeout>=2.4.0,<3",
+    "pytest-randomly>=5.1.0,<6",
+    "pytest-xdist>=3.8.0,<4",
     "ruff>=0.17.6,<0.18",
     "fakeredis>=2.41.0",
     "mypy>=2.4.1,<3",
@@ -55,6 +58,7 @@ brand = [
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+timeout = 60
 pythonpath = ["packages/core", "packages/payments", "apps/bot", "apps/userbot", "apps/api"]
 filterwarnings = [
     # a background thread failing after a test (e.g. a DB connection outliving its event loop) must fail the run
