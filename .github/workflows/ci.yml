@@ -12,7 +12,7 @@ jobs:
   # Standard Python gate (decision 0007.13): uv sync --locked, ruff, mypy, pytest, build, audit, gitleaks.
   # PR1 settings (orchestrator rules): legacy coverage gate off (0008.16), no Fluent or Docker gate yet.
   python:
-    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.9
+    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.11.1
     with:
       mode: standard
       coverage-source: "apps packages"
@@ -22,7 +22,7 @@ jobs:
       required-files: false
       fluent-check: false
       test-command: "pytest -q"
-      standards-ref: v1.9
+      standards-ref: v1.11.1
       logging-smoke-required: true
 
   # TypeScript mini app (decision 0007.14). Legacy npm mode until the pnpm move.
