@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import session_scope
 from tulporgo_core.infrastructure.events import Event, EventBus
-from tulporgo_core.services.users import get_or_create_user
+from tulporgo_core.infrastructure.users import get_or_create_user
 from tulporgo_core.shared.i18n import lang_of, t
 
 

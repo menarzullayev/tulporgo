@@ -22,7 +22,7 @@ from tulporgo_core.infrastructure.models import (
     UserbotGroup,
     UserbotPost,
 )
-from tulporgo_core.services import billing, drivers
+from tulporgo_core.infrastructure import billing, drivers
 from tulporgo_core.shared.enums import PostStatus, UserbotStatus
 
 from .client import ClientFactory, GroupInfo

@@ -23,7 +23,13 @@ from tulporgo_core.shared.text.alphabet import leftovers
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "tulporgo_bot"
-CORE_SERVICES = Path(core_services.__file__).parent
+CORE_PKG = Path(core_services.__file__).parents[1]
+# domain modules that raised codes before the D1b move: the services package plus the modules now in infrastructure
+MOVED_TO_INFRA = ["users", "drivers", "feedback", "pricing", "referral", "kpi", "billing"]
+CORE_SOURCES = [
+    *CORE_PKG.joinpath("services").glob("*.py"),
+    *(CORE_PKG / "infrastructure" / f"{m}.py" for m in MOVED_TO_INFRA),
+]
 BOT_KEYS = {k: v for k, v in i18n.catalog().items() if k.startswith("bot.")}
 KEY_USE = re.compile(r"""["'](bot\.[a-z_][a-z_.0-9]*)["']""")
 
@@ -56,7 +62,7 @@ def test_dynamic_keys_exist():
 def test_every_domain_error_code_has_a_bot_text():
     """The bot says something human for every stable code the core raises (payments codes belong to W4)."""
     codes = set()
-    for f in CORE_SERVICES.glob("*.py"):
+    for f in CORE_SOURCES:
         if f.name != "billing.py":
             codes |= set(
                 re.findall(

@@ -28,7 +28,7 @@ from tulporgo_core.infrastructure.models import (
     UserbotGroup,
 )
 from tulporgo_core.places import to_latin
-from tulporgo_core.services.billing import PlanInfo, effective_plan
+from tulporgo_core.infrastructure.billing import PlanInfo, effective_plan
 from tulporgo_core.shared.enums import UserbotStatus
 
 UZT = timezone(timedelta(hours=5))

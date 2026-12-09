@@ -2,7 +2,7 @@
 import pytest
 from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
 from pay_helpers import make_driver, make_settings, make_user
-from tulporgo_core.services import billing
+from tulporgo_core.infrastructure import billing
 from tulporgo_core.shared.enums import PaymentStatus, Plan
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
 from tulporgo_payments import service

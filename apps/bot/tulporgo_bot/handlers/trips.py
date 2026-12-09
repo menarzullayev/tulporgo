@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, Trip, User
-from tulporgo_core.services import feedback, rides
+from tulporgo_core.infrastructure import feedback
+from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import RequestStatus
 from tulporgo_core.shared.errors import Forbidden, NotFound
 

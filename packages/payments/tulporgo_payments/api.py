@@ -15,8 +15,7 @@ from tulporgo_api.deps import current_user, get_bus, get_session, get_settings
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import User
-from tulporgo_core.services import billing
-
+from tulporgo_core.infrastructure import billing
 from . import service
 from .providers import available_providers, click, payme
 from .providers.base import TgCall

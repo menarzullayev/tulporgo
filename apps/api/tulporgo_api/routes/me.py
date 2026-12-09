@@ -7,8 +7,8 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.models import User
-from tulporgo_core.services import billing, drivers
-from tulporgo_core.services.users import ensure_referral_code
+from tulporgo_core.infrastructure import billing, drivers
+from tulporgo_core.infrastructure.users import ensure_referral_code
 from tulporgo_core.shared.enums import Lang
 from tulporgo_core.shared.errors import Invalid
 

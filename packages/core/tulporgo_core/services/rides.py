@@ -20,7 +20,7 @@ from tulporgo_core.infrastructure.events import (
     TripCompleted,
 )
 from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, Trip, User
-from tulporgo_core.services import billing, pricing
+from tulporgo_core.infrastructure import billing, pricing
 from tulporgo_core.shared.enums import (
     DriverStatus,
     OfferStatus,

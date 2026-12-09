@@ -18,7 +18,8 @@ from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Place, User
 from tulporgo_core.parser import parse
 from tulporgo_core.places import PlaceIndex
-from tulporgo_core.services import pricing, rides
+from tulporgo_core.infrastructure import pricing
+from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import Lang, RequestSource
 
 from .. import ephemeral

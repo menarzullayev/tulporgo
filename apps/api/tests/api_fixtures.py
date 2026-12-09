@@ -18,8 +18,7 @@ from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker
 from tulporgo_core.infrastructure.events import InMemoryBus
 from tulporgo_core.infrastructure.models import Place
-from tulporgo_core.services import drivers, users
-
+from tulporgo_core.infrastructure import drivers, users
 TOKEN = "123456:TEST-TOKEN-NOT-REAL"
 STORAGE_CHAT = -1001234567890
 

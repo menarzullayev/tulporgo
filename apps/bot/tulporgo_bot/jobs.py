@@ -14,7 +14,8 @@ from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import session_scope, utcnow
 from tulporgo_core.infrastructure.events import EventBus, RequestClosed
 from tulporgo_core.infrastructure.models import RideRequest, User
-from tulporgo_core.services import documents, kpi, rides
+from tulporgo_core.infrastructure import kpi
+from tulporgo_core.services import documents, rides
 from tulporgo_core.shared.text.alphabet import convert
 
 from . import delivery

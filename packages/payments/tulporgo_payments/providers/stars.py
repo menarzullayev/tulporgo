@@ -19,7 +19,7 @@ from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Payment, User
-from tulporgo_core.services import billing
+from tulporgo_core.infrastructure import billing
 from tulporgo_core.shared.enums import PaymentStatus, Plan
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
 

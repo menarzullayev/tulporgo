@@ -51,7 +51,7 @@ from tulporgo_core.infrastructure.config import Settings  # noqa: E402
 from tulporgo_core.infrastructure.db import make_engine, make_sessionmaker, session_scope, utcnow  # noqa: E402
 from tulporgo_core.shared.enums import UserbotStatus  # noqa: E402
 from tulporgo_core.infrastructure.models import DriverFilter, User, UserbotAccount, UserbotGroup  # noqa: E402
-from tulporgo_core.services import drivers, users  # noqa: E402
+from tulporgo_core.infrastructure import drivers, users  # noqa: E402
 
 URL = f"sqlite+aiosqlite:///{DB.as_posix()}"
 

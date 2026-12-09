@@ -9,8 +9,8 @@ from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.events import DriverRegistered, DriverVerified, EventBus
 from tulporgo_core.infrastructure.models import Driver, User
-from tulporgo_core.services import billing, referral
-from tulporgo_core.services.users import ensure_referral_code
+from tulporgo_core.infrastructure import billing, referral
+from tulporgo_core.infrastructure.users import ensure_referral_code
 from tulporgo_core.shared.enums import DriverStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
 

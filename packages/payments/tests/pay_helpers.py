@@ -3,7 +3,7 @@
 import itertools
 
 from tulporgo_core.infrastructure.config import Settings
-from tulporgo_core.services import billing, drivers, users
+from tulporgo_core.infrastructure import billing, drivers, users
 from tulporgo_core.shared.enums import Plan
 
 _ids = itertools.count(5000)
