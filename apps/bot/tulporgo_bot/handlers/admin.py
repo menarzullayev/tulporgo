@@ -2,6 +2,8 @@
 complaints, block / unblock (blacklist), KPI now. Every entry point re-checks `is_admin` — a forged callback from a
 normal user does nothing."""
 
+from collections.abc import Callable
+
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
@@ -12,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
 from tulporgo_core.enums import ComplaintStatus
 from tulporgo_core.errors import Forbidden, NotFound
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Complaint, Driver, User
 from tulporgo_core.services import documents, drivers, feedback, kpi, users
 from tulporgo_core.text.alphabet import convert
@@ -54,7 +57,9 @@ def pending_docs_query() -> Select[Driver]:
     )
 
 
-async def panel(event, session: AsyncSession, t) -> None:
+async def panel(
+    event: CallbackQuery | Message, session: AsyncSession, t: Callable[..., str]
+) -> None:
     docs = (
         await session.scalar(select(func.count()).select_from(pending_docs_query().subquery())) or 0
     )
@@ -78,7 +83,12 @@ async def panel(event, session: AsyncSession, t) -> None:
 
 @router.message(Command("admin"))
 async def cmd_admin(
-    msg: Message, state: FSMContext, session: AsyncSession, user: User, settings: Settings, t
+    msg: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    t: Callable[..., str],
 ) -> None:
     need_admin(user, settings)
     await state.clear()
@@ -86,7 +96,9 @@ async def cmd_admin(
 
 
 @router.callback_query(F.data == "ad:menu")
-async def menu(cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, t) -> None:
+async def menu(
+    cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, t: Callable[..., str]
+) -> None:
     need_admin(user, settings)
     await cb.answer()
     await panel(cb, session, t)
@@ -109,7 +121,12 @@ async def notify_new_documents(
 
 @router.callback_query(F.data == "ad:docs")
 async def docs_list(
-    cb: CallbackQuery, bot: Bot, session: AsyncSession, user: User, settings: Settings, t
+    cb: CallbackQuery,
+    bot: Bot,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    t: Callable[..., str],
 ) -> None:
     need_admin(user, settings)
     await cb.answer()
@@ -148,7 +165,12 @@ async def docs_list(
 
 @router.callback_query(F.data.startswith("ad:dl:"))
 async def server_copy(
-    cb: CallbackQuery, bot: Bot, session: AsyncSession, user: User, settings: Settings, t
+    cb: CallbackQuery,
+    bot: Bot,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    t: Callable[..., str],
 ) -> None:
     """Decrypt the server copy and send it as a document to the admin who asked (decision 57); nobody else."""
     need_admin(user, settings)
@@ -194,7 +216,13 @@ async def _drop_buttons(cb: CallbackQuery) -> None:
 
 @router.callback_query(F.data.startswith("ad:dv:"))
 async def approve(
-    cb: CallbackQuery, bot: Bot, session: AsyncSession, user: User, settings: Settings, bus, t
+    cb: CallbackQuery,
+    bot: Bot,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    bus: EventBus | None,
+    t: Callable[..., str],
 ) -> None:
     need_admin(user, settings)
     d = await drivers.verify(
@@ -206,7 +234,12 @@ async def approve(
 
 @router.callback_query(F.data.startswith("ad:dr:"))
 async def reject(
-    cb: CallbackQuery, bot: Bot, session: AsyncSession, user: User, settings: Settings, t
+    cb: CallbackQuery,
+    bot: Bot,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    t: Callable[..., str],
 ) -> None:
     need_admin(user, settings)
     d = await _driver(session, cb)
@@ -231,7 +264,12 @@ async def reject(
 
 @router.callback_query(F.data == "ad:cp")
 async def complaints(
-    cb: CallbackQuery, bot: Bot, session: AsyncSession, user: User, settings: Settings, t
+    cb: CallbackQuery,
+    bot: Bot,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    t: Callable[..., str],
 ) -> None:
     need_admin(user, settings)
     await cb.answer()
@@ -277,7 +315,12 @@ async def complaints(
 
 @router.callback_query(F.data.startswith("ad:cr:"))
 async def resolve(
-    cb: CallbackQuery, bot: Bot, session: AsyncSession, user: User, settings: Settings, t
+    cb: CallbackQuery,
+    bot: Bot,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    t: Callable[..., str],
 ) -> None:
     need_admin(user, settings)
     parts = parse_cb(cb.data, 4)
@@ -307,7 +350,7 @@ async def resolve(
 
 @router.callback_query(F.data == "ad:bl")
 async def block_prompt(
-    cb: CallbackQuery, state: FSMContext, user: User, settings: Settings, t
+    cb: CallbackQuery, state: FSMContext, user: User, settings: Settings, t: Callable[..., str]
 ) -> None:
     need_admin(user, settings)
     await cb.answer()
@@ -317,7 +360,12 @@ async def block_prompt(
 
 @router.message(StateFilter(states.Admin.block), F.text, ~F.text.startswith("/"))
 async def block_find(
-    msg: Message, state: FSMContext, session: AsyncSession, user: User, settings: Settings, t
+    msg: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    t: Callable[..., str],
 ) -> None:
     need_admin(user, settings)
     q = (msg.text or "").strip()
@@ -349,7 +397,12 @@ async def block_find(
 
 
 async def _set_blocked(
-    cb: CallbackQuery, session: AsyncSession, admin: User, settings: Settings, blocked: bool, t
+    cb: CallbackQuery,
+    session: AsyncSession,
+    admin: User,
+    settings: Settings,
+    blocked: bool,
+    t: Callable[..., str],
 ) -> None:
     need_admin(admin, settings)
     parts = parse_cb(cb.data, 3)
@@ -366,14 +419,14 @@ async def _set_blocked(
 
 @router.callback_query(F.data.startswith("ad:bu:"))
 async def do_block(
-    cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, t
+    cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, t: Callable[..., str]
 ) -> None:
     await _set_blocked(cb, session, user, settings, True, t)
 
 
 @router.callback_query(F.data.startswith("ad:ub:"))
 async def do_unblock(
-    cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, t
+    cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, t: Callable[..., str]
 ) -> None:
     await _set_blocked(cb, session, user, settings, False, t)
 
@@ -383,7 +436,7 @@ async def do_unblock(
 
 @router.callback_query(F.data == "ad:kpi")
 async def kpi_now(
-    cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, t
+    cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, t: Callable[..., str]
 ) -> None:
     need_admin(user, settings)
     await cb.answer()

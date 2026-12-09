@@ -3,6 +3,7 @@ with `answerGuestQuery`: the parsed route plus a deep link to finish the order p
 
 import logging
 import re
+from collections.abc import Callable
 
 from aiogram import Bot, Router
 from aiogram.exceptions import TelegramAPIError
@@ -33,7 +34,9 @@ def strip_mention(text: str, bot_username: str) -> str:
 
 
 @router.guest_message()
-async def on_guest(msg: Message, bot: Bot, session: AsyncSession, settings: Settings, t) -> None:
+async def on_guest(
+    msg: Message, bot: Bot, session: AsyncSession, settings: Settings, t: Callable[..., str]
+) -> None:
     if not msg.guest_query_id:
         return
     parsed = parse(

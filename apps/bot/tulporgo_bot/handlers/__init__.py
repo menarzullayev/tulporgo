@@ -9,8 +9,12 @@ Integration points (see docs/goals/README.md):
 import asyncio
 import logging
 from dataclasses import dataclass, field
+from typing import Any
 
-from aiogram import Router
+from aiogram import Bot, Router
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from tulporgo_core.config import Settings
+from tulporgo_core.events import InMemoryBus
 
 from . import (
     admin,
@@ -58,7 +62,7 @@ fallback.callback_query.middleware(errors.ErrorMiddleware())
 @dataclass
 class Runtime:
     notifier: Notifier
-    tasks: list[asyncio.Task] = field(default_factory=list)
+    tasks: list[asyncio.Task[Any]] = field(default_factory=list)
 
     async def stop(self) -> None:
         for task in self.tasks:
@@ -66,9 +70,16 @@ class Runtime:
         await asyncio.gather(*self.tasks, return_exceptions=True)
 
 
-async def setup(bot, maker, settings, bus, jobs: bool = True) -> Runtime:
+async def setup(
+    bot: Bot,
+    maker: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    bus: InMemoryBus,
+    jobs: bool = True,
+) -> Runtime:
     """Subscribe the notifier to the event bus, publish the command menus, start the background jobs."""
-    from .. import delivery, jobs as job_mod
+    from .. import delivery
+    from .. import jobs as job_mod
     from ..config import get_extra
     from . import commands
 

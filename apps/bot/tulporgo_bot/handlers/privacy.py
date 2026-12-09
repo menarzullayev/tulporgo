@@ -6,6 +6,7 @@ Order on delete: refuse during an active trip → log the userbot session out on
 
 import json
 import logging
+from collections.abc import Callable
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
@@ -15,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from tulporgo_core.config import Settings
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Driver, User, UserbotAccount
 from tulporgo_core.services import privacy
 
@@ -26,7 +28,7 @@ router.message.filter(F.chat.type == PRIVATE)
 
 
 @router.message(Command("malumotlarim"))
-async def menu(msg: Message, state: FSMContext, t) -> None:
+async def menu(msg: Message, state: FSMContext, t: Callable[..., str]) -> None:
     await state.clear()
     await show(
         msg,
@@ -39,7 +41,9 @@ async def menu(msg: Message, state: FSMContext, t) -> None:
 
 
 @router.callback_query(F.data == "pv:x")
-async def export(cq: CallbackQuery, session: AsyncSession, user: User, bot: Bot, t) -> None:
+async def export(
+    cq: CallbackQuery, session: AsyncSession, user: User, bot: Bot, t: Callable[..., str]
+) -> None:
     data = await privacy.export_user_data(session, user)
     payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
     doc = BufferedInputFile(payload, filename="tulporgo-data.json")
@@ -52,7 +56,7 @@ async def export(cq: CallbackQuery, session: AsyncSession, user: User, bot: Bot,
 
 
 @router.callback_query(F.data == "pv:d")
-async def ask_delete(cq: CallbackQuery, t) -> None:
+async def ask_delete(cq: CallbackQuery, t: Callable[..., str]) -> None:
     await show(
         cq,
         t("bot.privacy.delete_confirm"),
@@ -65,14 +69,19 @@ async def ask_delete(cq: CallbackQuery, t) -> None:
 
 
 @router.callback_query(F.data == "pv:no")
-async def keep(cq: CallbackQuery, t) -> None:
+async def keep(cq: CallbackQuery, t: Callable[..., str]) -> None:
     await show(cq, t("bot.privacy.kept"))
     await cq.answer()
 
 
 @router.callback_query(F.data == "pv:dy")
 async def delete(
-    cq: CallbackQuery, session: AsyncSession, settings: Settings, bus, user: User, t
+    cq: CallbackQuery,
+    session: AsyncSession,
+    settings: Settings,
+    bus: EventBus | None,
+    user: User,
+    t: Callable[..., str],
 ) -> None:
     await privacy.ensure_deletable(session, user)  # DomainError → the error middleware answers
     await _logout_userbot(session, settings, user)
@@ -99,7 +108,7 @@ async def _logout_userbot(session: AsyncSession, settings: Settings, user: User)
         return
     try:
         factory = runtime.get_factory()
-    except Exception:  # noqa: BLE001 — no API credentials configured
+    except Exception:
         factory = None
     await runtime.cancel_login(acc.driver_id)
     await service.disconnect_account(session, acc, settings, factory)

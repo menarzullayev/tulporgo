@@ -23,14 +23,14 @@ GROUP = (
 )  # group scope, ephemeral (Bot API 10.2); private lists above stay as approved
 
 
-def commands_for(lang, driver: bool) -> list[BotCommand]:
+def commands_for(lang: Lang, driver: bool) -> list[BotCommand]:
     return [
         BotCommand(command=c, description=i18n.t(f"bot.cmd.{c}", lang))
         for c in (DRIVER if driver else PASSENGER)
     ]
 
 
-def group_commands_for(lang) -> list[BotCommand]:
+def group_commands_for(lang: Lang) -> list[BotCommand]:
     """Commands only the sender and the bot see in a group (`is_ephemeral`); they point to the private chat."""
     return [
         BotCommand(command=c, description=i18n.t(f"bot.cmd.group.{c}", lang), is_ephemeral=True)
@@ -38,13 +38,13 @@ def group_commands_for(lang) -> list[BotCommand]:
     ]
 
 
-async def sync_chat(bot: Bot, tg_id: int, lang, driver: bool) -> None:
+async def sync_chat(bot: Bot, tg_id: int, lang: Lang, driver: bool) -> None:
     """Per-chat menu in the user's language; a failure here must never break the conversation."""
     try:
         await bot.set_my_commands(
             commands_for(lang, driver), scope=BotCommandScopeChat(chat_id=tg_id)
         )
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         log.warning("setMyCommands for %s failed: %s", tg_id, e)
 
 
@@ -56,7 +56,7 @@ async def set_defaults(bot: Bot, extra: BotExtra | None = None) -> None:
             await bot.set_my_commands(
                 commands_for(lang, False), scope=BotCommandScopeDefault(), language_code=code
             )
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         log.warning("setMyCommands (defaults) failed: %s", e)
     if (
         extra is not None and extra.ephemeral_group
@@ -71,5 +71,5 @@ async def set_defaults(bot: Bot, extra: BotExtra | None = None) -> None:
                     scope=BotCommandScopeAllGroupChats(),
                     language_code=code,
                 )
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             log.warning("setMyCommands (group scope) failed: %s", e)

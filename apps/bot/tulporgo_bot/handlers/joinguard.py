@@ -4,6 +4,7 @@ privately how to register (Telegram lets the bot write to `user_chat_id` for a f
 Requests for other chats are left alone. Blocked users never reach this handler (context middleware)."""
 
 import logging
+from collections.abc import Callable
 
 from aiogram import Bot, Router
 from aiogram.exceptions import TelegramAPIError
@@ -22,7 +23,12 @@ router = Router(name="joinguard")
 
 @router.chat_join_request()
 async def on_join_request(
-    req: ChatJoinRequest, session: AsyncSession, settings: Settings, user: User, bot: Bot, t
+    req: ChatJoinRequest,
+    session: AsyncSession,
+    settings: Settings,
+    user: User,
+    bot: Bot,
+    t: Callable[..., str],
 ) -> None:
     group_id = get_extra().drivers_group_id
     if not group_id or req.chat.id != group_id:

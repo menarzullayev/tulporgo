@@ -2,6 +2,8 @@
 answered commands; with the flag on it answers the one user, ephemerally, with a button to continue in private chat.
 If the ephemeral answer cannot be delivered (or the 15 s window passed) the group stays silent — as it always has."""
 
+from collections.abc import Callable
+
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
@@ -21,7 +23,7 @@ PAYLOAD = {"yordam": "faq"}  # everything else opens the order flow
 
 
 @router.message(Command("taksi", "yordam", "start", "qatnovlarim", "til", "elon", "obuna"))
-async def group_command(msg: Message, bot: Bot, settings: Settings, t) -> None:
+async def group_command(msg: Message, bot: Bot, settings: Settings, t: Callable[..., str]) -> None:
     if msg.from_user is None or not msg.text:
         return
     name = msg.text.split()[0][1:].split("@")[0].lower()

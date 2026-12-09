@@ -1,5 +1,7 @@
 """/qatnovlarim — passenger: open requests (cancel) and trips; driver: my offers (withdraw) and my trips."""
 
+from collections.abc import Callable
+
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
@@ -9,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
 from tulporgo_core.enums import OfferStatus, RequestStatus, TripStatus
 from tulporgo_core.errors import Forbidden
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Offer, RideRequest, Trip, User
 from tulporgo_core.services import drivers, rides
 
@@ -22,12 +25,14 @@ LIMIT = 5
 ACTIVE_TRIP = (TripStatus.CONFIRMED, TripStatus.STARTED)
 
 
-def _trip_line(trip: Trip, r: RideRequest, t) -> str:
+def _trip_line(trip: Trip, r: RideRequest, t: Callable[..., str]) -> str:
     return f"• {esc(r.from_text)} → {esc(r.to_text)} · {price(trip.price, t)} · {t('bot.status.' + trip.status)}"
 
 
 @router.message(Command("qatnovlarim"))
-async def my_trips(msg: Message, state: FSMContext, session: AsyncSession, user: User, t) -> None:
+async def my_trips(
+    msg: Message, state: FSMContext, session: AsyncSession, user: User, t: Callable[..., str]
+) -> None:
     await state.clear()
     lines, rows = [f"<b>{t('bot.my.title')}</b>"], []
 
@@ -116,7 +121,13 @@ async def my_trips(msg: Message, state: FSMContext, session: AsyncSession, user:
 
 
 @router.callback_query(F.data.startswith("rq:c:"))
-async def cancel_request(cb: CallbackQuery, session: AsyncSession, user: User, bus, t) -> None:
+async def cancel_request(
+    cb: CallbackQuery,
+    session: AsyncSession,
+    user: User,
+    bus: EventBus | None,
+    t: Callable[..., str],
+) -> None:
     parts = parse_cb(cb.data, 3)
     rid = int_arg(parts[2]) if parts else None
     if rid is None:

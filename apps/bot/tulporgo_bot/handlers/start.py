@@ -1,9 +1,11 @@
 """/start (with deep links), language picker, /til, /yordam, "ayol yo'lovchi" marker."""
 
+from collections.abc import Callable
+
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core import i18n
 from tulporgo_core.config import Settings
@@ -13,7 +15,8 @@ from tulporgo_core.models import Driver, User
 from tulporgo_core.services import drivers, referral, rides
 
 from ..config import get_extra
-from . import commands, driver as driver_flow, order
+from . import commands, order
+from . import driver as driver_flow
 from .cards import trip_status
 from .common import PRIVATE, bind, btn, get_required, kb, lang_name, parse_cb, show
 
@@ -21,7 +24,7 @@ router = Router(name="start")
 router.message.filter(F.chat.type == PRIVATE)
 
 
-def start_keyboard(settings: Settings, t):
+def start_keyboard(settings: Settings, t: Callable[..., str]) -> InlineKeyboardMarkup:
     rows = [[btn(f"🚕 {t('bot.btn.order')}", "ord:new", style="primary")]]
     if settings.miniapp_url:
         rows.append([btn(f"🗺 {t('bot.btn.miniapp')}", web_app=settings.miniapp_url)])
@@ -29,7 +32,7 @@ def start_keyboard(settings: Settings, t):
     return kb(*rows)
 
 
-def lang_keyboard():
+def lang_keyboard() -> InlineKeyboardMarkup:
     codes = [Lang.UZ_NEW, Lang.UZ_LATN, Lang.UZ_CYRL, Lang.RU, Lang.EN]
     return kb(*[[btn(lang_name(c), f"lang:{c.value}")] for c in codes])
 
@@ -46,7 +49,9 @@ async def apply_referral(session: AsyncSession, user: User, payload: str | None)
         return
 
 
-async def greet(msg: Message, user: User, settings: Settings, t, ref_note: bool = False) -> None:
+async def greet(
+    msg: Message, user: User, settings: Settings, t: Callable[..., str], ref_note: bool = False
+) -> None:
     text = t("bot.start")  # approved text (decision 40)
     if ref_note:
         text += "\n\n" + t("bot.ref.note", days=settings.referral_bonus_days)
@@ -62,17 +67,19 @@ async def run_start(
     user: User,
     settings: Settings,
     bot: Bot,
-    t,
-) -> None:
+    t: Callable[..., str],
+) -> object:
     """The part of /start that needs the language: greeting or the deep link's target."""
     await state.clear()
     is_driver = await drivers.get_driver(session, user)
     await commands.sync_chat(bot, user.tg_id, i18n.lang_of(user.lang), bool(is_driver))
     p = payload or ""
     if p == "driver":
-        return await driver_flow.begin(msg, state, session, user, settings, t)
+        await driver_flow.begin(msg, state, session, user, settings, t)
+        return None
     if p == "faq":
-        return await send_help(msg, user, settings, t)
+        await send_help(msg, user, settings, t)
+        return None
     if p in ("elon", "obuna"):
         return await show(msg, t("bot.hint.cmd", cmd=f"/{p}"))
     if p == "malumotlarim":  # privacy policy §8, linked from the Mini App profile
@@ -80,10 +87,12 @@ async def run_start(
 
         return await privacy.menu(msg, state, t)
     if p.startswith("trip_"):
-        return await show_shared_trip(msg, session, p[5:], t)
-    if p.startswith("g_"):
-        if await order.start_from_guest(msg, state, session, user, settings, t, p):
-            return None
+        await show_shared_trip(msg, session, p[5:], t)
+        return None
+    if p.startswith("g_") and await order.start_from_guest(
+        msg, state, session, user, settings, t, p
+    ):
+        return None
     await greet(msg, user, settings, t, ref_note=bool(user.referred_by_id) and not is_driver)
     return None
 
@@ -97,7 +106,7 @@ async def cmd_start(
     user: User,
     settings: Settings,
     bot: Bot,
-    t,
+    t: Callable[..., str],
 ) -> None:
     await state.clear()
     await apply_referral(session, user, command.args)
@@ -119,7 +128,7 @@ async def cmd_start(
 
 
 @router.message(Command("til"))
-async def cmd_lang(msg: Message, state: FSMContext, t) -> None:
+async def cmd_lang(msg: Message, state: FSMContext, t: Callable[..., str]) -> None:
     await state.clear()
     await show(msg, t("bot.lang.pick"), lang_keyboard())
 
@@ -159,7 +168,9 @@ async def pick_lang(
         )
 
 
-async def show_shared_trip(msg: Message, session: AsyncSession, token: str, t) -> None:
+async def show_shared_trip(
+    msg: Message, session: AsyncSession, token: str, t: Callable[..., str]
+) -> None:
     trip = await rides.trip_by_share_token(session, token)
     r = await rides.get_request(session, trip.request_id)
     d = await get_required(session, Driver, trip.driver_id)
@@ -169,7 +180,7 @@ async def show_shared_trip(msg: Message, session: AsyncSession, token: str, t) -
 # ---------- help, complaints entry, women marker ----------
 
 
-def help_keyboard(user: User, settings: Settings, t):
+def help_keyboard(user: User, settings: Settings, t: Callable[..., str]) -> InlineKeyboardMarkup:
     extra = get_extra()
     mark = "✅" if user.is_woman else "▫️"
     return kb(
@@ -182,18 +193,24 @@ def help_keyboard(user: User, settings: Settings, t):
     )
 
 
-async def send_help(msg: Message | CallbackQuery, user: User, settings: Settings, t) -> None:
+async def send_help(
+    msg: Message | CallbackQuery, user: User, settings: Settings, t: Callable[..., str]
+) -> None:
     await show(msg, t("bot.help"), help_keyboard(user, settings, t))
 
 
 @router.message(Command("yordam"))
-async def cmd_help(msg: Message, state: FSMContext, user: User, settings: Settings, t) -> None:
+async def cmd_help(
+    msg: Message, state: FSMContext, user: User, settings: Settings, t: Callable[..., str]
+) -> None:
     await state.clear()
     await send_help(msg, user, settings, t)
 
 
 @router.callback_query(F.data == "wm:t")
-async def toggle_women(cb: CallbackQuery, user: User, settings: Settings, t) -> None:
+async def toggle_women(
+    cb: CallbackQuery, user: User, settings: Settings, t: Callable[..., str]
+) -> None:
     """Decision 13: "ayol yo'lovchi" marker — shown to drivers on that passenger's requests."""
     user.is_woman = not user.is_woman
     await cb.answer(t("bot.women.on" if user.is_woman else "bot.women.off"))

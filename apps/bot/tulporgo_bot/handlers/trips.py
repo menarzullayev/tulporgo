@@ -1,6 +1,8 @@
 """The trip itself: start / complete / cancel, ratings, complaints (decision 13). Cards are sent by notify.py on the
 `OfferAccepted` / `TripCompleted` events; the buttons land here."""
 
+from collections.abc import Callable
+
 from aiogram import Bot, F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
@@ -9,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
 from tulporgo_core.enums import RequestStatus
 from tulporgo_core.errors import Forbidden, NotFound
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Driver, Trip, User
 from tulporgo_core.services import feedback, rides
 
@@ -43,7 +46,12 @@ def _id(cb: CallbackQuery, n: int = 2) -> int | None:
 
 @router.callback_query(F.data.startswith("ts:"))
 async def start_trip(
-    cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, bot: Bot, t
+    cb: CallbackQuery,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    bot: Bot,
+    t: Callable[..., str],
 ) -> None:
     tid = _id(cb)
     if tid is None:
@@ -65,7 +73,13 @@ async def start_trip(
 
 
 @router.callback_query(F.data.startswith("tc:"))
-async def complete_trip(cb: CallbackQuery, session: AsyncSession, user: User, bus, t) -> None:
+async def complete_trip(
+    cb: CallbackQuery,
+    session: AsyncSession,
+    user: User,
+    bus: EventBus | None,
+    t: Callable[..., str],
+) -> None:
     tid = _id(cb)
     if tid is None:
         await cb.answer()
@@ -79,7 +93,9 @@ async def complete_trip(cb: CallbackQuery, session: AsyncSession, user: User, bu
 
 
 @router.callback_query(F.data.startswith("tx:"))
-async def cancel_ask(cb: CallbackQuery, session: AsyncSession, user: User, t) -> None:
+async def cancel_ask(
+    cb: CallbackQuery, session: AsyncSession, user: User, t: Callable[..., str]
+) -> None:
     tid = _id(cb)
     if tid is None:
         await cb.answer()
@@ -110,7 +126,12 @@ async def cancel_no(cb: CallbackQuery) -> None:
 
 @router.callback_query(F.data.startswith("ty:"))
 async def cancel_yes(
-    cb: CallbackQuery, session: AsyncSession, user: User, bus, bot: Bot, t
+    cb: CallbackQuery,
+    session: AsyncSession,
+    user: User,
+    bus: EventBus | None,
+    bot: Bot,
+    t: Callable[..., str],
 ) -> None:
     tid = _id(cb)
     if tid is None:
@@ -145,7 +166,7 @@ async def cancel_yes(
 
 
 @router.callback_query(F.data.startswith("rt:"))
-async def rate(cb: CallbackQuery, session: AsyncSession, user: User, t) -> None:
+async def rate(cb: CallbackQuery, session: AsyncSession, user: User, t: Callable[..., str]) -> None:
     parts = parse_cb(cb.data, 3)
     tid, stars = (int_arg(parts[1]), int_arg(parts[2])) if parts else (None, None)
     if tid is None or stars is None:
@@ -161,7 +182,7 @@ async def rate(cb: CallbackQuery, session: AsyncSession, user: User, t) -> None:
 
 @router.callback_query(F.data.startswith("cm:"))
 async def complaint_start(
-    cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, t
+    cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, t: Callable[..., str]
 ) -> None:
     tid = _id(cb)
     if tid is None:
@@ -186,7 +207,7 @@ async def complaint_text(
     user: User,
     settings: Settings,
     bot: Bot,
-    t,
+    t: Callable[..., str],
 ) -> None:
     tid = (await state.get_data()).get("trip_id") or 0
     trip = await get_trip(session, tid) if tid else None

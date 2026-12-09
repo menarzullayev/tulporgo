@@ -2,12 +2,15 @@
 district → `drivers.register_driver`; optional documents → admin review → "Tasdiqlangan" badge; referral link."""
 
 import logging
+from collections.abc import Callable
+from typing import Any
 
 from aiogram import Bot, F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
     CallbackQuery,
+    InlineKeyboardMarkup,
     KeyboardButton,
     Message,
     ReplyKeyboardMarkup,
@@ -17,7 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core import i18n
 from tulporgo_core.config import Settings
 from tulporgo_core.db import utcnow
+from tulporgo_core.enums import Lang
 from tulporgo_core.errors import DomainError, Forbidden
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Driver, Place, User
 from tulporgo_core.services import billing, documents, drivers, users
 
@@ -42,7 +47,9 @@ router = Router(name="driver")
 router.message.filter(F.chat.type == PRIVATE)
 
 
-def own_keyboard(settings: Settings, t, d: Driver | None = None):
+def own_keyboard(
+    settings: Settings, t: Callable[..., str], d: Driver | None = None
+) -> InlineKeyboardMarkup:
     rows = []
     if d is not None and not d.verified:
         rows.append([btn(f"📄 {t('bot.btn.docs')}", "drv:doc")])
@@ -51,7 +58,7 @@ def own_keyboard(settings: Settings, t, d: Driver | None = None):
     return kb(*rows)
 
 
-def subscription_line(d: Driver, settings: Settings, t) -> str:
+def subscription_line(d: Driver, settings: Settings, t: Callable[..., str]) -> str:
     if billing.in_free_period(settings):
         return t("bot.drv.free_period")
     if d.subscription_until and d.subscription_until > utcnow():
@@ -59,7 +66,9 @@ def subscription_line(d: Driver, settings: Settings, t) -> str:
     return t("bot.drv.expired")
 
 
-async def panel_text(session: AsyncSession, user: User, d: Driver, settings: Settings, t) -> str:
+async def panel_text(
+    session: AsyncSession, user: User, d: Driver, settings: Settings, t: Callable[..., str]
+) -> str:
     await users.ensure_referral_code(session, user)
     if d.verified:
         verified = f"✅ {t('bot.verified')}"
@@ -82,7 +91,12 @@ async def panel_text(session: AsyncSession, user: User, d: Driver, settings: Set
 
 
 async def begin(
-    event, state: FSMContext, session: AsyncSession, user: User, settings: Settings, t
+    event: CallbackQuery | Message,
+    state: FSMContext,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    t: Callable[..., str],
 ) -> None:
     """ "Haydovchiman": a driver sees the panel, anyone else starts registration."""
     d = await drivers.get_driver(session, user)
@@ -110,7 +124,12 @@ async def begin(
 
 @router.callback_query(F.data == "drv:reg")
 async def reg_button(
-    cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, settings: Settings, t
+    cb: CallbackQuery,
+    state: FSMContext,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    t: Callable[..., str],
 ) -> None:
     await cb.answer()
     await begin(cb, state, session, user, settings, t)
@@ -121,7 +140,7 @@ async def reg_button(
 
 @router.message(StateFilter(Reg.phone), F.contact)
 async def got_contact(
-    msg: Message, state: FSMContext, session: AsyncSession, user: User, t
+    msg: Message, state: FSMContext, session: AsyncSession, user: User, t: Callable[..., str]
 ) -> None:
     contact = msg.contact
     if (
@@ -135,7 +154,7 @@ async def got_contact(
 
 
 @router.message(StateFilter(Reg.phone), ~F.text.startswith("/"))
-async def phone_remind(msg: Message, t) -> None:
+async def phone_remind(msg: Message, t: Callable[..., str]) -> None:
     if not (msg.text or "").startswith("/"):
         await show(msg, t("bot.reg.phone_only_button"))
 
@@ -146,7 +165,7 @@ def _short_text(msg: Message, lo: int = 2, hi: int = 64) -> str | None:
 
 
 @router.message(StateFilter(Reg.make), F.text, ~F.text.startswith("/"))
-async def got_make(msg: Message, state: FSMContext, t) -> None:
+async def got_make(msg: Message, state: FSMContext, t: Callable[..., str]) -> None:
     if (make := _short_text(msg)) is None:
         await show(msg, t("bot.reg.bad_text"))
         return
@@ -156,7 +175,7 @@ async def got_make(msg: Message, state: FSMContext, t) -> None:
 
 
 @router.message(StateFilter(Reg.color), F.text, ~F.text.startswith("/"))
-async def got_color(msg: Message, state: FSMContext, t) -> None:
+async def got_color(msg: Message, state: FSMContext, t: Callable[..., str]) -> None:
     if (color := _short_text(msg, hi=32)) is None:
         await show(msg, t("bot.reg.bad_text"))
         return
@@ -166,7 +185,7 @@ async def got_color(msg: Message, state: FSMContext, t) -> None:
 
 
 @router.message(StateFilter(Reg.plate), F.text, ~F.text.startswith("/"))
-async def got_plate(msg: Message, state: FSMContext, t) -> None:
+async def got_plate(msg: Message, state: FSMContext, t: Callable[..., str]) -> None:
     text = msg.text or ""
     if text.startswith("/"):
         return
@@ -182,14 +201,16 @@ async def got_plate(msg: Message, state: FSMContext, t) -> None:
     )
 
 
-async def _after_seats(event, state: FSMContext, n: int, t) -> None:
+async def _after_seats(
+    event: CallbackQuery | Message, state: FSMContext, n: int, t: Callable[..., str]
+) -> None:
     await state.update_data(seats=n)
     await state.set_state(Reg.photo)
     await show(event, t("bot.reg.photo"))
 
 
 @router.callback_query(StateFilter(Reg.seats), F.data.startswith("ds:"))
-async def seats_button(cb: CallbackQuery, state: FSMContext, t) -> None:
+async def seats_button(cb: CallbackQuery, state: FSMContext, t: Callable[..., str]) -> None:
     parts = parse_cb(cb.data, 2)
     n = int_arg(parts[1]) if parts else None
     await cb.answer()
@@ -198,7 +219,7 @@ async def seats_button(cb: CallbackQuery, state: FSMContext, t) -> None:
 
 
 @router.message(StateFilter(Reg.seats), F.text, ~F.text.startswith("/"))
-async def seats_typed(msg: Message, state: FSMContext, t) -> None:
+async def seats_typed(msg: Message, state: FSMContext, t: Callable[..., str]) -> None:
     text = (msg.text or "").strip()
     if text.isdigit() and 1 <= int(text) <= 8:
         await _after_seats(msg, state, int(text), t)
@@ -207,7 +228,9 @@ async def seats_typed(msg: Message, state: FSMContext, t) -> None:
 
 
 @router.message(StateFilter(Reg.photo), F.photo)
-async def got_photo(msg: Message, state: FSMContext, session: AsyncSession, t, lang) -> None:
+async def got_photo(
+    msg: Message, state: FSMContext, session: AsyncSession, t: Callable[..., str], lang: Lang
+) -> None:
     if not msg.photo:  # F.photo guarantees it; narrows the Optional
         return
     await state.update_data(photo=msg.photo[-1].file_id)
@@ -215,24 +238,24 @@ async def got_photo(msg: Message, state: FSMContext, session: AsyncSession, t, l
 
 
 @router.message(StateFilter(Reg.photo), ~F.text.startswith("/"))
-async def photo_remind(msg: Message, t) -> None:
+async def photo_remind(msg: Message, t: Callable[..., str]) -> None:
     if not (msg.text or "").startswith("/"):
         await show(msg, t("bot.reg.photo_only"))
 
 
 async def finish(
-    event,
+    event: CallbackQuery | Message,
     state: FSMContext,
     *,
     place: Place | None,
     session: AsyncSession,
     user: User,
     settings: Settings,
-    bus,
+    bus: EventBus | None,
     bot: Bot,
-    t,
-    lang,
-    **_,
+    t: Callable[..., str],
+    lang: Lang,
+    **_: Any,
 ) -> None:
     data = await state.get_data()
     d = await drivers.register_driver(
@@ -253,7 +276,9 @@ async def finish(
     await say(event, await panel_text(session, user, d, settings, t), own_keyboard(settings, t, d))
 
 
-async def _finish_chosen(event, state, *, place, text, **ctx) -> None:
+async def _finish_chosen(
+    event: CallbackQuery | Message, state: FSMContext, *, place: Place | None, text: str, **ctx: Any
+) -> None:
     await finish(event, state, place=place, **ctx)
 
 
@@ -267,10 +292,10 @@ async def skip_home(
     session: AsyncSession,
     user: User,
     settings: Settings,
-    bus,
+    bus: EventBus | None,
     bot: Bot,
-    t,
-    lang,
+    t: Callable[..., str],
+    lang: Lang,
 ) -> None:
     await cb.answer()
     await finish(
@@ -292,7 +317,7 @@ async def skip_home(
 
 @router.callback_query(F.data == "drv:doc")
 async def docs_start(
-    cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, t
+    cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, t: Callable[..., str]
 ) -> None:
     d = await drivers.get_driver(session, user)
     if d is None:
@@ -306,7 +331,7 @@ async def docs_start(
 
 
 @router.message(StateFilter(Docs.license), F.photo)
-async def got_license(msg: Message, state: FSMContext, t) -> None:
+async def got_license(msg: Message, state: FSMContext, t: Callable[..., str]) -> None:
     if not msg.photo:
         return
     await state.update_data(license=msg.photo[-1].file_id)
@@ -332,7 +357,7 @@ async def got_techpass(
     user: User,
     settings: Settings,
     bot: Bot,
-    t,
+    t: Callable[..., str],
 ) -> None:
     d = await drivers.get_driver(session, user)
     if d is None:
@@ -374,6 +399,6 @@ async def got_techpass(
 
 
 @router.message(StateFilter(Docs.license, Docs.techpass), ~F.text.startswith("/"))
-async def docs_remind(msg: Message, t) -> None:
+async def docs_remind(msg: Message, t: Callable[..., str]) -> None:
     if not (msg.text or "").startswith("/"):
         await show(msg, t("bot.docs.photo_only"))

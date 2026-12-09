@@ -2,17 +2,20 @@
 Guest Mode lives in guest.py; its deep link lands in `start_from_guest` below."""
 
 import re
+from collections.abc import Callable, Sequence
 from datetime import datetime, time, timedelta
+from typing import Any
 
 from aiogram import Bot, F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import default_state
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
 from tulporgo_core.db import utcnow
-from tulporgo_core.enums import RequestSource
+from tulporgo_core.enums import Lang, RequestSource
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Place, User
 from tulporgo_core.parser import parse
 from tulporgo_core.places import PlaceIndex
@@ -46,7 +49,9 @@ TIME_RE = re.compile(r"^\s*([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)\s*$")
 
 
 @router.callback_query(F.data == "ord:new")
-async def new_order(cb: CallbackQuery, state: FSMContext, session: AsyncSession, t, lang) -> None:
+async def new_order(
+    cb: CallbackQuery, state: FSMContext, session: AsyncSession, t: Callable[..., str], lang: Lang
+) -> None:
     await cb.answer()
     await state.clear()
     await state.update_data(o={"source": RequestSource.BUTTONS})
@@ -54,7 +59,15 @@ async def new_order(cb: CallbackQuery, state: FSMContext, session: AsyncSession,
 
 
 async def chosen_from(
-    event, state: FSMContext, *, place: Place | None, text: str, session, t, lang, **_
+    event: CallbackQuery | Message,
+    state: FSMContext,
+    *,
+    place: Place | None,
+    text: str,
+    session: AsyncSession,
+    t: Callable[..., str],
+    lang: Lang,
+    **_: Any,
 ) -> None:
     o = (await state.get_data()).get("o") or {"source": RequestSource.BUTTONS}
     o.update(from_id=place.id if place else None, from_text=text)
@@ -63,7 +76,15 @@ async def chosen_from(
 
 
 async def chosen_to(
-    event, state: FSMContext, *, place: Place | None, text: str, session, t, lang, **_
+    event: CallbackQuery | Message,
+    state: FSMContext,
+    *,
+    place: Place | None,
+    text: str,
+    session: AsyncSession,
+    t: Callable[..., str],
+    lang: Lang,
+    **_: Any,
 ) -> None:
     o = (await state.get_data()).get("o") or {"source": RequestSource.BUTTONS}
     if (place and place.id == o.get("from_id")) or text.strip().lower() == str(
@@ -91,7 +112,7 @@ picker.register_chooser("t", chosen_to)
 # ---------- time ----------
 
 
-def _hours_keyboard(day: int, t):
+def _hours_keyboard(day: int, t: Callable[..., str]) -> InlineKeyboardMarkup:
     now = to_local(utcnow())
     hours = [h for h in range(24) if day == 1 or h > now.hour]
     rows = [
@@ -103,7 +124,7 @@ def _hours_keyboard(day: int, t):
 
 
 @router.callback_query(StateFilter(Order.time), F.data == "tm:back")
-async def time_back(cb: CallbackQuery, t) -> None:
+async def time_back(cb: CallbackQuery, t: Callable[..., str]) -> None:
     await cb.answer()
     await show(
         cb,
@@ -116,13 +137,13 @@ async def time_back(cb: CallbackQuery, t) -> None:
 
 
 @router.callback_query(StateFilter(Order.time), F.data == "tm:now")
-async def time_now(cb: CallbackQuery, state: FSMContext, t) -> None:
+async def time_now(cb: CallbackQuery, state: FSMContext, t: Callable[..., str]) -> None:
     await cb.answer()
     await _set_time(cb, state, None, t)
 
 
 @router.callback_query(StateFilter(Order.time), F.data.startswith("tm:d:"))
-async def time_day(cb: CallbackQuery, t) -> None:
+async def time_day(cb: CallbackQuery, t: Callable[..., str]) -> None:
     parts = parse_cb(cb.data, 3)
     day = int_arg(parts[2]) if parts else None
     if day not in (0, 1):
@@ -133,7 +154,7 @@ async def time_day(cb: CallbackQuery, t) -> None:
 
 
 @router.callback_query(StateFilter(Order.time), F.data.startswith("tm:h:"))
-async def time_hour(cb: CallbackQuery, t) -> None:
+async def time_hour(cb: CallbackQuery, t: Callable[..., str]) -> None:
     parts = parse_cb(cb.data, 4)
     day, hour = (int_arg(parts[2]), int_arg(parts[3])) if parts else (None, None)
     if day not in (0, 1) or hour is None or hour > 23:
@@ -151,7 +172,7 @@ async def time_hour(cb: CallbackQuery, t) -> None:
 
 
 @router.callback_query(StateFilter(Order.time), F.data.startswith("tm:m:"))
-async def time_minute(cb: CallbackQuery, state: FSMContext, t) -> None:
+async def time_minute(cb: CallbackQuery, state: FSMContext, t: Callable[..., str]) -> None:
     parts = parse_cb(cb.data, 5)
     day, hour, minute = (int_arg(p) for p in parts[2:]) if parts else (None, None, None)
     if (
@@ -172,7 +193,7 @@ async def time_minute(cb: CallbackQuery, state: FSMContext, t) -> None:
 
 
 @router.message(StateFilter(Order.time), F.text, ~F.text.startswith("/"))
-async def time_typed(msg: Message, state: FSMContext, t) -> None:
+async def time_typed(msg: Message, state: FSMContext, t: Callable[..., str]) -> None:
     m = TIME_RE.match(msg.text or "")
     if not m:
         await show(msg, t("bot.time.bad"))
@@ -184,7 +205,12 @@ async def time_typed(msg: Message, state: FSMContext, t) -> None:
     await _set_time(msg, state, local_to_utc(local), t)
 
 
-async def _set_time(event, state: FSMContext, depart: datetime | None, t) -> None:
+async def _set_time(
+    event: CallbackQuery | Message,
+    state: FSMContext,
+    depart: datetime | None,
+    t: Callable[..., str],
+) -> None:
     o = (await state.get_data()).get("o", {})
     o["depart"] = depart.isoformat() if depart else None
     await state.update_data(o=o)
@@ -196,7 +222,7 @@ async def _set_time(event, state: FSMContext, depart: datetime | None, t) -> Non
 
 
 @router.callback_query(StateFilter(Order.seats), F.data.startswith("st:"))
-async def seats_button(cb: CallbackQuery, state: FSMContext, t) -> None:
+async def seats_button(cb: CallbackQuery, state: FSMContext, t: Callable[..., str]) -> None:
     parts = parse_cb(cb.data, 2)
     n = int_arg(parts[1]) if parts else None
     if n is None or not 1 <= n <= 8:
@@ -207,7 +233,7 @@ async def seats_button(cb: CallbackQuery, state: FSMContext, t) -> None:
 
 
 @router.message(StateFilter(Order.seats), F.text, ~F.text.startswith("/"))
-async def seats_typed(msg: Message, state: FSMContext, t) -> None:
+async def seats_typed(msg: Message, state: FSMContext, t: Callable[..., str]) -> None:
     text = (msg.text or "").strip()
     if not text.isdigit() or not 1 <= int(text) <= 8:
         await show(msg, t("bot.seats.bad"))
@@ -215,7 +241,9 @@ async def seats_typed(msg: Message, state: FSMContext, t) -> None:
     await _set_seats(msg, state, int(text), t)
 
 
-async def _set_seats(event, state: FSMContext, n: int, t) -> None:
+async def _set_seats(
+    event: CallbackQuery | Message, state: FSMContext, n: int, t: Callable[..., str]
+) -> None:
     o = (await state.get_data()).get("o", {})
     o["seats"] = n
     await state.update_data(o=o)
@@ -224,13 +252,17 @@ async def _set_seats(event, state: FSMContext, n: int, t) -> None:
 
 
 @router.callback_query(StateFilter(Order.note), F.data == "nt:skip")
-async def note_skip(cb: CallbackQuery, state: FSMContext, session, user, t) -> None:
+async def note_skip(
+    cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, t: Callable[..., str]
+) -> None:
     await cb.answer()
     await confirm_card(cb, state, session, user, t)
 
 
 @router.message(StateFilter(Order.note), F.text, ~F.text.startswith("/"))
-async def note_typed(msg: Message, state: FSMContext, session, user, t) -> None:
+async def note_typed(
+    msg: Message, state: FSMContext, session: AsyncSession, user: User, t: Callable[..., str]
+) -> None:
     o = (await state.get_data()).get("o", {})
     o["note"] = (msg.text or "").strip()[:200]
     await state.update_data(o=o)
@@ -240,12 +272,17 @@ async def note_typed(msg: Message, state: FSMContext, session, user, t) -> None:
 # ---------- confirm ----------
 
 
-def depart_of(o: dict) -> datetime | None:
+def depart_of(o: dict[str, Any]) -> datetime | None:
     return datetime.fromisoformat(o["depart"]) if o.get("depart") else None
 
 
 async def confirm_card(
-    event, state: FSMContext, session: AsyncSession, user: User, t, extra_rows=()
+    event: CallbackQuery | Message,
+    state: FSMContext,
+    session: AsyncSession,
+    user: User,
+    t: Callable[..., str],
+    extra_rows: Sequence[list[InlineKeyboardButton]] = (),
 ) -> None:
     o = (await state.get_data())["o"]
     hint = await pricing.price_hint(session, o.get("from_id"), o.get("to_id"))
@@ -270,8 +307,8 @@ async def confirm_yes(
     session: AsyncSession,
     user: User,
     settings: Settings,
-    bus,
-    t,
+    bus: EventBus | None,
+    t: Callable[..., str],
 ) -> None:
     o = (await state.get_data()).get("o")
     if not o:
@@ -301,7 +338,7 @@ async def confirm_yes(
 
 
 @router.callback_query(StateFilter(Order.confirm), F.data == "cf:n")
-async def confirm_no(cb: CallbackQuery, state: FSMContext, t) -> None:
+async def confirm_no(cb: CallbackQuery, state: FSMContext, t: Callable[..., str]) -> None:
     await cb.answer()
     await state.clear()
     await show(cb, t("bot.order.dismissed"))
@@ -311,7 +348,12 @@ async def confirm_no(cb: CallbackQuery, state: FSMContext, t) -> None:
 
 
 async def _offer_parsed(
-    msg: Message, state: FSMContext, session: AsyncSession, user: User, t, o: dict
+    msg: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    user: User,
+    t: Callable[..., str],
+    o: dict[str, Any],
 ) -> None:
     await state.set_state(Order.confirm)
     await state.update_data(o=o)
@@ -324,7 +366,12 @@ async def _offer_parsed(
     StateFilter(default_state), F.chat.type == PRIVATE, F.text, ~F.text.startswith("/")
 )
 async def free_text(
-    msg: Message, state: FSMContext, session: AsyncSession, user: User, settings: Settings, t
+    msg: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    t: Callable[..., str],
 ) -> None:
     parsed = parse(msg.text or "", await PlaceIndex.load(session), utcnow())
     if parsed is None:  # no route found → the buttons (never a dead end)
@@ -356,7 +403,7 @@ async def start_from_guest(
     session: AsyncSession,
     user: User,
     settings: Settings,
-    t,
+    t: Callable[..., str],
     payload: str,
 ) -> bool:
     """`?start=g_<from>_<to>_<seats>_<depart minutes>` from a Guest Mode answer. False → not usable (plain greeting)."""
@@ -389,7 +436,9 @@ async def start_from_guest(
 
 
 @fallback.callback_query()
-async def stale_button(cb: CallbackQuery, bot: Bot, settings: Settings, t) -> None:
+async def stale_button(
+    cb: CallbackQuery, bot: Bot, settings: Settings, t: Callable[..., str]
+) -> None:
     """Last resort: a button nobody handles (old message, finished flow) — never leave the spinner hanging.
     In a group, with `TULPORGO_EPHEMERAL_GROUP` on, only the one who pressed it is told (ephemerally, with a way to the
     private chat); if that cannot be delivered the usual alert is shown."""
