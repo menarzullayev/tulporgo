@@ -17,18 +17,26 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 LINTER = ["uv", "run", "--no-sync", "--with", "import-linter==2.17", "lint-imports", "--no-cache"]
 
-needs_uv = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is required to run import-linter")
+needs_uv = pytest.mark.skipif(
+    shutil.which("uv") is None, reason="uv is required to run import-linter"
+)
 
 
 def _source_roots() -> str:
-    mypy_path = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["mypy"]["mypy_path"]
+    mypy_path = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"][
+        "mypy"
+    ]["mypy_path"]
     return os.pathsep.join(str((ROOT / p).resolve()) for p in mypy_path.split(","))
 
 
-def _lint(cwd: Path, pythonpath: str, config: str | None = None) -> subprocess.CompletedProcess[str]:
+def _lint(
+    cwd: Path, pythonpath: str, config: str | None = None
+) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ, PYTHONPATH=pythonpath)
     args = LINTER + ([config] if config else [])
-    return subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", timeout=300)
+    return subprocess.run(
+        args, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", timeout=300
+    )
 
 
 @needs_uv
@@ -70,10 +78,20 @@ NEGATIVE_CASES = [
 
 @needs_uv
 @pytest.mark.parametrize(("module", "bad_import", "contract"), NEGATIVE_CASES)
-def test_each_contract_breaks_on_a_bad_import(tmp_path: Path, module: str, bad_import: str, contract: str):
+def test_each_contract_breaks_on_a_bad_import(
+    tmp_path: Path, module: str, bad_import: str, contract: str
+):
     # A minimal project: real package names and the real contracts, plus one planted bad import.
-    for pkg in ("tulporgo_core", "tulporgo_core/shared", "tulporgo_core/infrastructure", "tulporgo_core/services",
-                "tulporgo_api", "tulporgo_bot", "tulporgo_payments", "tulporgo_userbot"):
+    for pkg in (
+        "tulporgo_core",
+        "tulporgo_core/shared",
+        "tulporgo_core/infrastructure",
+        "tulporgo_core/services",
+        "tulporgo_api",
+        "tulporgo_bot",
+        "tulporgo_payments",
+        "tulporgo_userbot",
+    ):
         (tmp_path / pkg).mkdir(parents=True)
         (tmp_path / pkg / "__init__.py").write_text("", encoding="utf-8")
     (tmp_path / module).write_text(bad_import, encoding="utf-8")
