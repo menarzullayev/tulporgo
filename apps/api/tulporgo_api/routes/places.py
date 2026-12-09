@@ -2,8 +2,9 @@
 
 import math
 import time
+from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.errors import NotFound
@@ -20,7 +21,7 @@ INDEX_TTL = (
 NEAREST_MAX_KM = 50.0
 
 
-def invalidate_place_index(app) -> None:
+def invalidate_place_index(app: FastAPI) -> None:
     app.state.place_index = None
 
 
@@ -33,7 +34,7 @@ async def get_index(request: Request, s: AsyncSession) -> PlaceIndex:
     return cached
 
 
-async def _views(s: AsyncSession, places: list[Place]) -> list[dict]:
+async def _views(s: AsyncSession, places: list[Place]) -> list[dict[str, Any]]:
     parent_ids = {p.parent_id for p in places if p.parent_id}
     names = {}
     if parent_ids:
@@ -46,13 +47,13 @@ async def _views(s: AsyncSession, places: list[Place]) -> list[dict]:
     ]
 
 
-@router.get("")
+@router.get("", response_model=None)
 async def search(
     request: Request,
     q: str = Query(default="", max_length=64),
     _: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
-):
+) -> object:
     q = q.strip()
     if not q:  # no query: the most used places first
         rows = (
@@ -78,8 +79,8 @@ async def search(
     return {"items": await _views(s, [by_id[r.id] for r in refs if r.id in by_id])}
 
 
-@router.get("/roots")
-async def roots(_: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+@router.get("/roots", response_model=None)
+async def roots(_: User = Depends(current_user), s: AsyncSession = Depends(get_session)) -> object:
     rows = (
         (await s.execute(select(Place).where(Place.parent_id.is_(None)).order_by(Place.name_uz)))
         .scalars()
@@ -97,13 +98,13 @@ def _km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 6371.0 * 2 * math.asin(math.sqrt(a))
 
 
-@router.get("/nearest")
+@router.get("/nearest", response_model=None)
 async def nearest(
     lat: float = Query(ge=-90, le=90),
     lon: float = Query(ge=-180, le=180),
     _: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
-):
+) -> object:
     """Snap a map tap to the closest known place that has coordinates (no external geocoder)."""
     rows = (
         (
@@ -127,10 +128,10 @@ async def nearest(
     return {"item": (await _views(s, [best]))[0], "distance_km": round(dist, 2)}
 
 
-@router.get("/{place_id}/children")
+@router.get("/{place_id}/children", response_model=None)
 async def children(
     place_id: int, _: User = Depends(current_user), s: AsyncSession = Depends(get_session)
-):
+) -> object:
     if await s.get(Place, place_id) is None:
         raise NotFound("place_not_found")
     rows = (

@@ -132,17 +132,6 @@ plugins = ["pydantic.mypy"]
 # shortcut: missing annotations in 74 modules; PR2b removes each module from this list as it is typed. Never add a module here.
 [[tool.mypy.overrides]]
 module = [
-    "tulporgo_api.deps",
-    "tulporgo_api.main",
-    "tulporgo_api.routes.auth_telegram",
-    "tulporgo_api.routes.common",
-    "tulporgo_api.routes.driver",
-    "tulporgo_api.routes.me",
-    "tulporgo_api.routes.places",
-    "tulporgo_api.routes.requests",
-    "tulporgo_api.routes.share",
-    "tulporgo_api.routes.trips",
-    "tulporgo_api.telegram_api",
     "tulporgo_bot.context",
     "tulporgo_bot.delivery",
     "tulporgo_bot.handlers",
