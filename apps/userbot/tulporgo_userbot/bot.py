@@ -22,9 +22,12 @@ from aiogram.types import (
     Message,
     WebAppInfo,
 )
+from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.config import Settings
 from tulporgo_core.emoji import decorate
-from tulporgo_core.enums import UserbotStatus
+from tulporgo_core.enums import Lang, UserbotStatus
 from tulporgo_core.errors import DomainError
+from tulporgo_core.events import EventBus
 from tulporgo_core.i18n import t as i18n_t
 from tulporgo_core.models import Driver, User, UserbotAccount
 
@@ -75,13 +78,13 @@ async def _show(
         await target.answer(text, reply_markup=markup)
 
 
-def _error_text(e: DomainError, lang) -> str:
+def _error_text(e: DomainError, lang: Lang) -> str:
     key = f"userbot.err.{e.code}"
     text = i18n_t(key, lang)
     return text if text != key else i18n_t("userbot.err.generic", lang)
 
 
-async def _ctx(session, user: User) -> tuple[Driver, UserbotAccount | None]:
+async def _ctx(session: AsyncSession, user: User) -> tuple[Driver, UserbotAccount | None]:
     driver = await service.require_driver(session, user)
     return driver, await service.get_account(session, driver)
 
@@ -98,7 +101,7 @@ def _status_line(account: UserbotAccount | None, t) -> str:
     return t(f"userbot.status.{st}")
 
 
-def _menu_text(account: UserbotAccount | None, settings, t) -> str:
+def _menu_text(account: UserbotAccount | None, settings: Settings, t) -> str:
     status = _status_line(account, t)
     if account is not None and account.session_encrypted:
         cap = account.daily_max_posts if account.daily_max_posts else t("userbot.cap.none")
@@ -112,7 +115,7 @@ def _menu_text(account: UserbotAccount | None, settings, t) -> str:
     return t("userbot.menu", status=status)
 
 
-def _menu_markup(account: UserbotAccount | None, settings, t) -> InlineKeyboardMarkup:
+def _menu_markup(account: UserbotAccount | None, settings: Settings, t) -> InlineKeyboardMarkup:
     status = account.status if account is not None else None
     connected = (
         account is not None
@@ -150,7 +153,9 @@ def _menu_markup(account: UserbotAccount | None, settings, t) -> InlineKeyboardM
     return _kb(*rows) if rows else _kb()
 
 
-async def _menu(target, session, settings, user, t, note: str = "") -> None:
+async def _menu(
+    target, session: AsyncSession, settings: Settings, user: User, t, note: str = ""
+) -> None:
     driver, account = await _ctx(session, user)
     if (
         account is None
@@ -174,7 +179,7 @@ async def _menu(target, session, settings, user, t, note: str = "") -> None:
     await _show(target, (note + "\n\n" if note else "") + text, _menu_markup(account, settings, t))
 
 
-async def _guarded(target, lang, coro) -> None:
+async def _guarded(target, lang: Lang, coro) -> None:
     try:
         await coro
     except DomainError as e:
@@ -189,19 +194,37 @@ async def _guarded(target, lang, coro) -> None:
 
 
 @router.message(Command("elon"), F.chat.type == "private")
-async def cmd_elon(message: Message, state: FSMContext, session, settings, user, lang, t, **_):
+async def cmd_elon(
+    message: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    settings: Settings,
+    user: User,
+    lang: Lang,
+    t,
+    **_,
+) -> None:
     await state.clear()
     await _guarded(message, lang, _menu(message, session, settings, user, t))
 
 
 @router.callback_query(F.data == "ub:menu")
-async def cb_menu(cq: CallbackQuery, state: FSMContext, session, settings, user, lang, t, **_):
+async def cb_menu(
+    cq: CallbackQuery,
+    state: FSMContext,
+    session: AsyncSession,
+    settings: Settings,
+    user: User,
+    lang: Lang,
+    t,
+    **_,
+) -> None:
     await state.clear()
     await _guarded(cq, lang, _menu(cq, session, settings, user, t))
 
 
 @router.callback_query(F.data == "ub:close")
-async def cb_close(cq: CallbackQuery, **_):
+async def cb_close(cq: CallbackQuery, **_) -> None:
     try:
         if isinstance(cq.message, Message):  # None / inaccessible: nothing we can delete
             await cq.message.delete()
@@ -211,7 +234,9 @@ async def cb_close(cq: CallbackQuery, **_):
 
 
 @router.callback_query(F.data == "ub:consent")
-async def cb_consent(cq: CallbackQuery, session, settings, user, lang, t, **_):
+async def cb_consent(
+    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang, t, **_
+) -> None:
     async def go():
         driver, _ = await _ctx(session, user)
         await service.accept_consent(session, driver, settings)
@@ -223,7 +248,9 @@ async def cb_consent(cq: CallbackQuery, session, settings, user, lang, t, **_):
 # ---------------------------------------------------------------- groups
 
 
-def _groups_view(account: UserbotAccount, driver: Driver, settings, t, page: int):
+def _groups_view(
+    account: UserbotAccount, driver: Driver, settings: Settings, t, page: int
+) -> object:
     groups = sorted(account.groups, key=lambda g: g.id)
     limit = service.selection_limit(driver, settings)
     pages = max(1, -(-len(groups) // PAGE))
@@ -254,7 +281,9 @@ def _groups_view(account: UserbotAccount, driver: Driver, settings, t, page: int
 
 
 @router.callback_query(F.data.startswith("ub:groups:"))
-async def cb_groups(cq: CallbackQuery, session, settings, user, lang, t, **_):
+async def cb_groups(
+    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang, t, **_
+) -> None:
     async def go():
         driver, account = await _ctx(session, user)
         if account is None or not account.session_encrypted:
@@ -266,7 +295,9 @@ async def cb_groups(cq: CallbackQuery, session, settings, user, lang, t, **_):
 
 
 @router.callback_query(F.data.startswith("ub:g:"))
-async def cb_group_toggle(cq: CallbackQuery, session, settings, user, lang, t, **_):
+async def cb_group_toggle(
+    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang, t, **_
+) -> None:
     async def go():
         _, _, gid, page = cq.data.split(":")
         driver, account = await _ctx(session, user)
@@ -283,7 +314,16 @@ async def cb_group_toggle(cq: CallbackQuery, session, settings, user, lang, t, *
 
 
 @router.callback_query(F.data == "ub:sync")
-async def cb_sync(cq: CallbackQuery, session, settings, bus, user, lang, t, **_):
+async def cb_sync(
+    cq: CallbackQuery,
+    session: AsyncSession,
+    settings: Settings,
+    bus: EventBus | None,
+    user: User,
+    lang: Lang,
+    t,
+    **_,
+) -> None:
     async def go():
         driver, account = await _ctx(session, user)
         if account is None:
@@ -303,7 +343,9 @@ async def cb_sync(cq: CallbackQuery, session, settings, bus, user, lang, t, **_)
 
 
 @router.callback_query(F.data == "ub:int")
-async def cb_interval(cq: CallbackQuery, session, settings, user, lang, t, **_):
+async def cb_interval(
+    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang, t, **_
+) -> None:
     async def go():
         _, account = await _ctx(session, user)
         if account is None:
@@ -329,7 +371,9 @@ async def cb_interval(cq: CallbackQuery, session, settings, user, lang, t, **_):
 
 
 @router.callback_query(F.data.startswith("ub:i:"))
-async def cb_interval_safe(cq: CallbackQuery, session, settings, user, lang, t, **_):
+async def cb_interval_safe(
+    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang, t, **_
+) -> None:
     async def go():
         minutes = int(cq.data.split(":")[2])
         _, account = await _ctx(session, user)
@@ -343,7 +387,7 @@ async def cb_interval_safe(cq: CallbackQuery, session, settings, user, lang, t, 
 
 
 @router.callback_query(F.data.startswith("ub:ir:"))
-async def cb_interval_warn(cq: CallbackQuery, lang, settings, t, **_):
+async def cb_interval_warn(cq: CallbackQuery, lang: Lang, settings: Settings, t, **_) -> None:
     minutes = int((cq.data or "").split(":")[2])
     await _show(
         cq,
@@ -356,7 +400,9 @@ async def cb_interval_warn(cq: CallbackQuery, lang, settings, t, **_):
 
 
 @router.callback_query(F.data.startswith("ub:ia:"))
-async def cb_interval_ack(cq: CallbackQuery, session, settings, user, lang, t, **_):
+async def cb_interval_ack(
+    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang, t, **_
+) -> None:
     async def go():
         minutes = int(cq.data.split(":")[2])
         _, account = await _ctx(session, user)
@@ -374,7 +420,9 @@ async def cb_interval_ack(cq: CallbackQuery, session, settings, user, lang, t, *
 
 
 @router.callback_query(F.data == "ub:tpl")
-async def cb_template(cq: CallbackQuery, session, settings, user, lang, t, **_):
+async def cb_template(
+    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang, t, **_
+) -> None:
     async def go():
         _, account = await _ctx(session, user)
         tpl = template.loads(account.post_template) if account else None
@@ -399,7 +447,9 @@ async def cb_template(cq: CallbackQuery, session, settings, user, lang, t, **_):
 
 
 @router.callback_query(F.data == "ub:tpl_edit")
-async def cb_template_edit(cq: CallbackQuery, state: FSMContext, session, user, lang, t, **_):
+async def cb_template_edit(
+    cq: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, lang: Lang, t, **_
+) -> None:
     async def go():
         _, account = await _ctx(session, user)
         if account is None:
@@ -412,7 +462,7 @@ async def cb_template_edit(cq: CallbackQuery, state: FSMContext, session, user, 
 
 async def _step(
     message: Message, state: FSMContext, t, field: str, value: str, parse, next_state, ask_key: str
-):
+) -> object:
     try:
         parsed = parse(value)
     except Invalid:
@@ -425,7 +475,7 @@ async def _step(
 
 
 @router.message(TemplateForm.from_, F.text)
-async def tpl_from(message: Message, state: FSMContext, t, **_):
+async def tpl_from(message: Message, state: FSMContext, t, **_) -> None:
     await _step(
         message,
         state,
@@ -439,7 +489,7 @@ async def tpl_from(message: Message, state: FSMContext, t, **_):
 
 
 @router.message(TemplateForm.to, F.text)
-async def tpl_to(message: Message, state: FSMContext, t, **_):
+async def tpl_to(message: Message, state: FSMContext, t, **_) -> None:
     await _step(
         message,
         state,
@@ -453,7 +503,7 @@ async def tpl_to(message: Message, state: FSMContext, t, **_):
 
 
 @router.message(TemplateForm.time, F.text)
-async def tpl_time(message: Message, state: FSMContext, t, **_):
+async def tpl_time(message: Message, state: FSMContext, t, **_) -> None:
     await _step(
         message,
         state,
@@ -467,7 +517,7 @@ async def tpl_time(message: Message, state: FSMContext, t, **_):
 
 
 @router.message(TemplateForm.seats, F.text)
-async def tpl_seats(message: Message, state: FSMContext, t, **_):
+async def tpl_seats(message: Message, state: FSMContext, t, **_) -> None:
     await _step(
         message,
         state,
@@ -481,12 +531,21 @@ async def tpl_seats(message: Message, state: FSMContext, t, **_):
 
 
 @router.message(TemplateForm.price, F.text)
-async def tpl_price(message: Message, state: FSMContext, session, settings, user, lang, t, **_):
+async def tpl_price(
+    message: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    settings: Settings,
+    user: User,
+    lang: Lang,
+    t,
+    **_,
+) -> None:
     try:
         price = template.parse_price(message.text)
     except Invalid:
         await message.answer(t("userbot.template.bad"))
-        return
+        return None
     data = await state.get_data()
     await state.clear()
 
@@ -513,7 +572,9 @@ async def tpl_price(message: Message, state: FSMContext, session, settings, user
 
 
 @router.callback_query(F.data == "ub:pause")
-async def cb_pause(cq: CallbackQuery, session, settings, user, lang, t, **_):
+async def cb_pause(
+    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang, t, **_
+) -> None:
     async def go():
         _, account = await _ctx(session, user)
         if account is None:
@@ -525,7 +586,9 @@ async def cb_pause(cq: CallbackQuery, session, settings, user, lang, t, **_):
 
 
 @router.callback_query(F.data == "ub:resume")
-async def cb_resume(cq: CallbackQuery, session, settings, user, lang, t, **_):
+async def cb_resume(
+    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang, t, **_
+) -> None:
     async def go():
         driver, account = await _ctx(session, user)
         if account is None:
@@ -538,7 +601,7 @@ async def cb_resume(cq: CallbackQuery, session, settings, user, lang, t, **_):
 
 
 @router.callback_query(F.data == "ub:logout")
-async def cb_logout_ask(cq: CallbackQuery, t, **_):
+async def cb_logout_ask(cq: CallbackQuery, t, **_) -> None:
     await _show(
         cq,
         t("userbot.logout.ask"),
@@ -552,7 +615,9 @@ async def cb_logout_ask(cq: CallbackQuery, t, **_):
 
 
 @router.callback_query(F.data == "ub:logout_yes")
-async def cb_logout(cq: CallbackQuery, session, settings, user, lang, t, **_):
+async def cb_logout(
+    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang, t, **_
+) -> None:
     async def go():
         _, account = await _ctx(session, user)
         if account is None:

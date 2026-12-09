@@ -72,7 +72,7 @@ class UserbotClient(Protocol):
     def on_group_delete(self, handler: GroupDeletionHandler) -> None: ...  # decision 75
 
 
-# session string (None = brand new, unauthorised session) -> client
+# session string (None = brand new, unauthorised session: AsyncSession) -> client
 ClientFactory = Callable[[str | None], UserbotClient]
 
 

@@ -17,7 +17,7 @@ class UploadFailed(DomainError):
 class TelegramUploader:
     def __init__(
         self, token: str, base_url: str = "https://api.telegram.org", timeout: float = 30.0
-    ):
+    ) -> None:
         self._token = token
         self._base = base_url.rstrip("/")
         self._timeout = timeout

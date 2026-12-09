@@ -11,6 +11,7 @@ import hmac
 import json
 import time
 from collections.abc import AsyncIterator
+from typing import Any
 from urllib.parse import parse_qsl
 
 from fastapi import Depends, Header, HTTPException, Request
@@ -29,7 +30,7 @@ def get_settings(request: Request) -> Settings:
     return request.app.state.settings
 
 
-def get_bus(request: Request):
+def get_bus(request: Request) -> object:
     return request.app.state.bus
 
 
@@ -38,7 +39,7 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
         yield s
 
 
-def validate_init_data(init_data: str, bot_token: str, now: float | None = None) -> dict:
+def validate_init_data(init_data: str, bot_token: str, now: float | None = None) -> dict[str, Any]:
     """Return the parsed fields (user decoded from JSON) or raise ValueError."""
     pairs = dict(parse_qsl(init_data, keep_blank_values=True, strict_parsing=False))
     received = pairs.pop("hash", None)

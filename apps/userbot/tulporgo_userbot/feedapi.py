@@ -10,7 +10,7 @@ Only the driver's own filters, only his selected taxi groups, only existing plac
 """
 
 import re
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
@@ -99,7 +99,7 @@ def _apply(f: DriverFilter, body: FilterIn) -> None:
     f.group_chat_ids = sorted(set(body.group_chat_ids))
 
 
-async def _out(s: AsyncSession, f: DriverFilter) -> dict:
+async def _out(s: AsyncSession, f: DriverFilter) -> dict[str, Any]:
     ids = {i for r in f.routes for i in (r.get("from"), r.get("to")) if i}
     names = (
         dict((await s.execute(select(Place.id, Place.name_uz).where(Place.id.in_(ids)))).all())
@@ -107,7 +107,7 @@ async def _out(s: AsyncSession, f: DriverFilter) -> dict:
         else {}
     )
 
-    def place(i):
+    def place(i) -> object:
         return {"id": i, "name": names.get(i, "?")} if i else None
 
     return {
@@ -134,7 +134,7 @@ async def _out(s: AsyncSession, f: DriverFilter) -> dict:
     }
 
 
-async def _state(s: AsyncSession, driver: Driver) -> dict:
+async def _state(s: AsyncSession, driver: Driver) -> dict[str, Any]:
     account = await service.get_account(s, driver)
     filters = (
         (
@@ -169,14 +169,16 @@ async def _own(s: AsyncSession, driver: Driver, filter_id: int) -> DriverFilter:
 
 
 @router.get("")
-async def feed_state(driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)):
+async def feed_state(
+    driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)
+) -> object:
     return await _state(s, driver)
 
 
 @router.post("/filters")
 async def filter_create(
     body: FilterIn, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)
-):
+) -> object:
     count = (
         await s.execute(
             select(func.count())
@@ -200,7 +202,7 @@ async def filter_update(
     body: FilterIn,
     driver: Driver = Depends(_driver),
     s: AsyncSession = Depends(get_session),
-):
+) -> object:
     f = await _own(s, driver, filter_id)
     await _validate(s, driver, body)
     _apply(f, body)
@@ -211,7 +213,7 @@ async def filter_update(
 @router.delete("/filters/{filter_id}")
 async def filter_delete(
     filter_id: int, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)
-):
+) -> object:
     await s.delete(await _own(s, driver, filter_id))
     await s.flush()
     return {"ok": True}
@@ -220,7 +222,7 @@ async def filter_delete(
 @router.post("/pause")
 async def feed_pause(
     body: PauseIn, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)
-):
+) -> object:
     driver.feed_paused = body.paused
     await s.flush()
     return await _state(s, driver)

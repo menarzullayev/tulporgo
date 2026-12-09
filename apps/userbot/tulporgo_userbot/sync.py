@@ -9,6 +9,7 @@ from telethon import errors as tg
 from tulporgo_core.config import Settings
 from tulporgo_core.db import utcnow
 from tulporgo_core.enums import UserbotStatus
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import UserbotAccount, UserbotGroup
 
 from . import service
@@ -32,7 +33,7 @@ async def refresh_groups(
     account: UserbotAccount,
     settings: Settings,
     factory: ClientFactory,
-    bus=None,
+    bus: EventBus | None = None,
     now: datetime | None = None,
 ) -> list[UserbotGroup]:
     now = now or utcnow()

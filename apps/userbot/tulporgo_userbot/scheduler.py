@@ -15,6 +15,7 @@ import random
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -22,8 +23,8 @@ from sqlalchemy.orm import selectinload
 from telethon import errors as tg
 from tulporgo_core.config import Settings
 from tulporgo_core.db import session_scope, utcnow
-from tulporgo_core.enums import PostStatus, UserbotStatus
-from tulporgo_core.events import UserbotStopped
+from tulporgo_core.enums import Lang, PostStatus, UserbotStatus
+from tulporgo_core.events import EventBus, UserbotStopped
 from tulporgo_core.i18n import lang_of, t
 from tulporgo_core.models import Driver, User, UserbotAccount, UserbotGroup, UserbotPost
 from tulporgo_core.services import billing
@@ -59,8 +60,8 @@ GROUP_STOP_ERRORS = (
 class _Outbox:
     """What to do after the transaction commits: notices to the driver and events for other processes."""
 
-    notices: list[tuple[int, str, str, dict]]  # tg_id, lang, i18n key, params
-    events: list
+    notices: list[tuple[int, str, str, dict[str, Any]]]  # tg_id, lang, i18n key, params
+    events: list[Any]
 
 
 class Scheduler:
@@ -68,7 +69,7 @@ class Scheduler:
         self,
         maker: async_sessionmaker[AsyncSession],
         settings: Settings,
-        bus,
+        bus: EventBus | None,
         factory: ClientFactory,
         notifier: Notifier,
         *,
@@ -241,7 +242,7 @@ class Scheduler:
         account: UserbotAccount,
         group: UserbotGroup,
         user: User,
-        lang,
+        lang: Lang,
         text: str,
         now: datetime,
         out: _Outbox,
@@ -317,7 +318,7 @@ class Scheduler:
         account: UserbotAccount,
         reason: str,
         user: User,
-        lang,
+        lang: Lang,
         out: _Outbox,
         *,
         drop_session: bool = False,
