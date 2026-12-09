@@ -127,33 +127,6 @@ strict = true
 warn_unused_ignores = true
 plugins = ["pydantic.mypy"]
 
-# Temporary (decision 0007.6, orchestrator rule for PR1): these modules still have legacy strict errors
-# (no-untyped-def, type-arg, no-untyped-call, no-any-return, union-attr, var-annotated).
-# shortcut: missing annotations in 74 modules; PR2b removes each module from this list as it is typed. Never add a module here.
-[[tool.mypy.overrides]]
-module = [
-    "tulporgo_bot.handlers",
-    "tulporgo_bot.handlers.admin",
-    "tulporgo_bot.handlers.commands",
-    "tulporgo_bot.handlers.driver",
-    "tulporgo_bot.handlers.groupcmds",
-    "tulporgo_bot.handlers.guest",
-    "tulporgo_bot.handlers.joinguard",
-    "tulporgo_bot.handlers.mytrips",
-    "tulporgo_bot.handlers.offers",
-    "tulporgo_bot.handlers.order",
-    "tulporgo_bot.handlers.privacy",
-    "tulporgo_bot.handlers.recipients",
-    "tulporgo_bot.handlers.start",
-    "tulporgo_bot.handlers.trips",
-]
-disallow_untyped_defs = false
-disallow_incomplete_defs = false
-disallow_untyped_calls = false
-disallow_any_generics = false
-warn_return_any = false
-disable_error_code = ["union-attr", "var-annotated", "no-any-return"]
-
 # Untyped third-party packages (no stubs): per-package only, never global (0008.31 style)
 [[tool.mypy.overrides]]
 module = ["telethon", "telethon.*", "boto3", "boto3.*", "botocore", "botocore.*"]

@@ -1,7 +1,9 @@
 """Guest Mode (Bot API 10.0, decision 47d): the bot is mentioned in any group; it sees only that message and answers
 with `answerGuestQuery`: the parsed route plus a deep link to finish the order privately."""
+
 import logging
 import re
+from collections.abc import Callable
 
 from aiogram import Bot, Router
 from aiogram.exceptions import TelegramAPIError
@@ -32,28 +34,41 @@ def strip_mention(text: str, bot_username: str) -> str:
 
 
 @router.guest_message()
-async def on_guest(msg: Message, bot: Bot, session: AsyncSession, settings: Settings, t) -> None:
+async def on_guest(
+    msg: Message, bot: Bot, session: AsyncSession, settings: Settings, t: Callable[..., str]
+) -> None:
     if not msg.guest_query_id:
         return
-    parsed = parse(strip_mention(msg.text or msg.caption or "", settings.bot_username),
-                   await PlaceIndex.load(session), utcnow())
+    parsed = parse(
+        strip_mention(msg.text or msg.caption or "", settings.bot_username),
+        await PlaceIndex.load(session),
+        utcnow(),
+    )
     if parsed is None:
         text = t("bot.guest.not_understood")
         link = deep_link(settings, "order")
     else:
         a = parsed.from_place.name if parsed.from_place else parsed.from_text
         b = parsed.to_place.name if parsed.to_place else parsed.to_text
-        lines = [f"<b>{t('bot.guest.title')}</b>", f"📍 {esc(a)} → {esc(b)}", f"🕐 {time_html(parsed.depart_at, t)}",
-                 f"👥 {t('bot.seats_n', n=parsed.seats)}", "", t("bot.guest.finish")]
+        lines = [
+            f"<b>{t('bot.guest.title')}</b>",
+            f"📍 {esc(a)} → {esc(b)}",
+            f"🕐 {time_html(parsed.depart_at, t)}",
+            f"👥 {t('bot.seats_n', n=parsed.seats)}",
+            "",
+            t("bot.guest.finish"),
+        ]
         text = "\n".join(lines)
         link = deep_link(settings, guest_payload(parsed))
     result = InlineQueryResultArticle(
-        id="order", title=t("bot.guest.title"),
-        input_message_content=InputTextMessageContent(message_text=emoji.decorate(text), parse_mode="HTML"),
-        reply_markup=kb([btn(f"🚕 {t('bot.guest.button')}", url=link, style="primary")]))
+        id="order",
+        title=t("bot.guest.title"),
+        input_message_content=InputTextMessageContent(
+            message_text=emoji.decorate(text), parse_mode="HTML"
+        ),
+        reply_markup=kb([btn(f"🚕 {t('bot.guest.button')}", url=link, style="primary")]),
+    )
     try:
         await bot.answer_guest_query(guest_query_id=msg.guest_query_id, result=result)
-    except TelegramAPIError as e:                         # query expired / bot not enabled for guests: nothing to do
+    except TelegramAPIError as e:  # query expired / bot not enabled for guests: nothing to do
         log.warning("answerGuestQuery failed: %s", e)
-
-

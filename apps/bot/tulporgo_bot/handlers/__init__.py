@@ -5,13 +5,32 @@ Integration points (see docs/goals/README.md):
     fallback — free text and stale buttons; included LAST so other workstreams' handlers win
     setup()  — called once at start-up: event subscribers, command menus, background jobs
 """
+
 import asyncio
 import logging
 from dataclasses import dataclass, field
+from typing import Any
 
-from aiogram import Router
+from aiogram import Bot, Router
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from tulporgo_core.config import Settings
+from tulporgo_core.events import InMemoryBus
 
-from . import admin, driver, errors, groupcmds, guest, joinguard, mytrips, offers, order, picker, privacy, start, trips
+from . import (
+    admin,
+    driver,
+    errors,
+    groupcmds,
+    guest,
+    joinguard,
+    mytrips,
+    offers,
+    order,
+    picker,
+    privacy,
+    start,
+    trips,
+)
 from .notify import Notifier
 
 log = logging.getLogger(__name__)
@@ -19,8 +38,20 @@ log = logging.getLogger(__name__)
 router = Router(name="bot")
 router.message.middleware(errors.ErrorMiddleware())
 router.callback_query.middleware(errors.ErrorMiddleware())
-for sub in (start.router, picker.router, order.router, guest.router, offers.router, trips.router, driver.router,
-            admin.router, mytrips.router, privacy.router, joinguard.router, groupcmds.router):
+for sub in (
+    start.router,
+    picker.router,
+    order.router,
+    guest.router,
+    offers.router,
+    trips.router,
+    driver.router,
+    admin.router,
+    mytrips.router,
+    privacy.router,
+    joinguard.router,
+    groupcmds.router,
+):
     router.include_router(sub)
 
 fallback = order.fallback
@@ -31,7 +62,7 @@ fallback.callback_query.middleware(errors.ErrorMiddleware())
 @dataclass
 class Runtime:
     notifier: Notifier
-    tasks: list[asyncio.Task] = field(default_factory=list)
+    tasks: list[asyncio.Task[Any]] = field(default_factory=list)
 
     async def stop(self) -> None:
         for task in self.tasks:
@@ -39,9 +70,16 @@ class Runtime:
         await asyncio.gather(*self.tasks, return_exceptions=True)
 
 
-async def setup(bot, maker, settings, bus, jobs: bool = True) -> Runtime:
+async def setup(
+    bot: Bot,
+    maker: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    bus: InMemoryBus,
+    jobs: bool = True,
+) -> Runtime:
     """Subscribe the notifier to the event bus, publish the command menus, start the background jobs."""
-    from .. import delivery, jobs as job_mod
+    from .. import delivery
+    from .. import jobs as job_mod
     from ..config import get_extra
     from . import commands
 
@@ -53,11 +91,25 @@ async def setup(bot, maker, settings, bus, jobs: bool = True) -> Runtime:
     await commands.set_defaults(bot, extra)
     if jobs:
         runtime.tasks = [
-            asyncio.create_task(job_mod.every(extra.expire_every_seconds, lambda: job_mod.expire_once(bot, maker, bus),
-                                              "expire")),
-            asyncio.create_task(job_mod.weekly_loop(bot, maker, settings, extra.report_weekday, extra.report_hour)),
-            asyncio.create_task(job_mod.every(extra.tags_every_seconds, notifier.tags.sync, "member-tags")),
-            asyncio.create_task(job_mod.every(extra.documents_purge_every_seconds,
-                                              lambda: job_mod.purge_documents_once(maker), "documents-purge")),
+            asyncio.create_task(
+                job_mod.every(
+                    extra.expire_every_seconds,
+                    lambda: job_mod.expire_once(bot, maker, bus),
+                    "expire",
+                )
+            ),
+            asyncio.create_task(
+                job_mod.weekly_loop(bot, maker, settings, extra.report_weekday, extra.report_hour)
+            ),
+            asyncio.create_task(
+                job_mod.every(extra.tags_every_seconds, notifier.tags.sync, "member-tags")
+            ),
+            asyncio.create_task(
+                job_mod.every(
+                    extra.documents_purge_every_seconds,
+                    lambda: job_mod.purge_documents_once(maker),
+                    "documents-purge",
+                )
+            ),
         ]
     return runtime
