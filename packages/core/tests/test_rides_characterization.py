@@ -1,4 +1,4 @@
-"""Characterization of tulporgo_core.services.rides as it behaves before the D1c split.
+"""Characterization of tulporgo_core.infrastructure.rides as it behaves before the D1c split.
 
 Each test pins one transition or one refusal (error code) of the request, offer and trip state machine, plus the
 expiry and cancellation rules. A move or split must keep every assertion green; a change is a separate decision.
@@ -9,10 +9,11 @@ from datetime import timedelta
 import pytest
 from core_factories import make_driver, make_user
 from sqlalchemy import select
+from tulporgo_core.domain.rides import MAX_OPEN_REQUESTS, MAX_PRICE
+from tulporgo_core.infrastructure import rides
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.events import InMemoryBus, RequestCreated
 from tulporgo_core.infrastructure.models import Trip
-from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import DriverStatus, OfferStatus, RequestStatus, TripStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid, NotFound
 
@@ -85,7 +86,7 @@ async def test_a_departure_up_to_10_minutes_ago_is_accepted(s, settings):
 
 async def test_a_passenger_has_at_most_three_open_requests(s, settings):
     p = await make_user(s)
-    for _ in range(rides.MAX_OPEN_REQUESTS):
+    for _ in range(MAX_OPEN_REQUESTS):
         await rides.create_request(s, p, settings, from_text="A", to_text="B")
     with pytest.raises(Conflict) as exc:
         await rides.create_request(s, p, settings, from_text="A", to_text="B")
@@ -167,12 +168,12 @@ async def test_only_an_active_driver_can_send_an_offer(s, settings, places, stat
 async def test_an_offer_price_must_be_between_1000_and_the_maximum(s, settings, places):
     _, r = await _request(s, settings, places)
     d = await make_driver(s, settings)
-    for bad in (999, rides.MAX_PRICE + 1):
+    for bad in (999, MAX_PRICE + 1):
         with pytest.raises(Invalid) as exc:
             await rides.send_offer(s, d, r, settings, bad)
         assert exc.value.code == "bad_price"
-    o = await rides.send_offer(s, d, r, settings, rides.MAX_PRICE)
-    assert o.price == rides.MAX_PRICE
+    o = await rides.send_offer(s, d, r, settings, MAX_PRICE)
+    assert o.price == MAX_PRICE
 
 
 async def test_a_driver_cannot_offer_on_their_own_request(s, settings, places):

@@ -12,6 +12,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.methods import SetChatMemberTag
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from tulporgo_core.infrastructure import rides
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import session_scope
 from tulporgo_core.infrastructure.events import (
@@ -26,7 +27,6 @@ from tulporgo_core.infrastructure.events import (
     TripCompleted,
 )
 from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, Trip, User
-from tulporgo_core.services import rides
 from tulporgo_core.shared import i18n
 from tulporgo_core.shared.enums import OfferStatus, RequestStatus, TripStatus
 

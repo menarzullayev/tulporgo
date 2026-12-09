@@ -25,10 +25,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "tulporgo_bot"
 CORE_PKG = Path(core_services.__file__).parents[1]
 # domain modules that raised codes before the D1b move: the services package plus the modules now in infrastructure
-MOVED_TO_INFRA = ["users", "drivers", "feedback", "pricing", "referral", "kpi", "billing"]
+MOVED_TO_INFRA = ["users", "drivers", "feedback", "pricing", "referral", "kpi", "billing", "rides"]
 CORE_SOURCES = [
     *CORE_PKG.joinpath("services").glob("*.py"),
     *(CORE_PKG / "infrastructure" / f"{m}.py" for m in MOVED_TO_INFRA),
+    CORE_PKG / "domain" / "rides.py",
 ]
 BOT_KEYS = {k: v for k, v in i18n.catalog().items() if k.startswith("bot.")}
 KEY_USE = re.compile(r"""["'](bot\.[a-z_][a-z_.0-9]*)["']""")

@@ -1,13 +1,14 @@
 """Passenger request → driver offers → (counter) → accept → trip (decisions 6, 7, 13)."""
 
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Literal, overload
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tulporgo_core.domain import rides as domain
 from tulporgo_core.infrastructure import billing, pricing
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import rowcount, utcnow
@@ -30,9 +31,6 @@ from tulporgo_core.shared.enums import (
 )
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid, NotFound
 
-MAX_OPEN_REQUESTS = 3
-MAX_PRICE = 5_000_000
-
 
 async def create_request(
     s: AsyncSession,
@@ -49,17 +47,17 @@ async def create_request(
     source: str = RequestSource.BUTTONS,
     bus: EventBus | None = None,
 ) -> RideRequest:
-    if passenger.is_blocked:
-        raise Forbidden("blocked")
-    if not (1 <= seats <= 8):
-        raise Invalid("bad_seats")
-    if not from_text.strip() or not to_text.strip():
-        raise Invalid("route_required")
-    if from_place_id and from_place_id == to_place_id:
-        raise Invalid("same_place")
     now = utcnow()
-    if depart_at and depart_at < now - timedelta(minutes=10):
-        raise Invalid("depart_in_past")
+    domain.check_request_fields(
+        blocked=passenger.is_blocked,
+        seats=seats,
+        from_text=from_text,
+        to_text=to_text,
+        from_place_id=from_place_id,
+        to_place_id=to_place_id,
+        depart_at=depart_at,
+        now=now,
+    )
     open_count = len(
         (
             await s.execute(
@@ -70,8 +68,7 @@ async def create_request(
             )
         ).all()
     )
-    if open_count >= MAX_OPEN_REQUESTS:
-        raise Conflict("too_many_open_requests")
+    domain.check_open_requests(open_count)
     r = RideRequest(
         passenger_id=passenger.id,
         from_text=from_text.strip()[:128],
@@ -83,7 +80,7 @@ async def create_request(
         women_only=passenger.is_woman,
         note=(note or "").strip()[:256] or None,
         source=source,
-        expires_at=max(now, depart_at or now) + timedelta(minutes=settings.request_ttl_minutes),
+        expires_at=domain.request_expires_at(now, depart_at, settings.request_ttl_minutes),
     )
     r.price_hint = await pricing.price_hint(s, from_place_id, to_place_id)
     s.add(r)
@@ -190,19 +187,13 @@ async def send_offer(
         raise Conflict("request_not_open")
     if r.passenger_id == driver.user_id:
         raise Invalid("own_request")
-    if not (1_000 <= price <= MAX_PRICE):
-        raise Invalid("bad_price")
+    domain.check_offer_price(price)
     if driver.seats < r.seats:
         raise Invalid("not_enough_seats")
     o = (
         await s.execute(select(Offer).where(Offer.request_id == r.id, Offer.driver_id == driver.id))
     ).scalar_one_or_none()
-    if o and o.status in (
-        OfferStatus.ACCEPTED,
-        OfferStatus.WITHDRAWN,
-        OfferStatus.DECLINED,
-        OfferStatus.EXPIRED,
-    ):
+    if o and domain.offer_is_closed(o.status):
         raise Conflict("offer_closed")
     if o is None:
         o = Offer(request_id=r.id, driver_id=driver.id, price=price)
@@ -227,8 +218,7 @@ async def counter_offer(
         raise Forbidden("not_your_request")
     if r.status != RequestStatus.OPEN or o.status != OfferStatus.SENT:
         raise Conflict("offer_not_open")
-    if not (1_000 <= counter_price < o.price):
-        raise Invalid("counter_must_be_lower")
+    domain.check_counter(o.price, counter_price)
     o.counter_price, o.status = counter_price, OfferStatus.COUNTERED
     if bus:
         await bus.publish(OfferCountered(o.id, counter_price))
@@ -362,7 +352,9 @@ async def cancel_trip(s: AsyncSession, user: User, t: Trip, bus: EventBus | None
     o = await s.get(Offer, t.offer_id)
     if o is not None:
         o.status = OfferStatus.WITHDRAWN
-    if actor == "driver" and r.expires_at and r.expires_at > utcnow():
+    if domain.cancel_reopens_request(
+        by_driver=actor == "driver", expires_at=r.expires_at, now=utcnow()
+    ):
         r.status = RequestStatus.OPEN  # other drivers can offer again; the cancelled trip stays
         if bus:  # as history (complaints, driver reliability)
             await bus.publish(RequestCreated(r.id))

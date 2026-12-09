@@ -1,5 +1,5 @@
 """Offers: the driver types a price (decision 7), the passenger accepts / counters / declines, the driver answers the
-counter. Business rules live in tulporgo_core.services.rides; every button here re-checks ownership through it."""
+counter. Business rules live in tulporgo_core.infrastructure.rides; every button here re-checks ownership through it."""
 
 import re
 from collections.abc import Callable
@@ -10,11 +10,10 @@ from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.infrastructure import drivers
+from tulporgo_core.infrastructure import drivers, rides
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, User
-from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import OfferStatus, RequestStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, NotFound
 

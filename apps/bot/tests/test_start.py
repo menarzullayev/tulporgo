@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 from tulporgo_bot.delivery import strip_tags
 from tulporgo_core.infrastructure import referral
+from tulporgo_core.infrastructure import rides as rides_service
 from tulporgo_core.infrastructure.models import User
-from tulporgo_core.services import rides as rides_service
 from tulporgo_core.shared import i18n
 
 APPROVED = json.loads(

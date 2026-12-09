@@ -6,8 +6,8 @@ numbers, usernames, Telegram ids, passenger data or price. The token is the only
 
 from fastapi import APIRouter, Depends, Path, Response
 from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.infrastructure import rides
 from tulporgo_core.infrastructure.models import Driver
-from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import TripStatus
 from tulporgo_core.shared.errors import NotFound
 

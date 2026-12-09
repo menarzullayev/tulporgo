@@ -397,9 +397,9 @@ async def walk_to_confirm(env, uid=1, seats="st:2", note="yuk bor"):
 async def new_request(env, uid: int, seats: int = 1, hint: int | None = None, **kw) -> int:
     """A request created through the service (fast); the event is published AFTER the commit like in production."""
     from sqlalchemy import select
+    from tulporgo_core.infrastructure import rides
     from tulporgo_core.infrastructure.events import RequestCreated
     from tulporgo_core.infrastructure.models import User
-    from tulporgo_core.services import rides
 
     async def create(s):
         p = await s.scalar(select(User).where(User.tg_id == uid))

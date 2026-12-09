@@ -163,3 +163,16 @@ name = "infrastructure imports no services and no app package"
 type = "forbidden"
 source_modules = ["tulporgo_core.infrastructure"]
 forbidden_modules = ["tulporgo_core.services", "tulporgo_api", "tulporgo_bot", "tulporgo_userbot"]
+
+[[tool.importlinter.contracts]]
+name = "domain imports no infrastructure, services, payments or app package"
+type = "forbidden"
+source_modules = ["tulporgo_core.domain"]
+forbidden_modules = [
+    "tulporgo_core.infrastructure",
+    "tulporgo_core.services",
+    "tulporgo_payments",
+    "tulporgo_api",
+    "tulporgo_bot",
+    "tulporgo_userbot",
+]

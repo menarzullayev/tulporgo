@@ -21,6 +21,7 @@ REAL = _PYPROJECT["tool"]["importlinter"]
 CONTRACTS = {c["name"]: c for c in REAL["contracts"]}
 NAME_SHARED = next(n for n in CONTRACTS if n.startswith("shared imports"))
 NAME_INFRA = next(n for n in CONTRACTS if n.startswith("infrastructure imports"))
+NAME_DOMAIN = next(n for n in CONTRACTS if n.startswith("domain imports"))
 
 
 def _source_roots() -> str:
@@ -87,6 +88,11 @@ NEGATIVE_CASES = [
         "from tulporgo_core.services import users\n",
     ),
     (NAME_INFRA, "tulporgo_core/infrastructure/bad.py", "import tulporgo_bot\n"),
+    (
+        NAME_DOMAIN,
+        "tulporgo_core/domain/bad.py",
+        "from tulporgo_core.infrastructure import db\n",
+    ),
 ]
 
 

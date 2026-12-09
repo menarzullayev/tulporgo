@@ -186,8 +186,8 @@ def test_offers_sorted_by_price_and_withdrawn_offers_hidden(env, flow, H):
         o["price"]
         for o in env.client.get(f"/api/requests/{r['id']}/offers", headers=H(1)).json()["offers"]
     ] == [40_000, 60_000]
+    from tulporgo_core.infrastructure import rides
     from tulporgo_core.infrastructure.models import Driver, Offer
-    from tulporgo_core.services import rides
 
     async def withdraw(s):
         await rides.withdraw_offer(s, await s.get(Driver, d2), await s.get(Offer, o2))
