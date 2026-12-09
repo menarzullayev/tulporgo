@@ -8,7 +8,6 @@ real contract to be reported BROKEN.
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tomllib
@@ -24,24 +23,21 @@ NAME_SHARED = next(n for n in CONTRACTS if n.startswith("shared imports"))
 NAME_INFRA = next(n for n in CONTRACTS if n.startswith("infrastructure imports"))
 
 
-def _lint_imports() -> str:
-    exe = shutil.which("lint-imports", path=str(Path(sys.executable).parent))
-    assert exe, (
-        "lint-imports is missing from the project environment (import-linter 2.17 is in the dev group)"
-    )
-    return exe
-
-
 def _source_roots() -> str:
     mypy_path = _PYPROJECT["tool"]["mypy"]["mypy_path"]
     return os.pathsep.join(str((ROOT / p).resolve()) for p in mypy_path.split(","))
 
 
 def _run(cwd: Path, pythonpath: str) -> subprocess.CompletedProcess[str]:
+    # The import-linter command of this environment. If the package is missing, the import fails and the test fails.
     env = dict(os.environ, PYTHONPATH=pythonpath)
-    # fixed argv: the project's lint-imports, no untrusted input
-    return subprocess.run(  # noqa: S603
-        [_lint_imports(), "--no-cache"],
+    return subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from importlinter.cli import lint_imports_command as c; c()",
+            "--no-cache",
+        ],
         cwd=cwd,
         env=env,
         capture_output=True,
