@@ -44,6 +44,9 @@ dev = [
     "ruff>=0.17.6,<0.18",
     "fakeredis>=2.41.0",
     "mypy>=2.4.1,<3",
+    "hypothesis==6.170.34",
+    "pytest-socket>=0.8.1,<0.9",
+    "time-machine>=3.6.0,<4",
 ]
 brand = [
     "pillow>=13.0.0",
@@ -56,10 +59,21 @@ brand = [
 
 [tool.uv]
 
+[tool.deptry]
+# Workspace packages (apps/*, packages/*, src/) are first-party; tests and helper trees are not dependency-scanned.
+known_first_party = ["tulporgo", "tulporgo_api", "tulporgo_bot", "tulporgo_core", "tulporgo_payments", "tulporgo_userbot"]
+extend_exclude = ["tests", "apps/.*/tests", "packages/.*/tests", "brand", "scripts", "bot", "content", "naming", "tools", "apps/miniapp/scripts"]  # tooling and one-off helpers, not runtime code
+
+[tool.deptry.per_rule_ignores]
+# Loaded at runtime by SQLAlchemy/uvicorn/FastAPI, never imported by name.
+DEP002 = ["uvicorn", "python-multipart", "asyncpg", "aiosqlite", "aiomysql", "pymysql"]
+DEP003 = ["starlette"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 timeout = 60
+addopts = ["--allow-hosts=127.0.0.1,::1"]  # 0008.84: no real network in tests
 pythonpath = ["packages/core", "packages/payments", "apps/bot", "apps/userbot", "apps/api", "apps/api/tests", "apps/bot/tests", "apps/userbot/tests", "packages/core/tests", "packages/payments/tests", "tests/contract", "tests/e2e"]
 filterwarnings = [
     # a background thread failing after a test (e.g. a DB connection outliving its event loop) must fail the run
