@@ -9,13 +9,16 @@ import asyncio
 import contextlib
 import logging
 import signal
+from collections.abc import Callable
 
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.config import Settings, get_settings
 from tulporgo_core.db import make_engine, make_sessionmaker
-from tulporgo_core.events import InMemoryBus, PaymentConfirmed, RedisBus, UserbotStopped
+from tulporgo_core.events import Event, InMemoryBus, PaymentConfirmed, RedisBus, UserbotStopped
 
 from tulporgo.observability.logging import configure_logging
 
@@ -32,7 +35,7 @@ class Worker:
     def __init__(
         self,
         scheduler: Scheduler,
-        bus,
+        bus: InMemoryBus,
         tick_seconds: float = TICK_SECONDS,
         reader: Reader | None = None,
     ) -> None:
@@ -45,11 +48,15 @@ class Worker:
         bus.subscribe(UserbotStopped, self._on_stopped)
         bus.subscribe(PaymentConfirmed, self._on_plan_change)
 
-    async def _on_stopped(self, event: UserbotStopped) -> None:
+    async def _on_stopped(self, event: Event) -> None:
+        if not isinstance(
+            event, UserbotStopped
+        ):  # subscribe() routes by type; this narrows for mypy only
+            return
         await self.scheduler.forget(event.account_id)  # idempotent: forgetting twice is a no-op
         self.wake.set()
 
-    async def _on_plan_change(self, _event: PaymentConfirmed) -> None:
+    async def _on_plan_change(self, _event: Event) -> None:
         self.wake.set()  # plan limits are re-read at the next tick
 
     async def run(self) -> None:
@@ -84,8 +91,8 @@ class Worker:
 
 def build_worker(
     settings: Settings,
-    maker,
-    bus,
+    maker: async_sessionmaker[AsyncSession],
+    bus: InMemoryBus,
     factory: ClientFactory,
     notifier: Notifier,
     sender: CardSender | None = None,
@@ -107,7 +114,10 @@ async def run() -> None:
     if settings.redis_url:
         import redis.asyncio as redis
 
-        bus = RedisBus(redis.from_url(settings.redis_url))
+        from_url: Callable[[str], Redis] = (
+            redis.from_url
+        )  # typed alias: the redis package has no stubs here
+        bus = RedisBus(from_url(settings.redis_url))
     else:
         bus = InMemoryBus()
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))

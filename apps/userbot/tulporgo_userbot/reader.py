@@ -19,8 +19,9 @@ import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Protocol
+from typing import Any, Protocol
 
+from aiogram import Bot
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.config import Settings
@@ -65,11 +66,11 @@ class CardSender(Protocol):
 class BotCardSender:
     """@tulporgobot sends the cards; a failure (bot removed from the channel, blocked) only skips that card."""
 
-    def __init__(self, bot) -> None:
+    def __init__(self, bot: Bot) -> None:
         self.bot = bot
 
     @staticmethod
-    def _markup(buttons: list[list[dict]]):
+    def _markup(buttons: list[list[dict]]) -> object:
         from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
         return InlineKeyboardMarkup(
@@ -257,7 +258,7 @@ class Reader:
         self,
         driver: Driver,
         user: User,
-        sent: dict,
+        sent: dict[str, Any],
         det,
         msg: GroupMessage,
         filter_name: str,
@@ -299,7 +300,7 @@ class Reader:
     async def _add_link(
         self,
         driver_id: int,
-        sent: dict,
+        sent: dict[str, Any],
         group: cards.CardGroup,
         det,
         user: User,

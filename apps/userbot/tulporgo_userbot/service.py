@@ -7,6 +7,7 @@ Order a driver goes through: consent -> login (login.py + finish_login) -> sync/
 import logging
 import re
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +15,7 @@ from sqlalchemy.orm import selectinload
 from tulporgo_core.config import Settings
 from tulporgo_core.db import utcnow
 from tulporgo_core.enums import PostStatus, UserbotStatus
-from tulporgo_core.events import UserbotStopped
+from tulporgo_core.events import EventBus, UserbotStopped
 from tulporgo_core.models import Driver, User, UserbotAccount, UserbotGroup, UserbotPost
 from tulporgo_core.services import billing, drivers
 
@@ -334,7 +335,12 @@ async def resume(
 
 
 async def stop_account(
-    s: AsyncSession, account: UserbotAccount, reason: str, bus=None, *, drop_session: bool = False
+    s: AsyncSession,
+    account: UserbotAccount,
+    reason: str,
+    bus: EventBus | None = None,
+    *,
+    drop_session: bool = False,
 ) -> None:
     """Hard stop: the account never posts again until the driver logs in anew. `drop_session` is used when Telegram
     already invalidated the session (nothing left to protect or reuse)."""
@@ -385,7 +391,9 @@ async def disconnect_account(
 # ---------------------------------------------------------------- status view
 
 
-def status_view(account: UserbotAccount | None, driver: Driver, settings: Settings) -> dict:
+def status_view(
+    account: UserbotAccount | None, driver: Driver, settings: Settings
+) -> dict[str, Any]:
     """JSON-friendly snapshot for the Mini App. Never contains the session (encrypted or not)."""
     limit = selection_limit(driver, settings)
     autopost = plan_allows_autopost(driver, settings)
