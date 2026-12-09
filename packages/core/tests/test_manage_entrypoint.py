@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 CORE_SRC = Path(__file__).resolve().parents[1]
 
 
@@ -44,9 +46,6 @@ def test_entrypoints_run_in_process_and_pass_the_exit_code(monkeypatch):
 
     monkeypatch.setattr(sys, "argv", ["tulporgo_core.manage", "--help"])
     for module in ("tulporgo_core.manage", "tulporgo_core.infrastructure.manage"):
-        try:
+        with pytest.raises(SystemExit) as exc:
             runpy.run_module(module, run_name="__main__", alter_sys=True)
-        except SystemExit as exc:
-            assert exc.code == 0, module
-        else:  # pragma: no cover - argparse --help always exits
-            raise AssertionError(f"{module} did not exit")
+        assert exc.value.code == 0, module
