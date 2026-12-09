@@ -9,7 +9,7 @@ scheduler records it and stops (decision 8: FloodWait is never bypassed).
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from tulporgo.observability.context_telethon import log_context
 
@@ -72,7 +72,7 @@ class UserbotClient(Protocol):
     def on_group_delete(self, handler: GroupDeletionHandler) -> None: ...  # decision 75
 
 
-# session string (None = brand new, unauthorised session) -> client
+# session string (None = brand new, unauthorised session: AsyncSession) -> client
 ClientFactory = Callable[[str | None], UserbotClient]
 
 
@@ -111,22 +111,22 @@ class TelethonClient:
         await self._client.disconnect()
 
     async def is_authorized(self) -> bool:
-        return await self._client.is_user_authorized()
+        return cast(bool, await self._client.is_user_authorized())  # telethon ships no stubs here
 
     async def send_code(self, phone: str) -> str:
         sent = await self._client.send_code_request(phone)
-        return sent.phone_code_hash
+        return cast(str, sent.phone_code_hash)  # telethon ships no stubs here
 
     async def sign_in_code(self, phone: str, code: str, code_hash: str) -> int:
         me = await self._client.sign_in(phone, code, phone_code_hash=code_hash)
-        return me.id
+        return cast(int, me.id)  # telethon ships no stubs here
 
     async def sign_in_password(self, password: str) -> int:
         me = await self._client.sign_in(password=password)
-        return me.id
+        return cast(int, me.id)  # telethon ships no stubs here
 
     def session_string(self) -> str:
-        return self._client.session.save()
+        return cast(str, self._client.session.save())  # telethon ships no stubs here
 
     async def list_groups(self) -> list[GroupInfo]:
         groups = []
@@ -147,7 +147,7 @@ class TelethonClient:
             msg = await self._client.send_message(
                 chat_id, text, link_preview=False, parse_mode=None
             )
-        return msg.id
+        return cast(int, msg.id)  # telethon ships no stubs here
 
     async def log_out(self) -> None:
         await self._client.log_out()  # terminates the session on Telegram's side
@@ -158,7 +158,7 @@ class TelethonClient:
         from telethon import events
 
         @log_context
-        async def _on(event) -> None:
+        async def _on(event: Any) -> None:
             if event.is_private or not event.raw_text or event.out:
                 return
             sender, chat = event.sender, event.chat
@@ -181,7 +181,7 @@ class TelethonClient:
         from telethon import events
 
         @log_context
-        async def _on(event) -> None:
+        async def _on(event: Any) -> None:
             if event.deleted_ids:
                 await handler(GroupDeletion(event.chat_id, tuple(event.deleted_ids)))
 

@@ -10,6 +10,7 @@ import re
 from dataclasses import asdict, dataclass
 
 from tulporgo_core.config import Settings
+from tulporgo_core.enums import Lang
 from tulporgo_core.i18n import t
 
 from .errors import Invalid
@@ -84,7 +85,7 @@ def loads(raw: str | None) -> Template | None:
         return None
 
 
-def build_post_text(tpl: Template, lang, settings: Settings) -> str:
+def build_post_text(tpl: Template, lang: Lang, settings: Settings) -> str:
     lines = [
         t("userbot.post.route", lang, from_=tpl.from_, to=tpl.to),
         t("userbot.post.time", lang, time=tpl.time),

@@ -4,6 +4,7 @@
 import html
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
+from typing import Any
 
 from tulporgo_core.groupscan import Detection
 from tulporgo_core.i18n import t
@@ -51,7 +52,7 @@ def _route(det: Detection, lang: str) -> tuple[str, str]:
     ), f"{html.escape(frm, quote=False)} → {html.escape(to, quote=False)}"
 
 
-def render_gone(det: Detection, lang: str) -> tuple[str, list[list[dict]]]:
+def render_gone(det: Detection, lang: str) -> tuple[str, list[list[dict[str, Any]]]]:
     """Decision 75: the passenger deleted the request. Route struck through, no excerpt or links, no buttons."""
     kind, route = _route(det, lang)
     return f"<s>{kind} · {route}</s>\n{t('feed.gone', lang)}", []
@@ -66,7 +67,7 @@ def render(
     excerpt: str = "",
     author: str | None = None,
     filter_name: str | None = None,
-) -> tuple[str, list[list[dict]]]:
+) -> tuple[str, list[list[dict[str, Any]]]]:
     kind, route = _route(det, lang)
     head = f"<b>{kind}</b> · {route}"
     facts = [when_text(det, lang, now), t("feed.seats", lang, n=det.seats)]
@@ -84,7 +85,7 @@ def render(
         lines.append(f"👤 @{html.escape(author, quote=False)}")
     if filter_name:
         lines.append(t("feed.filter", lang, name=html.escape(filter_name, quote=False)))
-    rows: list[list[dict]] = []
+    rows: list[list[dict[str, Any]]] = []
     for g in groups:
         link = message_link(g.chat_id, g.message_id, g.chat_username)
         if link:

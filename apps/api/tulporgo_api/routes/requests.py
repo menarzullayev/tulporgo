@@ -158,7 +158,6 @@ async def request_offers(
         "offers": [offer_view(o) for o in offers],
         "trip_id": trip_id,
     }
-    return None
 
 
 async def _offer(s: AsyncSession, offer_id: int) -> Offer:

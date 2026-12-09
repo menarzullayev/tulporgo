@@ -72,4 +72,3 @@ def __getattr__(name: str) -> object:
     if name == "app":  # lazy: importing the module must not need env settings
         return create_app()
     raise AttributeError(name)
-    return None

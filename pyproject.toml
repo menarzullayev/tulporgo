@@ -157,20 +157,6 @@ module = [
     "tulporgo_bot.main",
     "tulporgo_bot.topics",
     "tulporgo_bot.widgets",
-    "tulporgo_userbot.api",
-    "tulporgo_userbot.bot",
-    "tulporgo_userbot.cards",
-    "tulporgo_userbot.client",
-    "tulporgo_userbot.feedapi",
-    "tulporgo_userbot.feedbot",
-    "tulporgo_userbot.login",
-    "tulporgo_userbot.notifier",
-    "tulporgo_userbot.reader",
-    "tulporgo_userbot.scheduler",
-    "tulporgo_userbot.service",
-    "tulporgo_userbot.sync",
-    "tulporgo_userbot.template",
-    "tulporgo_userbot.worker",
 ]
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
