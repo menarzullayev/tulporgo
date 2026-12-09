@@ -46,9 +46,11 @@ def test_seed_places_is_idempotent(url, capsys):
     assert first == second  # second run adds nothing
 
 
-def test_check_unreachable_database(tmp_path, capsys):
-    # negative: a URL that cannot be opened reports unreachable, never "ok"
-    bad = f"sqlite+aiosqlite:///{(tmp_path / 'missing' / 'x.db').as_posix()}"
+def test_check_unreachable_database(capsys):
+    # negative: a URL that cannot be opened reports unreachable, never "ok". A refused server address,
+    # not a SQLite file in a missing folder: aiosqlite 0.22.1 leaves its worker thread behind after a
+    # failed connect, and that thread errors into whichever test runs next (flaky test_seed_places...).
+    bad = "postgresql+asyncpg://u:p@127.0.0.1:1/x"
     assert manage.main(["check", "--url", bad]) == 1
     assert "unreachable" in capsys.readouterr().out
 
