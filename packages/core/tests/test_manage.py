@@ -4,24 +4,22 @@ import os
 
 import pytest
 from alembic import command
+from db_project import reset_schema
 from tulporgo_core import manage
 
 
-def _url(tmp_path):
-    return (
-        os.environ.get("TULPORGO_TEST_DATABASE_URL")
-        or f"sqlite+aiosqlite:///{(tmp_path / 'ops.db').as_posix()}"
-    )
-
-
 @pytest.fixture
-def url(tmp_path):
-    u = _url(tmp_path)
-    command.downgrade(
-        manage.alembic_config(u), "base"
-    )  # clean slate on a shared PostgreSQL/MySQL test DB
+def url(tmp_path, db_metadata):
+    server = os.environ.get("TULPORGO_TEST_DATABASE_URL")
+    # PostgreSQL/MySQL: migrations run on the shared server DB (CI coverage) and the session schema
+    # is put back afterwards; locally SQLite gets its own file, never the session DB.
+    u = server or f"sqlite+aiosqlite:///{(tmp_path / 'ops.db').as_posix()}"
+    if server:
+        reset_schema(u, db_metadata, create=False)
     yield u
     command.downgrade(manage.alembic_config(u), "base")
+    if server:
+        reset_schema(u, db_metadata, create=True)
 
 
 def test_check_fails_before_migrate(url, capsys):
