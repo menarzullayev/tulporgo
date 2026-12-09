@@ -168,14 +168,14 @@ async def _own(s: AsyncSession, driver: Driver, filter_id: int) -> DriverFilter:
     return f
 
 
-@router.get("")
+@router.get("", response_model=None)
 async def feed_state(
     driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)
 ) -> object:
     return await _state(s, driver)
 
 
-@router.post("/filters")
+@router.post("/filters", response_model=None)
 async def filter_create(
     body: FilterIn, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)
 ) -> object:
@@ -196,7 +196,7 @@ async def filter_create(
     return await _out(s, f)
 
 
-@router.put("/filters/{filter_id}")
+@router.put("/filters/{filter_id}", response_model=None)
 async def filter_update(
     filter_id: int,
     body: FilterIn,
@@ -210,7 +210,7 @@ async def filter_update(
     return await _out(s, f)
 
 
-@router.delete("/filters/{filter_id}")
+@router.delete("/filters/{filter_id}", response_model=None)
 async def filter_delete(
     filter_id: int, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)
 ) -> object:
@@ -219,7 +219,7 @@ async def filter_delete(
     return {"ok": True}
 
 
-@router.post("/pause")
+@router.post("/pause", response_model=None)
 async def feed_pause(
     body: PauseIn, driver: Driver = Depends(_driver), s: AsyncSession = Depends(get_session)
 ) -> object:

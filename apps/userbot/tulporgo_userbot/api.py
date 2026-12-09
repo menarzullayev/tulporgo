@@ -99,7 +99,7 @@ async def _connected_account(s: AsyncSession, driver: Driver) -> UserbotAccount:
     return account
 
 
-@router.get("/status")
+@router.get("/status", response_model=None)
 async def status(
     driver: Driver = Depends(_driver),
     s: AsyncSession = Depends(get_session),
@@ -108,7 +108,7 @@ async def status(
     return await _view(s, driver, settings)
 
 
-@router.post("/consent")
+@router.post("/consent", response_model=None)
 async def consent(
     driver: Driver = Depends(_driver),
     s: AsyncSession = Depends(get_session),
@@ -125,7 +125,7 @@ def _login_result(result: LoginResult) -> tuple[str, int]:
     return result.session, result.tg_user_id
 
 
-@router.post("/login/start")
+@router.post("/login/start", response_model=None)
 async def login_start(
     body: PhoneIn,
     driver: Driver = Depends(_driver),
@@ -140,7 +140,7 @@ async def login_start(
     return {"status": "code_sent"}
 
 
-@router.post("/login/code")
+@router.post("/login/code", response_model=None)
 async def login_code(
     request: Request,
     driver: Driver = Depends(_driver),
@@ -156,7 +156,7 @@ async def login_code(
     return await _view(s, driver, settings)
 
 
-@router.post("/login/password")
+@router.post("/login/password", response_model=None)
 async def login_password(
     request: Request,
     driver: Driver = Depends(_driver),
@@ -170,13 +170,13 @@ async def login_password(
     return await _view(s, driver, settings)
 
 
-@router.post("/login/cancel")
+@router.post("/login/cancel", response_model=None)
 async def login_cancel(driver: Driver = Depends(_driver)) -> object:
     await runtime.cancel_login(driver.id)
     return {"status": "cancelled"}
 
 
-@router.post("/groups/sync")
+@router.post("/groups/sync", response_model=None)
 async def groups_sync(
     driver: Driver = Depends(_driver),
     s: AsyncSession = Depends(get_session),
@@ -188,7 +188,7 @@ async def groups_sync(
     return await _view(s, driver, settings)
 
 
-@router.put("/groups")
+@router.put("/groups", response_model=None)
 async def groups_select(
     body: GroupsIn,
     driver: Driver = Depends(_driver),
@@ -200,7 +200,7 @@ async def groups_select(
     return await _view(s, driver, settings)
 
 
-@router.patch("/groups/{group_id}")
+@router.patch("/groups/{group_id}", response_model=None)
 async def group_enabled(
     group_id: int,
     body: GroupEnabledIn,
@@ -213,7 +213,7 @@ async def group_enabled(
     return await _view(s, driver, settings)
 
 
-@router.put("/settings")
+@router.put("/settings", response_model=None)
 async def settings_update(
     body: SettingsIn,
     driver: Driver = Depends(_driver),
@@ -234,7 +234,7 @@ async def settings_update(
     return await _view(s, driver, settings)
 
 
-@router.get("/template")
+@router.get("/template", response_model=None)
 async def template_get(
     user: User = Depends(current_user),
     driver: Driver = Depends(_driver),
@@ -257,7 +257,7 @@ async def template_get(
     }
 
 
-@router.put("/template")
+@router.put("/template", response_model=None)
 async def template_put(
     body: TemplateIn,
     user: User = Depends(current_user),
@@ -272,7 +272,7 @@ async def template_put(
     return {"preview": template.build_post_text(tpl, lang_of(user.lang), settings)}
 
 
-@router.post("/pause")
+@router.post("/pause", response_model=None)
 async def pause(
     driver: Driver = Depends(_driver),
     s: AsyncSession = Depends(get_session),
@@ -282,7 +282,7 @@ async def pause(
     return await _view(s, driver, settings)
 
 
-@router.post("/resume")
+@router.post("/resume", response_model=None)
 async def resume(
     driver: Driver = Depends(_driver),
     s: AsyncSession = Depends(get_session),
@@ -293,7 +293,7 @@ async def resume(
     return await _view(s, driver, settings)
 
 
-@router.post("/logout")
+@router.post("/logout", response_model=None)
 async def logout(
     driver: Driver = Depends(_driver),
     s: AsyncSession = Depends(get_session),
