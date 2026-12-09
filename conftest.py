@@ -1,7 +1,7 @@
 """Root conftest: the test plugins are declared here, not in addopts.
 
-pytest-cov starts before a conftest is loaded, but an `-p` plugin given in addopts is imported even earlier. Declaring
-the plugins in the root conftest lets coverage measure their import-time lines too.
+An `-p` plugin given in addopts is imported before pytest-cov starts measuring, so its import-time
+lines were never counted. Declaring the plugins here lets coverage measure them too.
 pytest_plugins is honoured only in the root conftest, so do not add it to nested conftest files.
 """
 
