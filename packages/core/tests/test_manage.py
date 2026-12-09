@@ -1,25 +1,14 @@
 """Operations CLI: migrate, seed-places (idempotent) and the health check used after a deploy."""
 
-import os
-
 import pytest
 from alembic import command
 from tulporgo_core import manage
 
 
-def _url(tmp_path):
-    return (
-        os.environ.get("TULPORGO_TEST_DATABASE_URL")
-        or f"sqlite+aiosqlite:///{(tmp_path / 'ops.db').as_posix()}"
-    )
-
-
 @pytest.fixture
 def url(tmp_path):
-    u = _url(tmp_path)
-    command.downgrade(
-        manage.alembic_config(u), "base"
-    )  # clean slate on a shared PostgreSQL/MySQL test DB
+    # its own SQLite file: downgrade base would drop the shared session schema of the DB fixtures
+    u = f"sqlite+aiosqlite:///{(tmp_path / 'ops.db').as_posix()}"
     yield u
     command.downgrade(manage.alembic_config(u), "base")
 
