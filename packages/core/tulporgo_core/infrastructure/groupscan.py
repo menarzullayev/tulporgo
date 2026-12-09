@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from tulporgo_core.parser import GENERIC_PLACES, parse, suffix_role, when_and_seats
-from tulporgo_core.places import PlaceIndex, PlaceRef, key, strip_suffix, to_latin
+from tulporgo_core.infrastructure.parser import GENERIC_PLACES, parse, suffix_role, when_and_seats
+from tulporgo_core.infrastructure.places import PlaceIndex, PlaceRef, key, strip_suffix, to_latin
 from tulporgo_core.shared.enums import MessageClass, PlaceKind, RequestKind
 
 MIN_CONFIDENCE = (

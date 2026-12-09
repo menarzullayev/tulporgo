@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
-from tulporgo_core.groupscan import Detection
+from tulporgo_core.infrastructure.groupscan import Detection
 from tulporgo_core.shared.i18n import t
 
 UZT = timezone(timedelta(hours=5))

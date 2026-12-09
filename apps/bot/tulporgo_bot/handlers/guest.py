@@ -11,8 +11,8 @@ from aiogram.types import InlineQueryResultArticle, InputTextMessageContent, Mes
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import utcnow
-from tulporgo_core.parser import ParsedRoute, parse
-from tulporgo_core.places import PlaceIndex
+from tulporgo_core.infrastructure.parser import ParsedRoute, parse
+from tulporgo_core.infrastructure.places import PlaceIndex
 from tulporgo_core.shared import emoji
 
 from .common import btn, deep_link, esc, kb, time_html, unix

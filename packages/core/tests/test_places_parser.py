@@ -3,8 +3,8 @@ from datetime import datetime
 import pytest
 from sqlalchemy import select
 from tulporgo_core.infrastructure.models import Place
-from tulporgo_core.parser import parse
-from tulporgo_core.places import PlaceIndex, key, seed, strip_suffix, to_latin
+from tulporgo_core.infrastructure.parser import parse
+from tulporgo_core.infrastructure.places import PlaceIndex, key, seed, strip_suffix, to_latin
 
 
 @pytest.mark.parametrize(
@@ -126,7 +126,7 @@ async def test_only_approved_landmarks_are_seeded(s, tmp_path):
 
 
 async def test_only_approved_corridors_with_known_stops(s, tmp_path, places):
-    from tulporgo_core.places import corridors
+    from tulporgo_core.infrastructure.places import corridors
 
     (tmp_path / "corridors.csv").write_text(
         "name,stops,approved,note\nA,Qo'shrabot|Samarqand,yes,\nB,Samarqand|Qo'shrabot,no,\n"

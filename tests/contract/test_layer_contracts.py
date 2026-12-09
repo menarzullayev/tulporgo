@@ -80,12 +80,12 @@ def _project_modules() -> set[str]:
 # (contract name from the real table, module that receives the bad import, the bad import line)
 NEGATIVE_CASES = [
     (NAME_SHARED, "tulporgo_core/shared/bad.py", "from tulporgo_core.infrastructure import db\n"),
-    (NAME_SHARED, "tulporgo_core/shared/bad.py", "from tulporgo_core.services import users\n"),
+    (NAME_SHARED, "tulporgo_core/shared/bad.py", "import tulporgo_userbot\n"),
     (NAME_SHARED, "tulporgo_core/shared/bad.py", "import tulporgo_api\n"),
     (
         NAME_INFRA,
         "tulporgo_core/infrastructure/bad.py",
-        "from tulporgo_core.services import users\n",
+        "import tulporgo_api\n",
     ),
     (NAME_INFRA, "tulporgo_core/infrastructure/bad.py", "import tulporgo_bot\n"),
     (

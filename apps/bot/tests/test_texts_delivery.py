@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+import tulporgo_core
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.methods import GetMe, SendMessage
 from aiogram.types import InputRichMessage
@@ -15,7 +16,6 @@ from tulporgo_bot.context import DeferredBus
 from tulporgo_bot.handlers.cards import quick_prices, trip_rich
 from tulporgo_bot.handlers.common import money, parse_cb
 from tulporgo_bot.handlers.offers import parse_price
-from tulporgo_core import services as core_services
 from tulporgo_core.infrastructure.events import RequestCreated
 from tulporgo_core.shared import i18n
 from tulporgo_core.shared.enums import DriverStatus, OfferStatus, RequestStatus, TripStatus
@@ -23,11 +23,26 @@ from tulporgo_core.shared.text.alphabet import leftovers
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "tulporgo_bot"
-CORE_PKG = Path(core_services.__file__).parents[1]
+CORE_PKG = Path(tulporgo_core.__file__).parent
 # domain modules that raised codes before the D1b move: the services package plus the modules now in infrastructure
-MOVED_TO_INFRA = ["users", "drivers", "feedback", "pricing", "referral", "kpi", "billing", "rides"]
+MOVED_TO_INFRA = [
+    "users",
+    "drivers",
+    "feedback",
+    "pricing",
+    "referral",
+    "kpi",
+    "billing",
+    "rides",
+    "groupfeed",
+    "documents",
+    "privacy",
+    "places",
+    "parser",
+    "groupscan",
+    "offsite",
+]
 CORE_SOURCES = [
-    *CORE_PKG.joinpath("services").glob("*.py"),
     *(CORE_PKG / "infrastructure" / f"{m}.py" for m in MOVED_TO_INFRA),
     CORE_PKG / "domain" / "rides.py",
 ]
