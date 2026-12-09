@@ -8,7 +8,7 @@ import json
 from typing import cast
 
 import aiohttp
-from tulporgo_core.errors import DomainError
+from tulporgo_core.shared.errors import DomainError
 
 
 class UploadFailed(DomainError):

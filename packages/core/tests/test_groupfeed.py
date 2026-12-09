@@ -4,12 +4,17 @@ from datetime import datetime, timedelta
 
 import pytest
 from conftest import make_driver
-from tulporgo_core.config import Settings
-from tulporgo_core.enums import Plan, RequestKind, UserbotStatus
 from tulporgo_core.groupscan import Detection
-from tulporgo_core.models import DriverFilter, GroupReader, UserbotAccount, UserbotGroup
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.models import (
+    DriverFilter,
+    GroupReader,
+    UserbotAccount,
+    UserbotGroup,
+)
 from tulporgo_core.places import PlaceRef
 from tulporgo_core.services import groupfeed as gf
+from tulporgo_core.shared.enums import Plan, RequestKind, UserbotStatus
 
 NOW = datetime(2026, 11, 10, 13, 0)  # Tuesday 18:00 local
 QOSH, SAM, JOSH, TOSH, JIZ = 1, 2, 3, 4, 5  # place ids; Jo'sh is a mahalla of Qo'shrabot

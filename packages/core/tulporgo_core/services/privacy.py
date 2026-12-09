@@ -17,11 +17,9 @@ from typing import Any
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db import rowcount, utcnow
-from ..enums import DriverStatus, OfferStatus, RequestStatus, TripStatus, UserbotStatus
-from ..errors import Conflict
-from ..events import EventBus, UserbotStopped
-from ..models import (
+from tulporgo_core.infrastructure.db import rowcount, utcnow
+from tulporgo_core.infrastructure.events import EventBus, UserbotStopped
+from tulporgo_core.infrastructure.models import (
     Complaint,
     Driver,
     Offer,
@@ -34,7 +32,15 @@ from ..models import (
     UserbotGroup,
     UserbotPost,
 )
-from . import documents
+from tulporgo_core.services import documents
+from tulporgo_core.shared.enums import (
+    DriverStatus,
+    OfferStatus,
+    RequestStatus,
+    TripStatus,
+    UserbotStatus,
+)
+from tulporgo_core.shared.errors import Conflict
 
 ACTIVE_TRIP = (TripStatus.CONFIRMED, TripStatus.STARTED)
 

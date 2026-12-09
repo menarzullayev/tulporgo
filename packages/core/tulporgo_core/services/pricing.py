@@ -6,9 +6,9 @@ from datetime import timedelta
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db import utcnow
-from ..enums import TripStatus
-from ..models import RideRequest, Trip
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import RideRequest, Trip
+from tulporgo_core.shared.enums import TripStatus
 
 MIN_SAMPLES = 3
 WINDOW_DAYS = 60

@@ -5,8 +5,8 @@ Every handler receives these keyword arguments from `ContextMiddleware`:
     settings: Settings
     bus: event bus (InMemoryBus | RedisBus) — events published by a handler are delivered AFTER the commit, so
          subscribers (which open their own sessions) always see the data
-    user: tulporgo_core.models.User (created on first contact; last_seen updated)
-    lang: tulporgo_core.enums.Lang  — the user's chosen language, else from Telegram's language_code
+    user: tulporgo_core.infrastructure.models.User (created on first contact; last_seen updated)
+    lang: tulporgo_core.shared.enums.Lang  — the user's chosen language, else from Telegram's language_code
     t: callable(key, **kw) -> str   — i18n bound to `lang`
 Blocked users (decision 13) get no handler at all.
 """
@@ -18,11 +18,11 @@ from typing import Any
 from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tulporgo_core.config import Settings
-from tulporgo_core.db import session_scope
-from tulporgo_core.events import Event, EventBus
-from tulporgo_core.i18n import lang_of, t
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import session_scope
+from tulporgo_core.infrastructure.events import Event, EventBus
 from tulporgo_core.services.users import get_or_create_user
+from tulporgo_core.shared.i18n import lang_of, t
 
 
 class DeferredBus:

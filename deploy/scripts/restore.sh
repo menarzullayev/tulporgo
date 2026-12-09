@@ -14,6 +14,6 @@ echo "restore: safety dump of the current state first"
 docker compose run --rm backup --once
 echo "restore: $dump"
 docker compose exec -T postgres pg_restore --clean --if-exists --no-owner -U tulporgo -d tulporgo < "$dump"
-docker compose run --rm --no-deps migrate python -m tulporgo_core.manage check
+docker compose run --rm --no-deps migrate python -m tulporgo_core.infrastructure.manage check
 docker compose up -d
 echo "restore: done"

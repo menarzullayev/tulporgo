@@ -16,9 +16,15 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tulporgo_core.config import Settings, get_settings
-from tulporgo_core.db import make_engine, make_sessionmaker
-from tulporgo_core.events import Event, InMemoryBus, PaymentConfirmed, RedisBus, UserbotStopped
+from tulporgo_core.infrastructure.config import Settings, get_settings
+from tulporgo_core.infrastructure.db import make_engine, make_sessionmaker
+from tulporgo_core.infrastructure.events import (
+    Event,
+    InMemoryBus,
+    PaymentConfirmed,
+    RedisBus,
+    UserbotStopped,
+)
 
 from tulporgo.observability.logging import configure_logging
 

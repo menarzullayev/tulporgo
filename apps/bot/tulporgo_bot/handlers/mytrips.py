@@ -8,12 +8,12 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.config import Settings
-from tulporgo_core.enums import OfferStatus, RequestStatus, TripStatus
-from tulporgo_core.errors import Forbidden
-from tulporgo_core.events import EventBus
-from tulporgo_core.models import Offer, RideRequest, Trip, User
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.events import EventBus
+from tulporgo_core.infrastructure.models import Offer, RideRequest, Trip, User
 from tulporgo_core.services import drivers, rides
+from tulporgo_core.shared.enums import OfferStatus, RequestStatus, TripStatus
+from tulporgo_core.shared.errors import Forbidden
 
 from . import notify
 from .common import PRIVATE, btn, esc, int_arg, kb, parse_cb, price, show, time_plain

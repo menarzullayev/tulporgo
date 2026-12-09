@@ -12,10 +12,10 @@ from pay_fixtures import engine
 from pay_helpers import PAYME_KEY, make_driver, make_settings, make_user
 from sqlalchemy import select
 from tulporgo_api.main import create_app
-from tulporgo_core.db import Base, make_engine, make_sessionmaker
-from tulporgo_core.enums import PaymentStatus
-from tulporgo_core.events import InMemoryBus
-from tulporgo_core.models import Payment
+from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker
+from tulporgo_core.infrastructure.events import InMemoryBus
+from tulporgo_core.infrastructure.models import Payment
+from tulporgo_core.shared.enums import PaymentStatus
 
 TOKEN = "123456:TEST"
 AUTH = "Basic " + base64.b64encode(f"Paycom:{PAYME_KEY}".encode()).decode()

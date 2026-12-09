@@ -10,9 +10,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from .enums import MessageClass, PlaceKind, RequestKind
-from .parser import GENERIC_PLACES, parse, suffix_role, when_and_seats
-from .places import PlaceIndex, PlaceRef, key, strip_suffix, to_latin
+from tulporgo_core.parser import GENERIC_PLACES, parse, suffix_role, when_and_seats
+from tulporgo_core.places import PlaceIndex, PlaceRef, key, strip_suffix, to_latin
+from tulporgo_core.shared.enums import MessageClass, PlaceKind, RequestKind
 
 MIN_CONFIDENCE = (
     0.6  # below this a message is not delivered (the local AI slot will look at these later)

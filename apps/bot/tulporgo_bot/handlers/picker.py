@@ -12,11 +12,11 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core import i18n
-from tulporgo_core.enums import Lang, PlaceKind
-from tulporgo_core.models import Place
+from tulporgo_core.infrastructure.models import Place
 from tulporgo_core.places import PlaceIndex
-from tulporgo_core.text.alphabet import convert
+from tulporgo_core.shared import i18n
+from tulporgo_core.shared.enums import Lang, PlaceKind
+from tulporgo_core.shared.text.alphabet import convert
 
 from .common import PRIVATE, btn, int_arg, kb, parse_cb, show
 from .states import Order, Reg

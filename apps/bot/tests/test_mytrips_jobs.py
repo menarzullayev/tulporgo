@@ -6,8 +6,8 @@ from bot_harness import new_request, offer_by_ui, tx
 from sqlalchemy import select, update
 from tulporgo_bot import delivery, jobs
 from tulporgo_bot.handlers import setup
-from tulporgo_core.db import utcnow
-from tulporgo_core.models import Offer, RideRequest, Trip
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import Offer, RideRequest, Trip
 
 PHONE = "+998901234567"
 

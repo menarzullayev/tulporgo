@@ -35,10 +35,10 @@ from aiogram.types import User as TgUser
 from pay_helpers import make_driver, make_settings
 from sqlalchemy import select
 from tulporgo_bot.main import OPTIONAL_ROUTERS, build_dispatcher
-from tulporgo_core.db import Base, make_engine, make_sessionmaker, utcnow
-from tulporgo_core.enums import PaymentStatus
-from tulporgo_core.events import InMemoryBus, PaymentConfirmed
-from tulporgo_core.models import Driver, Payment, User
+from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker, utcnow
+from tulporgo_core.infrastructure.events import InMemoryBus, PaymentConfirmed
+from tulporgo_core.infrastructure.models import Driver, Payment, User
+from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_payments import TERMS_URL, jobs
 from tulporgo_payments import bot as paybot
 

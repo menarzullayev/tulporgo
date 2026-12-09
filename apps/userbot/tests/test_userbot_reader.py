@@ -5,8 +5,8 @@ from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import select
-from tulporgo_core.enums import Plan
-from tulporgo_core.models import DriverFilter, FeedCard, Place
+from tulporgo_core.infrastructure.models import DriverFilter, FeedCard, Place
+from tulporgo_core.shared.enums import Plan
 from tulporgo_userbot import cards
 from tulporgo_userbot.client import GroupDeletion, GroupMessage
 from tulporgo_userbot.reader import Reader
@@ -187,9 +187,9 @@ def test_message_links():
 
 
 def test_card_escapes_user_text():
-    from tulporgo_core.enums import RequestKind
     from tulporgo_core.groupscan import Detection
     from tulporgo_core.places import PlaceRef
+    from tulporgo_core.shared.enums import RequestKind
 
     det = Detection(RequestKind.PASSENGER, True, PlaceRef(1, "A<b>", "city"), None, None, 2, 0.9)
     text, rows = cards.render(
@@ -316,9 +316,9 @@ async def test_request_posted_again_after_deletion_gets_a_fresh_card(
 
 
 def test_gone_card_escapes_and_has_no_buttons():
-    from tulporgo_core.enums import RequestKind
     from tulporgo_core.groupscan import Detection
     from tulporgo_core.places import PlaceRef
+    from tulporgo_core.shared.enums import RequestKind
 
     det = Detection(RequestKind.PASSENGER, False, PlaceRef(1, "A<b>", "city"), None, None, 1, 0.9)
     text, rows = cards.render_gone(det, "ru")

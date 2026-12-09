@@ -7,9 +7,9 @@ from typing import Any
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.errors import NotFound
-from tulporgo_core.models import Place, User
+from tulporgo_core.infrastructure.models import Place, User
 from tulporgo_core.places import PlaceIndex
+from tulporgo_core.shared.errors import NotFound
 
 from ..deps import current_user, get_session
 from .common import place_view

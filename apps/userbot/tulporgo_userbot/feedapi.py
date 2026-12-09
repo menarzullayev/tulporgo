@@ -17,8 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_api.deps import current_user, get_session
-from tulporgo_core.enums import RequestKind
-from tulporgo_core.models import Driver, DriverFilter, Place, User, UserbotGroup
+from tulporgo_core.infrastructure.models import Driver, DriverFilter, Place, User, UserbotGroup
+from tulporgo_core.shared.enums import RequestKind
 
 from . import service
 from .errors import Invalid, NotFound

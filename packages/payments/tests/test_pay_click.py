@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
 from pay_helpers import CLICK_SECRET, make_driver
-from tulporgo_core.enums import PaymentStatus
+from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_payments import service
 from tulporgo_payments.providers import click
 

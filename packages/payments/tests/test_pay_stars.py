@@ -4,10 +4,10 @@ from datetime import timedelta
 import pytest
 from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
 from pay_helpers import make_driver, make_user
-from tulporgo_core.db import utcnow
-from tulporgo_core.enums import PaymentStatus
-from tulporgo_core.errors import Conflict, Forbidden, Invalid
-from tulporgo_core.models import Payment
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import Payment
+from tulporgo_core.shared.enums import PaymentStatus
+from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
 from tulporgo_payments import service
 from tulporgo_payments.providers import get_provider, stars
 

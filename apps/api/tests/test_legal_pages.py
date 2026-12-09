@@ -8,8 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 from tulporgo_api import legal
 from tulporgo_api.main import create_app
-from tulporgo_core.config import Settings
-from tulporgo_core.events import InMemoryBus
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.events import InMemoryBus
 
 DRAFT_BANNER = re.compile(r"QORALAMA|ЧЕРНОВИК")
 

@@ -4,9 +4,9 @@ import secrets
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db import utcnow
-from ..errors import Forbidden, Invalid
-from ..models import User
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import User
+from tulporgo_core.shared.errors import Forbidden, Invalid
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I
 

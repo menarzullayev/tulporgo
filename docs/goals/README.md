@@ -15,7 +15,7 @@ python tools/secret_scan.py   # also runs as a git pre-commit hook
 ## Ownership (no edits outside your folders)
 | WS | Owns | Integration point it fills |
 |---|---|---|
-| W1 bot | `apps/bot/`, `packages/core/tulporgo_core/locales/bot.py` | `tulporgo_bot.handlers:router`, `setup()` |
+| W1 bot | `apps/bot/`, `packages/core/tulporgo_core/shared/locales/bot.py` | `tulporgo_bot.handlers:router`, `setup()` |
 | W2 userbot | `apps/userbot/`, `locales/userbot.py` | `tulporgo_userbot.bot:router`, `tulporgo_userbot.api:router`, `python -m tulporgo_userbot` |
 | W3 API + Mini App | `apps/api/tulporgo_api/routes*`, `apps/miniapp/`, `locales/api.py` | `tulporgo_api.routes:router`, Mini App build |
 | W4 payments | `packages/payments/`, `locales/payments.py` | `tulporgo_payments.bot:router`, `tulporgo_payments.api:router` |
@@ -29,18 +29,18 @@ your final report. New DB fields need an Alembic migration in `packages/core/mig
 - Bot handlers get `session, settings, bus, user, lang, t` (see `apps/bot/tulporgo_bot/context.py`).
 - API routes use `tulporgo_api.deps`: `get_session`, `get_settings`, `get_bus`, `current_user` (Mini App
   `Authorization: tma <initData>`, HMAC-verified).
-- Domain errors (`tulporgo_core.errors`) carry a stable `code`; the API maps them to JSON `{error, detail}`.
-- Events (`tulporgo_core.events`) cross processes through Redis; handlers must be idempotent.
-- Texts: `tulporgo_core.i18n.t(key, lang)`; write `uz` (current Latin, plain `'`), `ru`, `en` — the three Uzbek scripts
+- Domain errors (`tulporgo_core.shared.errors`) carry a stable `code`; the API maps them to JSON `{error, detail}`.
+- Events (`tulporgo_core.infrastructure.events`) cross processes through Redis; handlers must be idempotent.
+- Texts: `tulporgo_core.shared.i18n.t(key, lang)`; write `uz` (current Latin, plain `'`), `ru`, `en` — the three Uzbek scripts
   are derived. Keys are prefixed with your area (`bot.`, `userbot.`, `api.`, `pay.`).
-- Emoji (decision 39): write standard emoji in texts and pass messages through `tulporgo_core.emoji.decorate()` —
+- Emoji (decision 39): write standard emoji in texts and pass messages through `tulporgo_core.shared.emoji.decorate()` —
   TulporGo icons for structure, tulpor head for greeting, at most ONE animated accent per message.
 - Buttons: `style` = `primary` / `success` / `danger` where meaningful (Bot API 9.4). Old clients must still work.
 
 ## Quality bar
 - Tests for every handler/endpoint/job; **every rule has a negative test**. No network in tests (fake Telegram, fake
   providers, SQLite). Keep the full suite green.
-- No secrets in code or tests; config through `tulporgo_core.config.Settings` (env `TULPORGO_*`).
+- No secrets in code or tests; config through `tulporgo_core.infrastructure.config.Settings` (env `TULPORGO_*`).
 - Product facts only from `QARORLAR.md` — never invent prices, promises, statistics.
 - Conventional Commits, small commits, each ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Done = your goal's checklist met, full suite + ruff green, and a final report (≤ 300 words): what you built,

@@ -35,7 +35,7 @@ for _ in $(seq 1 40); do
 done
 [[ "$state" == "healthy" ]] || fail "api health ($state)"
 
-docker compose run --rm --no-deps -T migrate python -m tulporgo_core.manage check || fail "database revision"
+docker compose run --rm --no-deps -T migrate python -m tulporgo_core.infrastructure.manage check || fail "database revision"
 
 domain=$(sed -n 's/^TULPORGO_DOMAIN=//p' .env | tail -1)
 if [[ -n "$domain" && "$domain" != "localhost" ]]; then

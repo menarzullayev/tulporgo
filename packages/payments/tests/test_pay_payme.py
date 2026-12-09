@@ -7,7 +7,7 @@ import json
 import pytest
 from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
 from pay_helpers import PAYME_KEY, make_driver, make_settings
-from tulporgo_core.enums import PaymentStatus
+from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_payments import service
 from tulporgo_payments.providers import payme
 

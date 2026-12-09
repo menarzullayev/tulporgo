@@ -17,7 +17,7 @@ from tulporgo_bot.config import BotExtra, get_extra
 from tulporgo_bot.handlers import commands
 from tulporgo_bot.handlers.common import bind
 from tulporgo_bot.widgets import SendWidget, WidgetError, check_widget
-from tulporgo_core.models import Trip
+from tulporgo_core.infrastructure.models import Trip
 
 PHONE_P, PHONE_D = "+998901234567", "+998902222222"
 FLAGS = {

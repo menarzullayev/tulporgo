@@ -5,7 +5,7 @@ import os
 import pytest
 from alembic import command
 from db_project import reset_schema
-from tulporgo_core import manage
+from tulporgo_core.infrastructure import manage
 
 
 @pytest.fixture

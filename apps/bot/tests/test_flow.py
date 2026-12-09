@@ -7,8 +7,16 @@ from aiogram.methods import GetMe, SendMessage, SendRichMessage
 from bot_harness import new_request, offer_by_ui, som, tx, walk_to_confirm
 from sqlalchemy import select
 from tulporgo_bot.delivery import strip_tags
-from tulporgo_core.db import utcnow
-from tulporgo_core.models import Complaint, Driver, Offer, Rating, RideRequest, Trip, User
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import (
+    Complaint,
+    Driver,
+    Offer,
+    Rating,
+    RideRequest,
+    Trip,
+    User,
+)
 
 PHONE_P, PHONE_D = "+998901234567", "+998902222222"
 

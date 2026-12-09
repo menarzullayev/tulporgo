@@ -24,7 +24,7 @@ from typing import Any, Protocol, cast
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from .config import Settings, get_settings
+from tulporgo_core.infrastructure.config import Settings, get_settings
 
 log = logging.getLogger(__name__)
 

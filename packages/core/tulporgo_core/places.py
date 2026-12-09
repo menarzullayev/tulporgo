@@ -11,8 +11,8 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .enums import PlaceKind
-from .models import Place
+from tulporgo_core.infrastructure.models import Place
+from tulporgo_core.shared.enums import PlaceKind
 
 DATA = Path(__file__).resolve().parent / "data"
 APOS = "'‘’ʻʼ`"

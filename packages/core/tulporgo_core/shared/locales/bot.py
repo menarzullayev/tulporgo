@@ -533,7 +533,7 @@ TEXTS = {
     "bot.status.accepted": _t("qabul qilingan", "принято", "accepted"),
     "bot.status.declined": _t("rad etilgan", "отклонено", "declined"),
     "bot.status.withdrawn": _t("qaytarib olingan", "отозвано", "withdrawn"),
-    # ---- errors: stable domain codes (tulporgo_core.errors) → short, human texts ----
+    # ---- errors: stable domain codes (tulporgo_core.shared.errors) → short, human texts ----
     "bot.privacy.menu": _t(
         "<b>Ma'lumotlarim</b>\nBu yerda TulporGo siz haqingizda saqlagan ma'lumotlarni yuklab olishingiz yoki o'chirishingiz mumkin.",
         "<b>Мои данные</b>\nЗдесь можно скачать или удалить данные, которые TulporGo хранит о вас.",

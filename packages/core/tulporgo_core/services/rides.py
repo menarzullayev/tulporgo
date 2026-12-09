@@ -8,11 +8,9 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..config import Settings
-from ..db import rowcount, utcnow
-from ..enums import DriverStatus, OfferStatus, RequestSource, RequestStatus, TripStatus
-from ..errors import Conflict, Forbidden, Invalid, NotFound
-from ..events import (
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import rowcount, utcnow
+from tulporgo_core.infrastructure.events import (
     EventBus,
     OfferAccepted,
     OfferCountered,
@@ -21,8 +19,16 @@ from ..events import (
     RequestCreated,
     TripCompleted,
 )
-from ..models import Driver, Offer, RideRequest, Trip, User
-from . import billing, pricing
+from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, Trip, User
+from tulporgo_core.services import billing, pricing
+from tulporgo_core.shared.enums import (
+    DriverStatus,
+    OfferStatus,
+    RequestSource,
+    RequestStatus,
+    TripStatus,
+)
+from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid, NotFound
 
 MAX_OPEN_REQUESTS = 3
 MAX_PRICE = 5_000_000

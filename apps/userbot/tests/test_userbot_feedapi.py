@@ -3,7 +3,7 @@ someone else's filter, groups he did not select, unknown places, bad times and t
 
 import pytest
 from test_userbot_api import make_api  # noqa: F401 - fixture
-from tulporgo_core.models import Place
+from tulporgo_core.infrastructure.models import Place
 from userbot_fixtures import *  # noqa: F403
 from userbot_helpers import make_account, make_driver
 

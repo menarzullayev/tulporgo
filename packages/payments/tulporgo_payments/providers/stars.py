@@ -15,13 +15,13 @@ from typing import Any
 import aiohttp
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.config import Settings
-from tulporgo_core.db import utcnow
-from tulporgo_core.enums import PaymentStatus, Plan
-from tulporgo_core.errors import Conflict, Forbidden, Invalid
-from tulporgo_core.events import EventBus
-from tulporgo_core.models import Payment, User
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.events import EventBus
+from tulporgo_core.infrastructure.models import Payment, User
 from tulporgo_core.services import billing
+from tulporgo_core.shared.enums import PaymentStatus, Plan
+from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
 
 from .. import service
 from .base import GatewayProvider, TgCall

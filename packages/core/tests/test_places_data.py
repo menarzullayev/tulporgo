@@ -89,7 +89,7 @@ async def test_parse_with_real_data(idx):
 async def test_mahallas_attach_to_samarqand_region_only(s, idx):
     # negative: a district name repeated in another region must not receive Samarqand mahallas
     from sqlalchemy import select
-    from tulporgo_core.models import Place
+    from tulporgo_core.infrastructure.models import Place
 
     regions = {
         p.id: p.name_uz
@@ -130,11 +130,11 @@ async def test_approved_landmarks_resolve_to_their_district(idx):
 
 
 async def test_real_corridor_makes_dagbit_on_the_way(idx):
-    from tulporgo_core.enums import RequestKind
     from tulporgo_core.groupscan import Detection
-    from tulporgo_core.models import DriverFilter
+    from tulporgo_core.infrastructure.models import DriverFilter
     from tulporgo_core.places import corridors
     from tulporgo_core.services.groupfeed import filter_matches
+    from tulporgo_core.shared.enums import RequestKind
 
     roads = corridors(idx)
     qosh, sam, dagbit = idx.exact("Qo'shrabot"), idx.exact("Samarqand"), idx.exact("Dagbit")

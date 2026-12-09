@@ -99,12 +99,12 @@ allowed-confusables = ["‘", "’", "ʻ", "ʼ", "´", "–"]
 # 0007.5: assert is the test idiom (permanent)
 "**/tests/**" = ["S101", "E501", "PT018", "PT006", "PT011", "TID252", "N803", "RUF059", "RUF001", "RUF003", "S105", "S106", "S107", "S311", "S324", "S608", "DTZ001", "DTZ005", "DTZ011", "C408", "SIM105", "SIM115", "E731", "C416", "RUF005", "RUF002", "N802", "N817", "DTZ901"]
 # shortcut: tests use legacy idioms (composite asserts, relative conftest imports, naive datetimes in fixtures); PR2 characterization pass removes them
-"packages/core/tulporgo_core/text/alphabet.py" = ["E702", "B023", "B905"]
+"packages/core/tulporgo_core/shared/text/alphabet.py" = ["E702", "B023", "B905"]
 "packages/core/migrations/versions/*" = ["W291"]
 # i18n text is Uzbek/Russian by design (0007.16): Cyrillic and typographic characters are content (permanent)
 "**/locales/**" = ["RUF001", "RUF002", "RUF003"]
 # CLI and operator scripts: print is the program output (ruling 0008.22, permanent)
-"packages/core/tulporgo_core/manage.py" = ["T201"]
+"packages/core/tulporgo_core/infrastructure/manage.py" = ["T201"]
 "packages/core/tulporgo_core/offsite.py" = ["T201", "N803"]
 "apps/api/tulporgo_api/export_i18n.py" = ["T201"]
 "apps/api/tulporgo_api/export_openapi.py" = ["T201"]
@@ -135,3 +135,30 @@ ignore_missing_imports = true
 [tool.tg-standard]
 # decision 0008.79: CI smoke check runs this entry point with no arguments
 logging = "tulporgo.observability.logging:configure_logging"
+
+# Layer contracts (decision 0008.122). import-linter rejects a contract that names a module that does not exist,
+# so each layer's contract is added in the PR that creates that layer:
+#   D1a: shared (pure), infrastructure (ORM, Redis, S3, Alembic, settings)
+#   D1b: application (use cases) and its ports; D1c: domain; D1d: runtime (composition root)
+[tool.importlinter]
+root_packages = ["tulporgo_core", "tulporgo_payments", "tulporgo_api", "tulporgo_bot", "tulporgo_userbot"]
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+name = "shared imports no infrastructure, no services, no app or payments package"
+type = "forbidden"
+source_modules = ["tulporgo_core.shared"]
+forbidden_modules = [
+    "tulporgo_core.infrastructure",
+    "tulporgo_core.services",
+    "tulporgo_payments",
+    "tulporgo_api",
+    "tulporgo_bot",
+    "tulporgo_userbot",
+]
+
+[[tool.importlinter.contracts]]
+name = "infrastructure imports no services and no app package"
+type = "forbidden"
+source_modules = ["tulporgo_core.infrastructure"]
+forbidden_modules = ["tulporgo_core.services", "tulporgo_api", "tulporgo_bot", "tulporgo_userbot"]

@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 from tulporgo_core.groupscan import Detection
-from tulporgo_core.i18n import t
+from tulporgo_core.shared.i18n import t
 
 UZT = timezone(timedelta(hours=5))
 EXCERPT = 200

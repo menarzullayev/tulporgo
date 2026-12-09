@@ -7,7 +7,7 @@ from collections.abc import Callable
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
-from tulporgo_core.config import Settings
+from tulporgo_core.infrastructure.config import Settings
 
 from .. import ephemeral
 from ..config import get_extra

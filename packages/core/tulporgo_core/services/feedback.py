@@ -3,9 +3,9 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..enums import ComplaintStatus, TripStatus
-from ..errors import Conflict, Forbidden, Invalid, NotFound
-from ..models import Complaint, Driver, Rating, Trip, User
+from tulporgo_core.infrastructure.models import Complaint, Driver, Rating, Trip, User
+from tulporgo_core.shared.enums import ComplaintStatus, TripStatus
+from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid, NotFound
 
 
 async def rate(

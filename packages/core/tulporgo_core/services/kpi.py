@@ -8,9 +8,9 @@ from typing import Any
 from sqlalchemy import distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db import utcnow
-from ..enums import TripStatus, UserbotStatus
-from ..models import Driver, RideRequest, Trip, UserbotAccount
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import Driver, RideRequest, Trip, UserbotAccount
+from tulporgo_core.shared.enums import TripStatus, UserbotStatus
 
 TARGETS = {  # metric: (day 30, day 60)
     "drivers": (100, 250),

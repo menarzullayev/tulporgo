@@ -3,10 +3,10 @@
 import itertools
 from datetime import timedelta
 
-from tulporgo_core.db import utcnow
-from tulporgo_core.enums import Plan, UserbotStatus
-from tulporgo_core.models import UserbotAccount, UserbotGroup
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import UserbotAccount, UserbotGroup
 from tulporgo_core.services import drivers, users
+from tulporgo_core.shared.enums import Plan, UserbotStatus
 from tulporgo_userbot import crypto, template
 from tulporgo_userbot.client import GroupInfo
 

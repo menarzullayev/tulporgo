@@ -5,14 +5,14 @@ import re
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..config import Settings
-from ..db import utcnow
-from ..enums import DriverStatus
-from ..errors import Conflict, Forbidden, Invalid
-from ..events import DriverRegistered, DriverVerified, EventBus
-from ..models import Driver, User
-from . import billing, referral
-from .users import ensure_referral_code
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.events import DriverRegistered, DriverVerified, EventBus
+from tulporgo_core.infrastructure.models import Driver, User
+from tulporgo_core.services import billing, referral
+from tulporgo_core.services.users import ensure_referral_code
+from tulporgo_core.shared.enums import DriverStatus
+from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
 
 PLATE = re.compile(
     r"^(\d{2})([A-Z]\d{3}[A-Z]{2}|\d{3}[A-Z]{3})$"

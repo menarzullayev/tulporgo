@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 from tulporgo_bot.delivery import strip_tags
-from tulporgo_core import i18n
-from tulporgo_core.models import User
+from tulporgo_core.infrastructure.models import User
 from tulporgo_core.services import referral
 from tulporgo_core.services import rides as rides_service
+from tulporgo_core.shared import i18n
 
 APPROVED = json.loads(
     (Path(__file__).resolve().parents[3] / "content/i18n/build/telegram_texts.json").read_text(
@@ -199,7 +199,7 @@ async def test_blocked_user_gets_no_answer(env):
 
 async def test_shared_trip_link_shows_status_without_phone_numbers(env):
     from sqlalchemy import select
-    from tulporgo_core.models import Driver
+    from tulporgo_core.infrastructure.models import Driver
 
     await env.user(5, phone="+998900000000")
     await env.driver(6, username="drv")

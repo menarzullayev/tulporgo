@@ -1,4 +1,4 @@
-"""UI texts in 5 languages (decision 16). Each workstream owns one catalog module in tulporgo_core/locales/
+"""UI texts in 5 languages (decision 16). Each workstream owns one catalog module in tulporgo_core/shared/locales/
 (bot.py — W1, userbot.py — W2, payments.py — W4, common.py — shared). A catalog maps key → {"uz", "ru", "en"} where
 "uz" is the current Latin source; uz_new / uz_latn / uz_cyrl are derived with the alphabet converter (decision 29:
 new alphabet is the default Uzbek), so nobody writes three Uzbek variants by hand.
@@ -8,9 +8,9 @@ import importlib
 import pkgutil
 from functools import lru_cache
 
-from . import locales
-from .enums import Lang
-from .text.alphabet import convert
+from tulporgo_core.shared import locales
+from tulporgo_core.shared.enums import Lang
+from tulporgo_core.shared.text.alphabet import convert
 
 DEFAULT = Lang.UZ_NEW
 

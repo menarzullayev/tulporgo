@@ -18,8 +18,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.mysql import LONGBLOB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .db import Base, utcnow
-from .enums import (
+from tulporgo_core.infrastructure.db import Base, utcnow
+from tulporgo_core.shared.enums import (
     ComplaintStatus,
     DriverStatus,
     OfferStatus,

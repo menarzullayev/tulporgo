@@ -1,4 +1,4 @@
-from tulporgo_core.emoji import decorate
+from tulporgo_core.shared.emoji import decorate
 
 
 def test_decorate_wraps_known_and_keeps_unknown():

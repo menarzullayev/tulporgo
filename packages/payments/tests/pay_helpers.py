@@ -2,9 +2,9 @@
 
 import itertools
 
-from tulporgo_core.config import Settings
-from tulporgo_core.enums import Plan
+from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.services import billing, drivers, users
+from tulporgo_core.shared.enums import Plan
 
 _ids = itertools.count(5000)
 CLICK_SECRET = "click-test-secret"

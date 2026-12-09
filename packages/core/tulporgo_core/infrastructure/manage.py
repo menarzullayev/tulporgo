@@ -1,8 +1,8 @@
 """Operations CLI used by Docker and the deploy scripts.
 
-    python -m tulporgo_core.manage migrate        # alembic upgrade head
-    python -m tulporgo_core.manage seed-places    # load regions, districts, mahallas (idempotent)
-    python -m tulporgo_core.manage check          # exit 0 only if the DB answers and is at the head revision
+    python -m tulporgo_core.infrastructure.manage migrate        # alembic upgrade head
+    python -m tulporgo_core.infrastructure.manage seed-places    # load regions, districts, mahallas (idempotent)
+    python -m tulporgo_core.infrastructure.manage check          # exit 0 only if the DB answers and is at the head revision
 
 The database URL comes from TULPORGO_DATABASE_URL (Settings) unless --url is given.
 """
@@ -18,12 +18,12 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
-from . import places
-from .config import get_settings
-from .db import make_engine, make_sessionmaker, session_scope
-from .models import Place
+from tulporgo_core import places
+from tulporgo_core.infrastructure.config import get_settings
+from tulporgo_core.infrastructure.db import make_engine, make_sessionmaker, session_scope
+from tulporgo_core.infrastructure.models import Place
 
-CORE = Path(__file__).resolve().parents[1]
+CORE = Path(__file__).resolve().parents[2]
 
 
 def alembic_config(url: str) -> Config:
@@ -74,7 +74,7 @@ def check(url: str) -> tuple[bool, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="tulporgo_core.manage")
+    p = argparse.ArgumentParser(prog="tulporgo_core.infrastructure.manage")
     p.add_argument("command", choices=["migrate", "seed-places", "check"])
     p.add_argument("--url", help="database URL (default: TULPORGO_DATABASE_URL)")
     a = p.parse_args(argv)

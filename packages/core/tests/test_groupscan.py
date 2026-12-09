@@ -3,10 +3,10 @@
 from datetime import datetime
 
 import pytest
-from tulporgo_core.enums import MessageClass, RequestKind
 from tulporgo_core.groupscan import MIN_CONFIDENCE, RuleClassifier, detect
-from tulporgo_core.models import Place
+from tulporgo_core.infrastructure.models import Place
 from tulporgo_core.places import PlaceIndex
+from tulporgo_core.shared.enums import MessageClass, RequestKind
 
 NOW = datetime(2026, 11, 10, 6, 0)  # 11:00 local
 

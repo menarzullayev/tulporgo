@@ -17,14 +17,14 @@ from aiogram.types import (
     ReplyKeyboardRemove,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core import i18n
-from tulporgo_core.config import Settings
-from tulporgo_core.db import utcnow
-from tulporgo_core.enums import Lang
-from tulporgo_core.errors import DomainError, Forbidden
-from tulporgo_core.events import EventBus
-from tulporgo_core.models import Driver, Place, User
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.events import EventBus
+from tulporgo_core.infrastructure.models import Driver, Place, User
 from tulporgo_core.services import billing, documents, drivers, users
+from tulporgo_core.shared import i18n
+from tulporgo_core.shared.enums import Lang
+from tulporgo_core.shared.errors import DomainError, Forbidden
 
 from . import admin, commands, picker
 from .common import (

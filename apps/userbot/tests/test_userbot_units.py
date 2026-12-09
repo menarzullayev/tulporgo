@@ -4,8 +4,8 @@ import os
 import types
 
 import pytest
-from tulporgo_core.config import Settings
-from tulporgo_core.errors import DomainError
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.shared.errors import DomainError
 from tulporgo_userbot import client as client_mod
 from tulporgo_userbot import crypto, template
 from tulporgo_userbot.client import TelethonClient, can_write, make_telethon_factory
@@ -210,7 +210,7 @@ def test_factory_requires_api_credentials(fake_telethon):
 
 @pytest.mark.parametrize("lang", ["uz_latn", "ru", "en"])
 def test_consent_text_has_the_eight_points_in_order(lang):
-    from tulporgo_core.i18n import t
+    from tulporgo_core.shared.i18n import t
 
     text = t("userbot.risk", lang, min=45)
     pos = [text.find(f"{n}. ") for n in range(1, 9)]

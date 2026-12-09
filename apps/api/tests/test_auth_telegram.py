@@ -17,7 +17,7 @@ from tulporgo_api.routes.auth_telegram import (
     get_oidc_client,
     safe_return_to,
 )
-from tulporgo_core.config import Settings
+from tulporgo_core.infrastructure.config import Settings
 
 pytest_plugins = ["api_fixtures"]  # shared fixtures (env)
 
@@ -196,7 +196,7 @@ def _phone_of(env, tg_id: int = 777001):
 
 async def _phone(s, tg_id):
     from sqlalchemy import select
-    from tulporgo_core.models import User
+    from tulporgo_core.infrastructure.models import User
 
     return (await s.execute(select(User.phone).where(User.tg_id == tg_id))).scalar_one_or_none()
 

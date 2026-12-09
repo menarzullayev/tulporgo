@@ -14,9 +14,9 @@ import pytest
 from sqlalchemy import select, text
 from telethon import errors as tg
 from tulporgo_api.main import create_app
-from tulporgo_core.db import utcnow
-from tulporgo_core.enums import Plan, UserbotStatus
-from tulporgo_core.models import UserbotAccount
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import UserbotAccount
+from tulporgo_core.shared.enums import Plan, UserbotStatus
 from tulporgo_userbot import crypto, runtime
 from tulporgo_userbot.client import GroupInfo
 from userbot_fixtures import *  # noqa: F403 - pytest fixtures

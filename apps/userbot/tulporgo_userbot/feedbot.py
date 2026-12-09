@@ -18,8 +18,8 @@ from aiogram.types import (
 )
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.config import Settings
-from tulporgo_core.models import Driver, DriverFilter, FeedCard, User
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.models import Driver, DriverFilter, FeedCard, User
 
 from . import service
 

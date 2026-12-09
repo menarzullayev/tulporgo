@@ -6,8 +6,8 @@ from typing import Any
 from urllib.parse import quote
 
 from aiogram.types import InlineKeyboardMarkup
-from tulporgo_core.config import Settings
-from tulporgo_core.models import Driver, Offer, RideRequest, Trip, User
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, Trip, User
 
 from .common import (
     btn,

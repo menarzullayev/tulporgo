@@ -9,9 +9,9 @@ import json
 import re
 from dataclasses import asdict, dataclass
 
-from tulporgo_core.config import Settings
-from tulporgo_core.enums import Lang
-from tulporgo_core.i18n import t
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.shared.enums import Lang
+from tulporgo_core.shared.i18n import t
 
 from .errors import Invalid
 

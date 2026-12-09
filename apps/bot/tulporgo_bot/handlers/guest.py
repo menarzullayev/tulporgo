@@ -9,11 +9,11 @@ from aiogram import Bot, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import InlineQueryResultArticle, InputTextMessageContent, Message
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core import emoji
-from tulporgo_core.config import Settings
-from tulporgo_core.db import utcnow
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.parser import ParsedRoute, parse
 from tulporgo_core.places import PlaceIndex
+from tulporgo_core.shared import emoji
 
 from .common import btn, deep_link, esc, kb, time_html, unix
 

@@ -14,10 +14,10 @@ import pytest
 from fastapi.testclient import TestClient
 from tulporgo_api.main import create_app
 from tulporgo_api.routes.driver import get_uploader
-from tulporgo_core.config import Settings
-from tulporgo_core.db import Base, make_engine, make_sessionmaker
-from tulporgo_core.events import InMemoryBus
-from tulporgo_core.models import Place
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker
+from tulporgo_core.infrastructure.events import InMemoryBus
+from tulporgo_core.infrastructure.models import Place
 from tulporgo_core.services import drivers, users
 
 TOKEN = "123456:TEST-TOKEN-NOT-REAL"
@@ -208,7 +208,7 @@ class Flow:
         return res.json()
 
     def offer(self, request_id: int, driver_id: int, price: int = 50_000) -> int:
-        from tulporgo_core.models import Driver
+        from tulporgo_core.infrastructure.models import Driver
         from tulporgo_core.services import rides
 
         async def go(s):

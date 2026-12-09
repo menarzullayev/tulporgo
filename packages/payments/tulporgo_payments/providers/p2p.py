@@ -7,10 +7,10 @@ AWAITING_REVIEW) -> an admin approves (-> PAID via billing.mark_paid) or rejects
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.enums import PaymentStatus
-from tulporgo_core.errors import Conflict, Forbidden, Invalid
-from tulporgo_core.events import EventBus
-from tulporgo_core.models import Payment, User
+from tulporgo_core.infrastructure.events import EventBus
+from tulporgo_core.infrastructure.models import Payment, User
+from tulporgo_core.shared.enums import PaymentStatus
+from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
 
 from .. import service
 from .base import GatewayProvider

@@ -4,8 +4,8 @@ import importlib
 
 import pytest
 from tulporgo_bot import main
-from tulporgo_core.config import Settings
-from tulporgo_core.events import InMemoryBus
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.events import InMemoryBus
 
 
 class FakeBot:

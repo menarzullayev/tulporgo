@@ -5,11 +5,11 @@ from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import select
-from tulporgo_core.db import utcnow
-from tulporgo_core.enums import UserbotStatus
-from tulporgo_core.errors import DomainError
-from tulporgo_core.events import PaymentConfirmed, UserbotStopped
-from tulporgo_core.models import UserbotAccount, UserbotGroup, UserbotPost
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.events import PaymentConfirmed, UserbotStopped
+from tulporgo_core.infrastructure.models import UserbotAccount, UserbotGroup, UserbotPost
+from tulporgo_core.shared.enums import UserbotStatus
+from tulporgo_core.shared.errors import DomainError
 from tulporgo_userbot import service
 from tulporgo_userbot.scheduler import Scheduler
 from tulporgo_userbot.worker import Worker

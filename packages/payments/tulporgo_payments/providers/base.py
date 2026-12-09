@@ -8,8 +8,8 @@ from abc import abstractmethod
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from tulporgo_core.config import Settings
-from tulporgo_core.models import Payment
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.models import Payment
 from tulporgo_core.services.billing import PaymentProvider
 
 TgCall = Callable[[str, dict[str, Any]], Awaitable[Any]]

@@ -7,15 +7,15 @@ import pytest
 from conftest import make_driver
 from cryptography.fernet import Fernet
 from sqlalchemy import func, select
-from tulporgo_core.config import Settings
-from tulporgo_core.errors import Invalid, NotFound
-from tulporgo_core.models import DriverDocument
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.models import DriverDocument
 from tulporgo_core.services import documents, privacy
 from tulporgo_core.services.documents import (
     DocumentsNotConfigured,
     DocumentTooLarge,
     DocumentUnreadable,
 )
+from tulporgo_core.shared.errors import Invalid, NotFound
 
 JPEG = b"\xff\xd8\xff\xe0" + b"SECRET-LICENCE-PIXELS" * 8
 PNG = b"\x89PNG\r\n\x1a\n" + b"SECRET-TECHPASS-PIXELS" * 8

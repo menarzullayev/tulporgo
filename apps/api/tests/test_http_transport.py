@@ -12,7 +12,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 from tulporgo_api import telegram_oidc
 from tulporgo_api.telegram_api import TelegramUploader, UploadFailed
-from tulporgo_core.errors import Invalid
+from tulporgo_core.shared.errors import Invalid
 from tulporgo_payments.providers import stars
 
 TOKEN = "123:SECRET-TOKEN"

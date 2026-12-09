@@ -5,8 +5,8 @@ from datetime import date, timedelta
 
 import pytest
 from pay_helpers import make_settings
-from tulporgo_core.db import Base, make_engine, make_sessionmaker
-from tulporgo_core.events import InMemoryBus
+from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker
+from tulporgo_core.infrastructure.events import InMemoryBus
 
 
 @pytest.fixture

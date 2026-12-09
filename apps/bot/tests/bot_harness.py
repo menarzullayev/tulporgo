@@ -18,12 +18,12 @@ from tulporgo_bot import delivery
 from tulporgo_bot.delivery import strip_tags
 from tulporgo_bot.handlers import setup
 from tulporgo_bot.main import build_dispatcher, finish_dispatcher
-from tulporgo_core import i18n
-from tulporgo_core.config import Settings
-from tulporgo_core.db import Base, make_engine, make_sessionmaker, session_scope
-from tulporgo_core.events import InMemoryBus
-from tulporgo_core.models import Place
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker, session_scope
+from tulporgo_core.infrastructure.events import InMemoryBus
+from tulporgo_core.infrastructure.models import Place
 from tulporgo_core.services import drivers, users
+from tulporgo_core.shared import i18n
 
 BOT_ID = 9_000_000
 
@@ -397,8 +397,8 @@ async def walk_to_confirm(env, uid=1, seats="st:2", note="yuk bor"):
 async def new_request(env, uid: int, seats: int = 1, hint: int | None = None, **kw) -> int:
     """A request created through the service (fast); the event is published AFTER the commit like in production."""
     from sqlalchemy import select
-    from tulporgo_core.events import RequestCreated
-    from tulporgo_core.models import User
+    from tulporgo_core.infrastructure.events import RequestCreated
+    from tulporgo_core.infrastructure.models import User
     from tulporgo_core.services import rides
 
     async def create(s):
@@ -426,7 +426,7 @@ async def new_request(env, uid: int, seats: int = 1, hint: int | None = None, **
 async def offer_by_ui(env, driver_uid: int, rid: int, amount: str) -> int:
     """The driver taps "Taklif berish" → "Boshqa narx" and types the price. Returns the offer id."""
     from sqlalchemy import select
-    from tulporgo_core.models import Offer
+    from tulporgo_core.infrastructure.models import Offer
 
     await env.press(driver_uid, f"ofp:{rid}")
     await env.press(driver_uid, f"ofc:{rid}")

@@ -5,11 +5,11 @@ nothing."""
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..config import Settings
-from ..errors import Invalid
-from ..events import EventBus, ReferralGranted
-from ..models import Driver, ReferralBonus, User
-from . import billing
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.events import EventBus, ReferralGranted
+from tulporgo_core.infrastructure.models import Driver, ReferralBonus, User
+from tulporgo_core.services import billing
+from tulporgo_core.shared.errors import Invalid
 
 
 def code_from_start(arg: str | None) -> str | None:

@@ -1,8 +1,13 @@
 from datetime import timedelta
 
-from tulporgo_core.db import utcnow
-from tulporgo_core.events import OfferAccepted, OfferCountered, RequestClosed, RequestCreated
-from tulporgo_core.models import RideRequest
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.events import (
+    OfferAccepted,
+    OfferCountered,
+    RequestClosed,
+    RequestCreated,
+)
+from tulporgo_core.infrastructure.models import RideRequest
 
 pytest_plugins = [
     "api_fixtures"
@@ -181,7 +186,7 @@ def test_offers_sorted_by_price_and_withdrawn_offers_hidden(env, flow, H):
         o["price"]
         for o in env.client.get(f"/api/requests/{r['id']}/offers", headers=H(1)).json()["offers"]
     ] == [40_000, 60_000]
-    from tulporgo_core.models import Driver, Offer
+    from tulporgo_core.infrastructure.models import Driver, Offer
     from tulporgo_core.services import rides
 
     async def withdraw(s):

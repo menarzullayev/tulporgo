@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 from sqlalchemy import select
-from tulporgo_core.models import Place
+from tulporgo_core.infrastructure.models import Place
 from tulporgo_core.parser import parse
 from tulporgo_core.places import PlaceIndex, key, seed, strip_suffix, to_latin
 
