@@ -2,7 +2,10 @@
 
 Events are delivered after the publisher's transaction committed (see context.DeferredBus), so every handler here
 opens its own session and sees the rows. Handlers must be idempotent: a repeated event may at worst resend a card."""
+
 import logging
+from collections.abc import Awaitable, Callable
+from typing import cast
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
@@ -15,6 +18,8 @@ from tulporgo_core.db import session_scope
 from tulporgo_core.enums import OfferStatus, RequestStatus, TripStatus
 from tulporgo_core.events import (
     DriverVerified,
+    Event,
+    InMemoryBus,
     OfferAccepted,
     OfferCountered,
     OfferCreated,
@@ -41,11 +46,26 @@ from .cards import (
 from .common import esc, get_required, person, price, user_t
 
 log = logging.getLogger(__name__)
-TERMINAL_OFFER = (OfferStatus.DECLINED, OfferStatus.WITHDRAWN, OfferStatus.EXPIRED, OfferStatus.ACCEPTED)
+TERMINAL_OFFER = (
+    OfferStatus.DECLINED,
+    OfferStatus.WITHDRAWN,
+    OfferStatus.EXPIRED,
+    OfferStatus.ACCEPTED,
+)
 
 
-async def send_trip_card(bot: Bot, settings: Settings, trip: Trip, r: RideRequest, d: Driver, passenger: User,
-                         role: str, *, thread_id: int | None = None, extra: BotExtra | None = None) -> None:
+async def send_trip_card(
+    bot: Bot,
+    settings: Settings,
+    trip: Trip,
+    r: RideRequest,
+    d: Driver,
+    passenger: User,
+    role: str,
+    *,
+    thread_id: int | None = None,
+    extra: BotExtra | None = None,
+) -> None:
     """Trip card for one side: Rich Message with a table when the Bot API supports it, HTML otherwise. With the
     optional features on, it goes into the party's trip topic and is followed by the status widget (the card is
     always sent first, so a failing widget costs nothing)."""
@@ -53,24 +73,42 @@ async def send_trip_card(bot: Bot, settings: Settings, trip: Trip, r: RideReques
     user = d.user if role == "driver" else passenger
     t = user_t(user)
     thread = thread_id if thread_id is not None else topics.thread_of(trip, role, extra)
-    markup = trip_keyboard(trip, role, settings, t, driver_user=d.user, started=trip.status == TripStatus.STARTED)
-    await delivery.send_rich(bot, user.tg_id, trip_rich(trip, r, d, passenger, role == "driver", t),
-                             trip_html(trip, r, d, passenger, role == "driver", t), markup, thread_id=thread)
-    if extra.widgets and user.tg_id > 0:                    # private chats only
-        await widgets.send_trip_widget(bot, user.tg_id, widgets.build_trip_widget(trip, r, d, t), thread)
+    markup = trip_keyboard(
+        trip, role, settings, t, driver_user=d.user, started=trip.status == TripStatus.STARTED
+    )
+    await delivery.send_rich(
+        bot,
+        user.tg_id,
+        trip_rich(trip, r, d, passenger, role == "driver", t),
+        trip_html(trip, r, d, passenger, role == "driver", t),
+        markup,
+        thread_id=thread,
+    )
+    if extra.widgets and user.tg_id > 0:  # private chats only
+        await widgets.send_trip_widget(
+            bot, user.tg_id, widgets.build_trip_widget(trip, r, d, t), thread
+        )
 
 
 class Notifier:
-    def __init__(self, bot: Bot, maker: async_sessionmaker[AsyncSession], settings: Settings, extra: BotExtra) -> None:
+    def __init__(
+        self, bot: Bot, maker: async_sessionmaker[AsyncSession], settings: Settings, extra: BotExtra
+    ) -> None:
         self.bot, self.maker, self.settings, self.extra = bot, maker, settings, extra
         self.tags = TagSync(bot, maker, extra)
 
-    def subscribe(self, bus) -> None:
-        for ev, fn in ((RequestCreated, self.on_request_created), (OfferCreated, self.on_offer_created),
-                       (OfferCountered, self.on_offer_countered), (OfferAccepted, self.on_offer_accepted),
-                       (TripCompleted, self.on_trip_completed), (DriverVerified, self.on_driver_verified),
-                       (ReferralGranted, self.on_referral_granted)):
-            bus.subscribe(ev, fn)
+    def subscribe(self, bus: InMemoryBus) -> None:
+        for ev, fn in (
+            (RequestCreated, self.on_request_created),
+            (OfferCreated, self.on_offer_created),
+            (OfferCountered, self.on_offer_countered),
+            (OfferAccepted, self.on_offer_accepted),
+            (TripCompleted, self.on_trip_completed),
+            (DriverVerified, self.on_driver_verified),
+            (ReferralGranted, self.on_referral_granted),
+        ):
+            # subscribe() routes each event type to its own handler; the cast only names that for mypy
+            bus.subscribe(ev, cast(Callable[[Event], Awaitable[None]], fn))
 
     # ----- passenger request → matching drivers -----
     async def on_request_created(self, ev: RequestCreated) -> None:
@@ -78,12 +116,22 @@ class Notifier:
             r = await rides.get_request(s, ev.request_id)
             if r.status != RequestStatus.OPEN:
                 return
-            closed = set((await s.execute(select(Offer.driver_id).where(
-                Offer.request_id == r.id, Offer.status.in_(TERMINAL_OFFER)))).scalars())
-            targets = [(d.user.tg_id, user_t(d.user)) for d in await rides.matching_drivers(s, r, self.settings)
-                       if d.id not in closed]
+            closed = set(
+                (
+                    await s.execute(
+                        select(Offer.driver_id).where(
+                            Offer.request_id == r.id, Offer.status.in_(TERMINAL_OFFER)
+                        )
+                    )
+                ).scalars()
+            )
+            targets = [
+                (d.user.tg_id, user_t(d.user))
+                for d in await rides.matching_drivers(s, r, self.settings)
+                if d.id not in closed
+            ]
             cards = [(tg, request_card(r, t), request_keyboard(r, t)) for tg, t in targets]
-        for tg_id, text, markup in cards:                       # rate-limited inside delivery (≈30 msg/s, 429 retry)
+        for tg_id, text, markup in cards:  # rate-limited inside delivery (≈30 msg/s, 429 retry)
             await delivery.send(self.bot, tg_id, text, markup)
 
     # ----- driver offer → passenger -----
@@ -91,8 +139,13 @@ class Notifier:
         async with session_scope(self.maker) as s:
             o = await s.get(Offer, ev.offer_id)
             r = await s.get(RideRequest, ev.request_id)
-            if o is None or r is None or o.status != OfferStatus.SENT or r.status != RequestStatus.OPEN:
-                return                                          # stale event: nothing to show
+            if (
+                o is None
+                or r is None
+                or o.status != OfferStatus.SENT
+                or r.status != RequestStatus.OPEN
+            ):
+                return  # stale event: nothing to show
             d = await get_required(s, Driver, o.driver_id)
             passenger = await get_required(s, User, r.passenger_id)
             t = user_t(passenger)
@@ -105,14 +158,16 @@ class Notifier:
             o = await s.get(Offer, ev.offer_id)
             if o is None or o.status != OfferStatus.COUNTERED:
                 return
-            if o.counter_price is None:                         # COUNTERED always carries the passenger's price
+            if o.counter_price is None:  # COUNTERED always carries the passenger's price
                 return
             r = await get_required(s, RideRequest, o.request_id)
             d = await get_required(s, Driver, o.driver_id)
             t = user_t(d.user)
-            text = (f"💬 <b>{t('bot.counter.title')}</b>\n📍 {esc(r.from_text)} → {esc(r.to_text)}\n"
-                    f"{t('bot.counter.yours', price=price(o.price, t))}\n"
-                    f"<b>{t('bot.counter.theirs', price=price(o.counter_price, t))}</b>")
+            text = (
+                f"💬 <b>{t('bot.counter.title')}</b>\n📍 {esc(r.from_text)} → {esc(r.to_text)}\n"
+                f"{t('bot.counter.yours', price=price(o.price, t))}\n"
+                f"<b>{t('bot.counter.theirs', price=price(o.counter_price, t))}</b>"
+            )
             markup, tg_id = counter_keyboard(o, t), d.user.tg_id
         await delivery.send(self.bot, tg_id, text, markup)
 
@@ -125,17 +180,40 @@ class Notifier:
             r = await get_required(s, RideRequest, trip.request_id)
             d = await get_required(s, Driver, trip.driver_id)
             passenger = await get_required(s, User, trip.passenger_id)
-            losers = list((await s.execute(select(Offer).where(
-                Offer.request_id == r.id, Offer.id != ev.offer_id, Offer.status == OfferStatus.DECLINED,
-                Offer.updated_at >= trip.created_at.replace(microsecond=0)))).scalars())
+            losers = list(
+                (
+                    await s.execute(
+                        select(Offer).where(
+                            Offer.request_id == r.id,
+                            Offer.id != ev.offer_id,
+                            Offer.status == OfferStatus.DECLINED,
+                            Offer.updated_at >= trip.created_at.replace(microsecond=0),
+                        )
+                    )
+                ).scalars()
+            )
             lose_msgs = []
             for lo in losers:
                 ld = await get_required(s, Driver, lo.driver_id)
-                lose_msgs.append((ld.user.tg_id, user_t(ld.user)("bot.offer.lost", route=f"{r.from_text} → {r.to_text}")))
+                lose_msgs.append(
+                    (
+                        ld.user.tg_id,
+                        user_t(ld.user)("bot.offer.lost", route=f"{r.from_text} → {r.to_text}"),
+                    )
+                )
         for role in ("passenger", "driver"):
             thread = await topics.ensure_topic(self.bot, self.maker, self.extra, ev.trip_id, role)
-            await send_trip_card(self.bot, self.settings, trip, r, d, passenger, role, thread_id=thread,
-                                 extra=self.extra)
+            await send_trip_card(
+                self.bot,
+                self.settings,
+                trip,
+                r,
+                d,
+                passenger,
+                role,
+                thread_id=thread,
+                extra=self.extra,
+            )
         for tg_id, text in lose_msgs:
             await delivery.send(self.bot, tg_id, f"ℹ {esc(text)}")
 
@@ -148,11 +226,19 @@ class Notifier:
             d = await get_required(s, Driver, trip.driver_id)
             passenger = await get_required(s, User, trip.passenger_id)
             msgs = []
-            for u, other, key, role in ((passenger, d.user, "bot.rate.ask_driver", "passenger"),
-                                        (d.user, passenger, "bot.rate.ask_passenger", "driver")):
+            for u, other, key, role in (
+                (passenger, d.user, "bot.rate.ask_driver", "passenger"),
+                (d.user, passenger, "bot.rate.ask_passenger", "driver"),
+            ):
                 t = user_t(u)
-                msgs.append((u.tg_id, f"🏁 {t(key, who=person(other))}", rating_keyboard(trip, t),
-                             topics.thread_of(trip, role, self.extra)))
+                msgs.append(
+                    (
+                        u.tg_id,
+                        f"🏁 {t(key, who=person(other))}",
+                        rating_keyboard(trip, t),
+                        topics.thread_of(trip, role, self.extra),
+                    )
+                )
         for tg_id, text, markup, thread in msgs:
             await delivery.send(self.bot, tg_id, text, markup, thread_id=thread)
 
@@ -163,13 +249,19 @@ class Notifier:
             if d is None:
                 return
             tg_id, t = d.user.tg_id, user_t(d.user)
-        await delivery.send(self.bot, tg_id, f"✅ <b>{t('bot.verified')}</b>\n{t('bot.drv.verified_msg')}")
+        await delivery.send(
+            self.bot, tg_id, f"✅ <b>{t('bot.verified')}</b>\n{t('bot.drv.verified_msg')}"
+        )
         await self.tags.sync()
 
     async def on_referral_granted(self, ev: ReferralGranted) -> None:
         async with session_scope(self.maker) as s:
             people = [await s.get(User, ev.referrer_id), await s.get(User, ev.referred_id)]
-            msgs = [(u.tg_id, user_t(u)("bot.ref.granted", days=ev.days)) for u in people if u is not None]
+            msgs = [
+                (u.tg_id, user_t(u)("bot.ref.granted", days=ev.days))
+                for u in people
+                if u is not None
+            ]
         for tg_id, text in msgs:
             await delivery.send(self.bot, tg_id, f"🎉 {text}")
         await self.tags.sync()
@@ -196,19 +288,24 @@ class TagSync:
         if not self.extra.drivers_group_id or not self.available:
             return 0
         async with session_scope(self.maker) as s:
-            wanted = [(d.user.tg_id, self.tag_for(d)) for d in (await s.execute(select(Driver))).scalars()]
+            wanted = [
+                (d.user.tg_id, self.tag_for(d)) for d in (await s.execute(select(Driver))).scalars()
+            ]
         done = 0
         for tg_id, tag in wanted:
             if tag is None or self.applied.get(tg_id) == tag:
                 continue
             try:
-                await delivery.call(self.bot, SetChatMemberTag(chat_id=self.extra.drivers_group_id, user_id=tg_id, tag=tag))
+                await delivery.call(
+                    self.bot,
+                    SetChatMemberTag(chat_id=self.extra.drivers_group_id, user_id=tg_id, tag=tag),
+                )
             except TelegramAPIError as e:
                 if "not found" in str(e).lower() and "method" in str(e).lower():
-                    self.available = False                      # an older Bot API server: stop trying
+                    self.available = False  # an older Bot API server: stop trying
                     log.warning("setChatMemberTag is not available: %s", e)
                     return done
-                log.info("tag for %s skipped: %s", tg_id, e)       # not a member of the group, etc.
+                log.info("tag for %s skipped: %s", tg_id, e)  # not a member of the group, etc.
                 continue
             self.applied[tg_id] = tag
             done += 1

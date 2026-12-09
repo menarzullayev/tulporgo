@@ -1,21 +1,36 @@
 """Helpers shared by all handlers: HTML escaping, time/price formatting, keyboards, error texts, `show`."""
+
 import html as _html
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from functools import partial
+from typing import Any
 
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
+from aiogram.types import (
+    CallbackQuery,
+    ForceReply,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
+    WebAppInfo,
+)
+from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core import emoji, i18n
 from tulporgo_core.config import Settings
 from tulporgo_core.enums import Lang
-from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.models import Driver, User
 
 log = logging.getLogger(__name__)
-UZT = timezone(timedelta(hours=5))               # Asia/Tashkent, no DST
+UZT = timezone(timedelta(hours=5))  # Asia/Tashkent, no DST
 PRIVATE = "private"
+
+
+ReplyMarkup = InlineKeyboardMarkup | ReplyKeyboardMarkup | ReplyKeyboardRemove | ForceReply
 
 
 async def get_required[T](s: AsyncSession, model: type[T], pk: int) -> T:
@@ -27,16 +42,16 @@ async def get_required[T](s: AsyncSession, model: type[T], pk: int) -> T:
     return obj
 
 
-def bind(lang):
+def bind(lang: Lang | str) -> partial[str]:
     """i18n function bound to someone else's language (notifications go to people who are not chatting right now)."""
     return partial(i18n.t, lang=lang)
 
 
-def user_t(user: User):
+def user_t(user: User) -> partial[str]:
     return bind(i18n.lang_of(user.lang))
 
 
-def esc(value) -> str:
+def esc(value: object) -> str:
     return _html.escape("" if value is None else str(value), quote=False)
 
 
@@ -44,7 +59,7 @@ def money(n: int) -> str:
     return f"{int(n):,}".replace(",", " ")
 
 
-def price(n: int, t) -> str:
+def price(n: int, t: Callable[..., str]) -> str:
     return t("common.price", price=money(n))
 
 
@@ -56,11 +71,11 @@ def unix(dt: datetime) -> int:
     return int(dt.replace(tzinfo=UTC).timestamp())
 
 
-def time_plain(dt: datetime | None, t) -> str:
+def time_plain(dt: datetime | None, t: Callable[..., str]) -> str:
     return t("bot.when_now") if dt is None else to_local(dt).strftime("%d.%m %H:%M")
 
 
-def time_html(dt: datetime | None, t) -> str:
+def time_html(dt: datetime | None, t: Callable[..., str]) -> str:
     """Departure time as a `date_time` entity (Bot API 9.5): every user sees it in their own zone and can add a
     reminder. Clients that do not know the tag show the tag's text, so the plain text is the fallback."""
     if dt is None:
@@ -72,7 +87,7 @@ def local_to_utc(local: datetime) -> datetime:
     return local.astimezone(UTC).replace(tzinfo=None)
 
 
-def rating_text(d: Driver, t) -> str:
+def rating_text(d: Driver, t: Callable[..., str]) -> str:
     return f"⭐ {d.rating:.1f} ({d.rating_count})" if d.rating is not None else t("bot.rating_new")
 
 
@@ -94,18 +109,30 @@ def is_admin(user: User, settings: Settings) -> bool:
     return bool(user.is_admin or user.tg_id in settings.admin_ids)
 
 
-def err_text(code: str, t) -> str:
+def err_text(code: str, t: Callable[..., str]) -> str:
     key = f"bot.err.{code}"
     return t(key) if key in i18n.catalog() else t("common.error")
 
 
 # ---------- keyboards ----------
 
-def btn(text: str, data: str | None = None, *, url: str | None = None, web_app: str | None = None,
-        style: str | None = None) -> InlineKeyboardButton:
+
+def btn(
+    text: str,
+    data: str | None = None,
+    *,
+    url: str | None = None,
+    web_app: str | None = None,
+    style: str | None = None,
+) -> InlineKeyboardButton:
     """`style` = primary | success | danger (Bot API 9.4); clients that do not know it show a plain button."""
-    return InlineKeyboardButton(text=text, callback_data=data, url=url, style=style,
-                                web_app=WebAppInfo(url=web_app) if web_app else None)
+    return InlineKeyboardButton(
+        text=text,
+        callback_data=data,
+        url=url,
+        style=style,
+        web_app=WebAppInfo(url=web_app) if web_app else None,
+    )
 
 
 def kb(*rows: list[InlineKeyboardButton]) -> InlineKeyboardMarkup:
@@ -120,20 +147,30 @@ def referral_link(settings: Settings, user: User) -> str:
     return deep_link(settings, f"ref_{user.referral_code}")
 
 
-def lang_name(lang) -> str:
-    return {Lang.UZ_NEW: "Özbekça", Lang.UZ_LATN: "Oʻzbekcha", Lang.UZ_CYRL: "Ўзбекча", Lang.RU: "Русский",
-            Lang.EN: "English"}[Lang(lang)]
+def lang_name(lang: Lang) -> str:
+    return {
+        Lang.UZ_NEW: "Özbekça",
+        Lang.UZ_LATN: "Oʻzbekcha",
+        Lang.UZ_CYRL: "Ўзбекча",
+        Lang.RU: "Русский",
+        Lang.EN: "English",
+    }[Lang(lang)]
 
 
 # ---------- sending to the person in the current chat ----------
 
-async def show(event: CallbackQuery | Message, text: str, markup: InlineKeyboardMarkup | None = None):
+
+async def show(
+    event: CallbackQuery | Message, text: str, markup: InlineKeyboardMarkup | None = None
+) -> Any:  # aiogram's Message or bool result, returned as-is by callers
     """Callback → edit the card in place (new message if it cannot be edited); message → reply."""
     text = emoji.decorate(text)
     if isinstance(event, CallbackQuery):
         if isinstance(event.message, Message):
             try:
-                return await event.message.edit_text(text, reply_markup=markup, parse_mode=ParseMode.HTML)
+                return await event.message.edit_text(
+                    text, reply_markup=markup, parse_mode=ParseMode.HTML
+                )
             except TelegramBadRequest as e:
                 log.debug("edit failed (%s) — sending a new message", e)
             return await event.message.answer(text, reply_markup=markup, parse_mode=ParseMode.HTML)
@@ -141,7 +178,9 @@ async def show(event: CallbackQuery | Message, text: str, markup: InlineKeyboard
     return await event.answer(text, reply_markup=markup, parse_mode=ParseMode.HTML)
 
 
-async def say(event: CallbackQuery | Message, text: str, markup=None):
+async def say(
+    event: CallbackQuery | Message, text: str, markup: ReplyMarkup | None = None
+) -> Message | None:
     """Always a NEW message (needed for reply keyboards, which cannot be attached by editing)."""
     msg = event.message if isinstance(event, CallbackQuery) else event
     if not isinstance(msg, Message):

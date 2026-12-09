@@ -132,31 +132,20 @@ plugins = ["pydantic.mypy"]
 # shortcut: missing annotations in 74 modules; PR2b removes each module from this list as it is typed. Never add a module here.
 [[tool.mypy.overrides]]
 module = [
-    "tulporgo_bot.context",
-    "tulporgo_bot.delivery",
     "tulporgo_bot.handlers",
     "tulporgo_bot.handlers.admin",
-    "tulporgo_bot.handlers.cards",
     "tulporgo_bot.handlers.commands",
-    "tulporgo_bot.handlers.common",
     "tulporgo_bot.handlers.driver",
-    "tulporgo_bot.handlers.errors",
     "tulporgo_bot.handlers.groupcmds",
     "tulporgo_bot.handlers.guest",
     "tulporgo_bot.handlers.joinguard",
     "tulporgo_bot.handlers.mytrips",
-    "tulporgo_bot.handlers.notify",
     "tulporgo_bot.handlers.offers",
     "tulporgo_bot.handlers.order",
-    "tulporgo_bot.handlers.picker",
     "tulporgo_bot.handlers.privacy",
     "tulporgo_bot.handlers.recipients",
     "tulporgo_bot.handlers.start",
     "tulporgo_bot.handlers.trips",
-    "tulporgo_bot.jobs",
-    "tulporgo_bot.main",
-    "tulporgo_bot.topics",
-    "tulporgo_bot.widgets",
 ]
 disallow_untyped_defs = false
 disallow_incomplete_defs = false

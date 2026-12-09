@@ -1,5 +1,6 @@
 """Offers: the driver types a price (decision 7), the passenger accepts / counters / declines, the driver answers the
 counter. Business rules live in tulporgo_core.services.rides; every button here re-checks ownership through it."""
+
 import re
 from typing import cast
 
@@ -59,8 +60,11 @@ def parse_price(text: str) -> int | None:
 
 # ---------- driver: make an offer ----------
 
+
 @router.callback_query(F.data.startswith("ofp:"))
-async def offer_prices(cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, t) -> None:
+async def offer_prices(
+    cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, t
+) -> None:
     parts = parse_cb(cb.data, 2)
     rid = int_arg(parts[1]) if parts else None
     if rid is None:
@@ -75,7 +79,9 @@ async def offer_prices(cb: CallbackQuery, session: AsyncSession, user: User, set
 
 
 @router.callback_query(F.data.startswith("ofc:"))
-async def offer_custom(cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, t) -> None:
+async def offer_custom(
+    cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, t
+) -> None:
     parts = parse_cb(cb.data, 2)
     rid = int_arg(parts[1]) if parts else None
     if rid is None:
@@ -88,16 +94,23 @@ async def offer_custom(cb: CallbackQuery, state: FSMContext, session: AsyncSessi
     await show(cb, t("bot.offer.type_price"))
 
 
-async def _make_offer(event, session: AsyncSession, user: User, settings: Settings, bus, t, rid: int, amount: int):
+async def _make_offer(
+    event, session: AsyncSession, user: User, settings: Settings, bus, t, rid: int, amount: int
+):
     d = await my_driver(session, user)
     r = await rides.get_request(session, rid)
     o = await rides.send_offer(session, d, r, settings, amount, bus=bus)
-    await show(event, f"✅ {t('bot.offer.sent', price=price(o.price, t))}",
-               kb([btn(f"↩ {t('bot.btn.withdraw')}", f"ow:{o.id}")]))
+    await show(
+        event,
+        f"✅ {t('bot.offer.sent', price=price(o.price, t))}",
+        kb([btn(f"↩ {t('bot.btn.withdraw')}", f"ow:{o.id}")]),
+    )
 
 
 @router.callback_query(F.data.startswith("ofq:"))
-async def offer_quick(cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, bus, t) -> None:
+async def offer_quick(
+    cb: CallbackQuery, session: AsyncSession, user: User, settings: Settings, bus, t
+) -> None:
     parts = parse_cb(cb.data, 3)
     rid, amount = (int_arg(parts[1]), int_arg(parts[2])) if parts else (None, None)
     if rid is None or amount is None:
@@ -108,14 +121,17 @@ async def offer_quick(cb: CallbackQuery, session: AsyncSession, user: User, sett
 
 
 @router.message(StateFilter(states.Offer.price), F.text, ~F.text.startswith("/"))
-async def offer_typed(msg: Message, state: FSMContext, session: AsyncSession, user: User, settings: Settings, bus,
-                      t) -> None:
+async def offer_typed(
+    msg: Message, state: FSMContext, session: AsyncSession, user: User, settings: Settings, bus, t
+) -> None:
     amount = parse_price(msg.text or "")
     if amount is None:
         await show(msg, t("bot.err.bad_price"))
         return
     rid = (await state.get_data()).get("rid", 0)
-    await _make_offer(msg, session, user, settings, bus, t, rid, amount)   # an invalid amount raises → alert, state kept
+    await _make_offer(
+        msg, session, user, settings, bus, t, rid, amount
+    )  # an invalid amount raises → alert, state kept
     await state.clear()
 
 
@@ -126,12 +142,15 @@ async def withdraw(cb: CallbackQuery, session: AsyncSession, user: User, t) -> N
     if oid is None:
         await cb.answer()
         return
-    o = await rides.withdraw_offer(session, await my_driver(session, user), await get_offer(session, oid))
+    o = await rides.withdraw_offer(
+        session, await my_driver(session, user), await get_offer(session, oid)
+    )
     await cb.answer()
     await show(cb, t("bot.offer.withdrawn", price=price(o.price, t)))
 
 
 # ---------- passenger: accept / counter / decline ----------
+
 
 @router.callback_query(F.data.startswith("oa:"))
 async def accept(cb: CallbackQuery, session: AsyncSession, user: User, bus, t) -> None:
@@ -142,7 +161,9 @@ async def accept(cb: CallbackQuery, session: AsyncSession, user: User, bus, t) -
         return
     trip = await rides.accept_offer(session, user, await get_offer(session, oid), bus)
     await cb.answer()
-    await show(cb, f"✅ {t('bot.offer.accepted', price=price(trip.price, t))}")       # trip cards: notify.on_offer_accepted
+    await show(
+        cb, f"✅ {t('bot.offer.accepted', price=price(trip.price, t))}"
+    )  # trip cards: notify.on_offer_accepted
 
 
 @router.callback_query(F.data.startswith("od:"))
@@ -158,11 +179,17 @@ async def decline(cb: CallbackQuery, session: AsyncSession, user: User, bot: Bot
     d = await get_required(session, Driver, o.driver_id)
     r = await rides.get_request(session, o.request_id)
     td = user_t(d.user)
-    await delivery.send(bot, d.user.tg_id, f"✖ {td('bot.offer.declined_driver', route=f'{r.from_text} → {r.to_text}')}")
+    await delivery.send(
+        bot,
+        d.user.tg_id,
+        f"✖ {td('bot.offer.declined_driver', route=f'{r.from_text} → {r.to_text}')}",
+    )
 
 
 @router.callback_query(F.data.startswith("cn:"))
-async def counter_prompt(cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, t) -> None:
+async def counter_prompt(
+    cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, t
+) -> None:
     parts = parse_cb(cb.data, 2)
     oid = int_arg(parts[1]) if parts else None
     if oid is None:
@@ -177,18 +204,24 @@ async def counter_prompt(cb: CallbackQuery, state: FSMContext, session: AsyncSes
     await cb.answer()
     await state.set_state(states.Counter.price)
     await state.update_data(oid=oid)
-    quick = [btn(price(p, t), f"cq:{o.id}:{p}") for p in (o.price - 10_000, o.price - 5_000) if p >= 1000]
+    quick = [
+        btn(price(p, t), f"cq:{o.id}:{p}") for p in (o.price - 10_000, o.price - 5_000) if p >= 1000
+    ]
     await show(cb, t("bot.counter.ask", price=price(o.price, t)), kb(quick))
 
 
 async def _counter(event, session: AsyncSession, user: User, bus, t, oid: int, amount: int) -> None:
-    o = await rides.counter_offer(session, user, await get_offer(session, oid), amount, bus)   # event → the driver
+    o = await rides.counter_offer(
+        session, user, await get_offer(session, oid), amount, bus
+    )  # event → the driver
     # counter_offer() has just stored the passenger's price on the offer
     await show(event, t("bot.counter.sent", price=price(cast(int, o.counter_price), t)))
 
 
 @router.callback_query(F.data.startswith("cq:"))
-async def counter_quick(cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, bus, bot: Bot, t) -> None:
+async def counter_quick(
+    cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, bus, bot: Bot, t
+) -> None:
     parts = parse_cb(cb.data, 3)
     oid, amount = (int_arg(parts[1]), int_arg(parts[2])) if parts else (None, None)
     if oid is None or amount is None:
@@ -200,7 +233,9 @@ async def counter_quick(cb: CallbackQuery, state: FSMContext, session: AsyncSess
 
 
 @router.message(StateFilter(states.Counter.price), F.text, ~F.text.startswith("/"))
-async def counter_typed(msg: Message, state: FSMContext, session: AsyncSession, user: User, bus, bot: Bot, t) -> None:
+async def counter_typed(
+    msg: Message, state: FSMContext, session: AsyncSession, user: User, bus, bot: Bot, t
+) -> None:
     amount = parse_price(msg.text or "")
     if amount is None:
         await show(msg, t("bot.err.bad_price"))
@@ -211,6 +246,7 @@ async def counter_typed(msg: Message, state: FSMContext, session: AsyncSession, 
 
 # ---------- driver: answer the passenger's counter ----------
 
+
 @router.callback_query(F.data.startswith("ra:"))
 async def counter_accept(cb: CallbackQuery, session: AsyncSession, user: User, bus, t) -> None:
     parts = parse_cb(cb.data, 2)
@@ -218,13 +254,17 @@ async def counter_accept(cb: CallbackQuery, session: AsyncSession, user: User, b
     if oid is None:
         await cb.answer()
         return
-    res = await rides.respond_counter(session, await my_driver(session, user), await get_offer(session, oid), True, bus)
+    res = await rides.respond_counter(
+        session, await my_driver(session, user), await get_offer(session, oid), True, bus
+    )
     await cb.answer()
     await show(cb, f"✅ {t('bot.offer.accepted', price=price(res.price, t))}")
 
 
 @router.callback_query(F.data.startswith("rd:"))
-async def counter_decline(cb: CallbackQuery, session: AsyncSession, user: User, bot: Bot, t) -> None:
+async def counter_decline(
+    cb: CallbackQuery, session: AsyncSession, user: User, bot: Bot, t
+) -> None:
     """Driver keeps their price: the offer is open again and the passenger gets it back (no counter ping-pong text)."""
     parts = parse_cb(cb.data, 2)
     oid = int_arg(parts[1]) if parts else None
@@ -238,5 +278,9 @@ async def counter_decline(cb: CallbackQuery, session: AsyncSession, user: User, 
     r: RideRequest = await rides.get_request(session, o.request_id)
     passenger = await get_required(session, User, r.passenger_id)
     tp = user_t(passenger)
-    await delivery.send(bot, passenger.tg_id, f"ℹ {tp('bot.counter.refused')}\n\n{offer_card(o, d, r, tp)}",
-                        offer_keyboard(o, tp))
+    await delivery.send(
+        bot,
+        passenger.tg_id,
+        f"ℹ {tp('bot.counter.refused')}\n\n{offer_card(o, d, r, tp)}",
+        offer_keyboard(o, tp),
+    )

@@ -21,38 +21,53 @@ async def test_buttons_flow_creates_a_request(env):
     await env.user(1)
     await walk_to_confirm(env)
     card = env.last_text(1)
-    assert "Qo'shrabot" in card and "Samarqand" in card and "yuk bor" in card and tx("bot.seats_n", n=2) in card
+    assert (
+        "Qo'shrabot" in card
+        and "Samarqand" in card
+        and "yuk bor" in card
+        and tx("bot.seats_n", n=2) in card
+    )
     assert env.buttons(1) == ["cf:y", "cf:n"]
     await env.press(1, "cf:y")
     [r] = await requests(env)
-    assert (r.from_text, r.to_text, r.seats, r.note, r.source) == ("Qo'shrabot", "Samarqand", 2, "yuk bor", "buttons")
+    assert (r.from_text, r.to_text, r.seats, r.note, r.source) == (
+        "Qo'shrabot",
+        "Samarqand",
+        2,
+        "yuk bor",
+        "buttons",
+    )
     assert (r.from_place_id, r.to_place_id) == (env.qosh, env.sam)
     tomorrow = (to_local(utcnow()) + timedelta(days=1)).date()
     assert r.depart_at == local_to_utc(datetime.combine(tomorrow, time(8, 30), UZT))
     assert any(type(e).__name__ == "RequestCreated" for e in env.bus.published)
-    assert any("rq:c:" in d for d in env.buttons(1))        # the passenger can cancel right away
+    assert any("rq:c:" in d for d in env.buttons(1))  # the passenger can cancel right away
 
 
 async def test_place_list_is_paginated_and_sorted_by_popularity(env):
     await env.user(1)
     await env.press(1, "ord:new")
-    assert env.buttons(1)[:2] == [f"pd:f:{env.sam}", f"pd:f:{env.qosh}"]        # popularity 20 before 10
+    assert env.buttons(1)[:2] == [f"pd:f:{env.sam}", f"pd:f:{env.qosh}"]  # popularity 20 before 10
     await env.press(1, f"pd:f:{env.qosh}")
     first = env.buttons(1)
-    assert first[0] == f"pk:f:{env.qosh}"                    # "the whole district" comes first
-    assert "pg:f:%d:1" % env.qosh in first and not any(d.startswith(f"pg:f:{env.qosh}:-") for d in first)
+    assert first[0] == f"pk:f:{env.qosh}"  # "the whole district" comes first
+    assert "pg:f:%d:1" % env.qosh in first and not any(
+        d.startswith(f"pg:f:{env.qosh}:-") for d in first
+    )
     mahallas_p1 = [d for d in first if d.startswith("pk:f:") and d != f"pk:f:{env.qosh}"]
     assert len(mahallas_p1) == 8
     await env.press(1, f"pg:f:{env.qosh}:1")
     second = env.buttons(1)
     assert len([d for d in second if d.startswith("pk:f:") and d != f"pk:f:{env.qosh}"]) == 2
-    assert f"pg:f:{env.qosh}:0" in second and not any(d.endswith(":2") for d in second if d.startswith("pg:"))
+    assert f"pg:f:{env.qosh}:0" in second and not any(
+        d.endswith(":2") for d in second if d.startswith("pg:")
+    )
 
 
 async def test_district_without_children_is_chosen_directly(env):
     await env.user(1)
     await env.press(1, "ord:new")
-    await env.press(1, f"pd:f:{env.pas}")                   # Pastdarg'om has no mahallas
+    await env.press(1, f"pd:f:{env.pas}")  # Pastdarg'om has no mahallas
     assert "Qayerga" in env.last_text(1)
 
 
@@ -68,7 +83,7 @@ async def test_tampered_place_callbacks_do_nothing(env):
 async def test_typing_a_place_searches_and_offers_to_use_the_text(env):
     await env.user(1)
     await env.press(1, "ord:new")
-    await env.say(1, "koshrabad")                           # alias, other spelling
+    await env.say(1, "koshrabad")  # alias, other spelling
     assert f"pk:f:{env.qosh}" in env.buttons(1)
     await env.say(1, "Xyzabc")
     assert "pt:f" in env.buttons(1) and not any(d.startswith("pk:") for d in env.buttons(1))
@@ -80,7 +95,11 @@ async def test_typing_a_place_searches_and_offers_to_use_the_text(env):
     await env.press(1, "nt:skip")
     await env.press(1, "cf:y")
     [r] = await requests(env)
-    assert (r.from_text, r.from_place_id, r.depart_at) == ("Xyzabc", None, None)    # free text, "hozir"
+    assert (r.from_text, r.from_place_id, r.depart_at) == (
+        "Xyzabc",
+        None,
+        None,
+    )  # free text, "hozir"
 
 
 async def test_same_origin_and_destination_is_refused(env):
@@ -89,7 +108,9 @@ async def test_same_origin_and_destination_is_refused(env):
     await env.press(1, f"pk:f:{env.sam}")
     await env.press(1, f"pk:t:{env.sam}")
     assert env.alerts() and tx("bot.err.same_place") == env.alerts()[-1]
-    assert not any(tx("bot.time.ask") in t for t in env.texts(1))        # the flow did not move on to the time step
+    assert not any(
+        tx("bot.time.ask") in t for t in env.texts(1)
+    )  # the flow did not move on to the time step
 
 
 async def test_typed_time_and_bad_time(env):
@@ -98,7 +119,7 @@ async def test_typed_time_and_bad_time(env):
     await env.press(1, f"pk:f:{env.qosh}")
     await env.press(1, f"pk:t:{env.sam}")
     await env.say(1, "yarim soat")
-    assert tx("bot.time.bad") in env.last_text(1)           # asked again, nothing stored
+    assert tx("bot.time.bad") in env.last_text(1)  # asked again, nothing stored
     await env.say(1, "07:30")
     assert env.buttons(1) == ["st:1", "st:2", "st:3", "st:4"]
     await env.say(1, "9")
@@ -127,7 +148,7 @@ async def test_confirm_is_single_use_and_cancel_creates_nothing(env):
     await env.user(1)
     await walk_to_confirm(env, note=None)
     await env.press(1, "cf:y")
-    await env.press(1, "cf:y")                               # a second tap on an old button
+    await env.press(1, "cf:y")  # a second tap on an old button
     assert len(await requests(env)) == 1
     assert tx("bot.stale") == env.alerts()[-1]
     await walk_to_confirm(env, note=None)
@@ -166,25 +187,35 @@ async def test_women_marker_toggle_in_help(env):
     assert "wm:t" in env.buttons(1) and "cm:0" in env.buttons(1)
     await env.press(1, "wm:t")
     from tulporgo_core.models import User
+
     assert (await env.db(lambda s: s.scalar(select(User.is_woman).where(User.tg_id == 1)))) is True
     await env.press(1, "wm:t")
     assert (await env.db(lambda s: s.scalar(select(User.is_woman).where(User.tg_id == 1)))) is False
 
 
 async def test_price_hint_appears_when_there_is_history(env):
-    for i in range(3):                                      # core rule: a hint needs 3 matched trips on the route
+    for i in range(3):  # core rule: a hint needs 3 matched trips on the route
         await env.user(100 + i)
         await env.driver(200 + i, plate=f"30A10{i}BC")
 
     async def seed(s):
         from tulporgo_core.models import Driver, User
+
         for i in range(3):
             p = await s.scalar(select(User).where(User.tg_id == 100 + i))
             d = (await s.execute(select(Driver).order_by(Driver.id))).scalars().all()[i]
-            r = await rides.create_request(s, p, env.settings, from_text="Qo'shrabot", to_text="Samarqand",
-                                           from_place_id=env.qosh, to_place_id=env.sam)
+            r = await rides.create_request(
+                s,
+                p,
+                env.settings,
+                from_text="Qo'shrabot",
+                to_text="Samarqand",
+                from_place_id=env.qosh,
+                to_place_id=env.sam,
+            )
             o = await rides.send_offer(s, d, r, env.settings, 40_000)
             await rides.accept_offer(s, p, o)
+
     await env.db(seed)
     await env.user(1)
     await walk_to_confirm(env, note=None)
@@ -195,17 +226,18 @@ async def test_price_hint_appears_when_there_is_history(env):
 async def test_hint_is_absent_without_history(env):
     await env.user(1)
     await walk_to_confirm(env, note=None)
-    assert "~" not in env.last_text(1)           # never an invented number
+    assert "~" not in env.last_text(1)  # never an invented number
 
 
 # ---------- free text (decision 47b) ----------
+
 
 async def test_free_text_order_is_parsed_and_confirmed(env):
     await env.user(1)
     await env.say(1, "Qo'shrabot → Samarqand 07:30 2 kishi")
     card = env.last_text(1)
     assert "Qo'shrabot → Samarqand" in card and tx("bot.seats_n", n=2) in card
-    assert env.buttons(1) == ["cf:y", "cf:n", "ord:new"]    # confirm, cancel, "change with buttons"
+    assert env.buttons(1) == ["cf:y", "cf:n", "ord:new"]  # confirm, cancel, "change with buttons"
     await env.press(1, "cf:y")
     [r] = await requests(env)
     assert (r.source, r.seats, r.from_place_id, r.to_place_id) == ("text", 2, env.qosh, env.sam)

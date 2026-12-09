@@ -1,6 +1,7 @@
 """Three optional Telegram features, all behind flags that default to OFF (GOAL.md §4): trip topics (Bot API 9.3),
 ephemeral group commands (10.2) and the trip-status widget (10.4). Each rule has a negative test: flag off → not a single
 call; group chat → never a widget; oversize → refused before sending; Telegram error → the normal card still arrives."""
+
 import json
 import os
 import time
@@ -19,8 +20,11 @@ from tulporgo_bot.widgets import SendWidget, WidgetError, check_widget
 from tulporgo_core.models import Trip
 
 PHONE_P, PHONE_D = "+998901234567", "+998902222222"
-FLAGS = {"trip_topics": "TULPORGO_TRIP_TOPICS", "ephemeral_group": "TULPORGO_EPHEMERAL_GROUP",
-         "widgets": "TULPORGO_WIDGETS"}
+FLAGS = {
+    "trip_topics": "TULPORGO_TRIP_TOPICS",
+    "ephemeral_group": "TULPORGO_EPHEMERAL_GROUP",
+    "widgets": "TULPORGO_WIDGETS",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -64,11 +68,12 @@ def api(env, name: str) -> list:
 
 # =============================== A. trip topics ===============================
 
+
 def test_flags_default_to_on(monkeypatch):
     # decision 55: approved by Saidakbar aka on 2026-11-10
     for var in FLAGS.values():
         monkeypatch.delenv(var, raising=False)
-    extra = BotExtra(_env_file=None)                                       # type: ignore[call-arg]
+    extra = BotExtra(_env_file=None)  # type: ignore[call-arg]
     # decision 59: topics stay off (Threaded Mode adds a fee to Stars purchases)
     assert (extra.trip_topics, extra.ephemeral_group, extra.widgets) == (False, True, True)
 
@@ -77,7 +82,7 @@ def test_flags_default_to_on(monkeypatch):
 def test_each_flag_can_be_switched_off(monkeypatch, name):
     # negative: "false" in deploy/.env really turns the feature off
     monkeypatch.setenv(FLAGS[name], "false")
-    assert getattr(BotExtra(_env_file=None), name) is False               # type: ignore[call-arg]
+    assert getattr(BotExtra(_env_file=None), name) is False  # type: ignore[call-arg]
 
 
 async def test_topics_off_makes_no_topic_call_at_all(env):
@@ -100,14 +105,18 @@ async def test_topic_per_party_named_from_route_and_time_and_reused_for_updates(
         assert m.name.startswith("🚕 Qo'shrabot → Samarqand · ") and len(m.name) <= 128
         assert m.icon_color in (7322096, 16766590, 13338331, 9367192, 16749490, 16478047)
     assert t.passenger_topic_id and t.driver_topic_id and t.passenger_topic_id != t.driver_topic_id
-    assert threads(env, 1)[-1] == t.passenger_topic_id and threads(env, 2)[-1] == t.driver_topic_id   # the cards
-    assert len(api(env, "GetMe")) == 1                                                                 # cached below
+    assert (
+        threads(env, 1)[-1] == t.passenger_topic_id and threads(env, 2)[-1] == t.driver_topic_id
+    )  # the cards
+    assert len(api(env, "GetMe")) == 1  # cached below
 
-    await env.press(2, f"ts:{t.id}")                                    # started → passenger's topic
-    assert threads(env, 1)[-1] == t.passenger_topic_id and env.said(1, tx("bot.trip.started_passenger"))
-    await env.press(2, f"tc:{t.id}")                                    # completed → both rating prompts in their topics
+    await env.press(2, f"ts:{t.id}")  # started → passenger's topic
+    assert threads(env, 1)[-1] == t.passenger_topic_id and env.said(
+        1, tx("bot.trip.started_passenger")
+    )
+    await env.press(2, f"tc:{t.id}")  # completed → both rating prompts in their topics
     assert threads(env, 1)[-1] == t.passenger_topic_id and threads(env, 2)[-1] == t.driver_topic_id
-    assert len(api(env, "CreateForumTopic")) == 2                       # nothing created a second time
+    assert len(api(env, "CreateForumTopic")) == 2  # nothing created a second time
 
 
 async def test_cancel_goes_to_the_other_partys_topic(env, monkeypatch):
@@ -116,7 +125,9 @@ async def test_cancel_goes_to_the_other_partys_topic(env, monkeypatch):
     t = await the_trip(env)
     await env.press(1, f"tx:{t.id}")
     await env.press(1, f"ty:{t.id}")
-    assert threads(env, 2)[-1] == t.driver_topic_id and env.said(2, tx("bot.trip.cancelled_by_passenger"))
+    assert threads(env, 2)[-1] == t.driver_topic_id and env.said(
+        2, tx("bot.trip.cancelled_by_passenger")
+    )
 
 
 async def test_getme_without_topics_keeps_everything_in_the_main_chat(env, monkeypatch):
@@ -126,7 +137,9 @@ async def test_getme_without_topics_keeps_everything_in_the_main_chat(env, monke
     t = await the_trip(env)
     assert not api(env, "CreateForumTopic")
     assert all(th is None for th in threads(env, 1) + threads(env, 2))
-    assert env.said(1, tx("bot.trip.confirmed")) and env.said(2, tx("bot.trip.confirmed"))     # cards still delivered
+    assert env.said(1, tx("bot.trip.confirmed")) and env.said(
+        2, tx("bot.trip.confirmed")
+    )  # cards still delivered
     assert (t.passenger_topic_id, t.driver_topic_id) == (None, None)
 
 
@@ -138,7 +151,7 @@ async def test_topic_creation_error_falls_back_to_the_main_chat(env, monkeypatch
     assert env.said(1, tx("bot.trip.confirmed")) and env.said(2, tx("bot.trip.confirmed"))
     assert all(th is None for th in threads(env, 1) + threads(env, 2))
     assert (t.passenger_topic_id, t.driver_topic_id) == (None, None)
-    await env.press(2, f"ts:{t.id}")                                    # later updates: main chat, no new attempts
+    await env.press(2, f"ts:{t.id}")  # later updates: main chat, no new attempts
     assert env.said(1, tx("bot.trip.started_passenger")) and len(env.fake.failed) == 2
 
 
@@ -146,9 +159,13 @@ async def test_error_inside_an_existing_topic_resends_to_the_main_chat(env, monk
     turn_on(env, monkeypatch, "trip_topics")
     await trip_setup(env)
     t = await the_trip(env)
-    env.fake.errors[SendMessage] = [bad("Bad Request: message thread not found")]      # the user deleted the topic
+    env.fake.errors[SendMessage] = [
+        bad("Bad Request: message thread not found")
+    ]  # the user deleted the topic
     await env.press(2, f"ts:{t.id}")
-    started = [c for c in env.sent(1, ("SendMessage",)) if tx("bot.trip.started_passenger") in c.text]
+    started = [
+        c for c in env.sent(1, ("SendMessage",)) if tx("bot.trip.started_passenger") in c.text
+    ]
     assert len(started) == 1 and started[0].message_thread_id is None
     assert len(env.fake.failed) == 1
 
@@ -165,7 +182,9 @@ async def test_ensure_topic_reuses_the_stored_thread_and_my_trips_resends_into_i
     turn_on(env, monkeypatch, "trip_topics")
     await trip_setup(env)
     t = await the_trip(env)
-    again = await topics.ensure_topic(env.bot, env.maker, env.runtime.notifier.extra, t.id, "passenger")
+    again = await topics.ensure_topic(
+        env.bot, env.maker, env.runtime.notifier.extra, t.id, "passenger"
+    )
     assert again == t.passenger_topic_id and len(api(env, "CreateForumTopic")) == 2
     await env.press(1, f"mt:{t.id}")
     assert threads(env, 1)[-1] == t.passenger_topic_id
@@ -173,22 +192,30 @@ async def test_ensure_topic_reuses_the_stored_thread_and_my_trips_resends_into_i
 
 def test_topic_name_is_at_most_128_chars():
     r = SimpleNamespace(from_text="A" * 100, to_text="B" * 100, depart_at=None)
-    assert len(topics.topic_name(r, bind("uz_new"))) == 128                 # type: ignore[arg-type]
+    assert len(topics.topic_name(r, bind("uz_new"))) == 128  # type: ignore[arg-type]
 
 
 # ============================ B. ephemeral group commands ============================
 
+
 def group_scope_calls(env):
-    return [c for c in api(env, "SetMyCommands") if type(c.scope).__name__ == "BotCommandScopeAllGroupChats"]
+    return [
+        c
+        for c in api(env, "SetMyCommands")
+        if type(c.scope).__name__ == "BotCommandScopeAllGroupChats"
+    ]
 
 
 async def test_flag_off_publishes_no_group_commands_and_private_menu_is_unchanged(env):
     await commands.set_defaults(env.bot, BotExtra(ephemeral_group=False))
     assert not group_scope_calls(env)
     assert not [cmd for c in api(env, "SetMyCommands") for cmd in c.commands if cmd.is_ephemeral]
-    default = [c for c in api(env, "SetMyCommands") if type(c.scope).__name__ == "BotCommandScopeDefault"][-3]
+    default = [
+        c for c in api(env, "SetMyCommands") if type(c.scope).__name__ == "BotCommandScopeDefault"
+    ][-3]
     assert [(c.command, c.description) for c in default.commands] == [
-        (n, tx(f"bot.cmd.{n}")) for n in ("start", "qatnovlarim", "til", "yordam")]
+        (n, tx(f"bot.cmd.{n}")) for n in ("start", "qatnovlarim", "til", "yordam")
+    ]
 
 
 async def test_flag_on_publishes_ephemeral_group_commands_only_in_group_scope(env):
@@ -196,9 +223,12 @@ async def test_flag_on_publishes_ephemeral_group_commands_only_in_group_scope(en
     await commands.set_defaults(env.bot, BotExtra(ephemeral_group=True))
     calls = api(env, "SetMyCommands")[before:]
     group = [c for c in calls if type(c.scope).__name__ == "BotCommandScopeAllGroupChats"]
-    assert len(group) == 3                                                    # uz, ru, en
-    assert [(c.command, c.is_ephemeral) for c in group[0].commands] == [("taksi", True), ("yordam", True)]
-    for c in calls:                                                           # private/default lists carry no ephemeral
+    assert len(group) == 3  # uz, ru, en
+    assert [(c.command, c.is_ephemeral) for c in group[0].commands] == [
+        ("taksi", True),
+        ("yordam", True),
+    ]
+    for c in calls:  # private/default lists carry no ephemeral
         if c not in group:
             assert not any(cmd.is_ephemeral for cmd in c.commands)
             assert [x.command for x in c.commands] == ["start", "qatnovlarim", "til", "yordam"]
@@ -220,7 +250,7 @@ async def test_group_command_is_answered_ephemerally_to_that_user_only(env, monk
     assert tx("bot.group.private_only") in m.text
     (button,) = [b for row in m.reply_markup.inline_keyboard for b in row]
     assert button.url == "https://t.me/tulporgobot?start=order"
-    await env.say(1, "/yordam", chat="supergroup")                            # plain group command: no reply target
+    await env.say(1, "/yordam", chat="supergroup")  # plain group command: no reply target
     last = api(env, "SendMessage")[-1]
     assert last.reply_parameters is None and last.ephemeral_message_parameters.receiver_user_id == 1
     assert last.reply_markup.inline_keyboard[0][0].url.endswith("start=faq")
@@ -231,10 +261,16 @@ async def test_ephemeral_failure_or_late_reply_means_silence_not_a_group_message
     await env.user(1)
     env.fake.errors[SendMessage] = bad("Bad Request: ephemeral messages are not supported")
     await env.say(1, "/taksi", chat="supergroup", ephemeral_message_id=5)
-    assert len(env.fake.failed) == 1 and not api(env, "SendMessage")          # no normal fallback: today it was silent
+    assert len(env.fake.failed) == 1 and not api(
+        env, "SendMessage"
+    )  # no normal fallback: today it was silent
     env.fake.errors.clear()
-    await env.say(1, "/taksi", chat="supergroup", ephemeral_message_id=6, date=int(time.time()) - 60)
-    assert len(env.fake.failed) == 1 and not api(env, "SendMessage")          # 15 s window passed: not even tried
+    await env.say(
+        1, "/taksi", chat="supergroup", ephemeral_message_id=6, date=int(time.time()) - 60
+    )
+    assert len(env.fake.failed) == 1 and not api(
+        env, "SendMessage"
+    )  # 15 s window passed: not even tried
 
 
 async def test_group_commands_for_other_bots_and_plain_text_get_nothing(env, monkeypatch):
@@ -250,14 +286,27 @@ async def test_private_commands_still_work_with_the_flag_on(env, monkeypatch):
     await env.user(1)
     await env.say(1, "/yordam")
     assert env.said(1, "Yordam")
-    assert all(getattr(c, "ephemeral_message_parameters", None) is None for c in api(env, "SendMessage"))
+    assert all(
+        getattr(c, "ephemeral_message_parameters", None) is None for c in api(env, "SendMessage")
+    )
 
 
 async def group_press(env, uid: int = 1):
-    await env.feed(callback_query={
-        "id": "cbq-1", "from": env._from(uid), "chat_instance": "ci", "data": "zzz:old",
-        "message": {"message_id": 500, "date": int(time.time()), "chat": {"id": -1001, "type": "supergroup", "title": "T"},
-                    "from": {"id": 9_000_000, "is_bot": True, "first_name": "TulporGo"}, "text": "card"}})
+    await env.feed(
+        callback_query={
+            "id": "cbq-1",
+            "from": env._from(uid),
+            "chat_instance": "ci",
+            "data": "zzz:old",
+            "message": {
+                "message_id": 500,
+                "date": int(time.time()),
+                "chat": {"id": -1001, "type": "supergroup", "title": "T"},
+                "from": {"id": 9_000_000, "is_bot": True, "first_name": "TulporGo"},
+                "text": "card",
+            },
+        }
+    )
 
 
 async def test_stale_group_button_flag_off_shows_the_alert_as_before(env):
@@ -266,7 +315,9 @@ async def test_stale_group_button_flag_off_shows_the_alert_as_before(env):
     assert env.alerts() == [tx("bot.stale")] and not api(env, "SendMessage")
 
 
-async def test_stale_group_button_flag_on_is_answered_ephemerally_without_an_alert(env, monkeypatch):
+async def test_stale_group_button_flag_on_is_answered_ephemerally_without_an_alert(
+    env, monkeypatch
+):
     turn_on(env, monkeypatch, "ephemeral_group")
     await env.user(1)
     await group_press(env)
@@ -299,6 +350,7 @@ async def test_guest_mode_still_works_with_the_flag_on(env, monkeypatch):
 
 # ================================= C. widgets =================================
 
+
 def sample(**over):
     trip = SimpleNamespace(id=7, status="confirmed", price=40000)
     r = SimpleNamespace(from_text="Qo'shrabot", to_text="Samarqand", depart_at=None)
@@ -319,16 +371,33 @@ async def test_widget_follows_the_card_in_private_chats_with_the_brand_look(env,
     sent = api(env, "SendWidget")
     assert sorted(w.chat_id for w in sent) == [1, 2]
     w = sent[0]
-    assert env.said(1, tx("bot.trip.confirmed")) and env.said(2, tx("bot.trip.confirmed"))     # the normal cards too
+    assert env.said(1, tx("bot.trip.confirmed")) and env.said(
+        2, tx("bot.trip.confirmed")
+    )  # the normal cards too
     assert env.fake.calls.index(w) > env.fake.calls.index(api(env, "SendRichMessage")[0])
     html = w.html
-    for needle in ("#FFC72C", "#111214", "#FFFFFF", "prefers-color-scheme:dark", "Qo'shrabot", "Cobalt",
-                   "40 000", "30A123BC", tx("bot.status.confirmed")):
+    for needle in (
+        "#FFC72C",
+        "#111214",
+        "#FFFFFF",
+        "prefers-color-scheme:dark",
+        "Qo'shrabot",
+        "Cobalt",
+        "40 000",
+        "30A123BC",
+        tx("bot.status.confirmed"),
+    ):
         assert needle in html
-    assert "http" not in html and "<script" not in html and "src=" not in html and "<link" not in html
+    assert (
+        "http" not in html and "<script" not in html and "src=" not in html and "<link" not in html
+    )
     data = json.loads(w.chat_data)
     assert data["price"] == 40000 and data["status"] == "confirmed" and "Samarqand" in data["route"]
-    assert len(w.chat_data.encode()) <= 1024 and widgets.compressed_size(html) <= 4096 and 50 <= w.height <= 600
+    assert (
+        len(w.chat_data.encode()) <= 1024
+        and widgets.compressed_size(html) <= 4096
+        and 50 <= w.height <= 600
+    )
 
 
 async def test_widget_error_still_delivers_the_trip_card(env, monkeypatch):
@@ -363,8 +432,8 @@ def test_long_texts_are_clipped_so_the_limits_hold():
 def test_oversize_widgets_are_refused_before_sending():
     big = "x" * 40000
     with pytest.raises(WidgetError, match="bytes"):
-        check_widget(SendWidget(chat_id=1, html=big))                               # > 32768 raw
-    noisy = os.urandom(6000).hex()                                                  # 12000 bytes raw, > 4096 compressed
+        check_widget(SendWidget(chat_id=1, html=big))  # > 32768 raw
+    noisy = os.urandom(6000).hex()  # 12000 bytes raw, > 4096 compressed
     assert len(noisy) < 32768
     with pytest.raises(WidgetError, match="zlib"):
         check_widget(SendWidget(chat_id=1, html=noisy))
@@ -380,12 +449,14 @@ def test_oversize_widgets_are_refused_before_sending():
         check_widget(SendWidget(chat_id=1, html="<b>x</b>", width=100))
     with pytest.raises(WidgetError, match="caption"):
         check_widget(SendWidget(chat_id=1, html="<b>x</b>", caption="c" * 1025))
-    check_widget(SendWidget(chat_id=1, html="<b>x</b>", height=140, width=300))     # the limits themselves are fine
+    check_widget(
+        SendWidget(chat_id=1, html="<b>x</b>", height=140, width=300)
+    )  # the limits themselves are fine
 
 
 async def test_oversize_widget_makes_no_call(env):
     huge = widgets.TripWidget(html=os.urandom(6000).hex(), chat_data="{}", height=140)
-    env.fake.calls.clear()                                                          # start-up menus are not the point
+    env.fake.calls.clear()  # start-up menus are not the point
     assert await widgets.send_trip_widget(env.bot, 1, huge) is None
     assert not env.fake.calls and not env.fake.failed
 
@@ -423,4 +494,3 @@ async def test_production_defaults_all_on_together(env, monkeypatch):
     await env.press(2, f"tc:{t.id}")
     assert (await the_trip(env)).status == "completed"
     assert len(api(env, "CreateForumTopic")) == 2
-
