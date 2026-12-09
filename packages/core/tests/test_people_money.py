@@ -83,6 +83,8 @@ async def test_billing(s, settings, free_settings):
     d = await make_driver(s, settings)
     assert billing.effective_plan(d, free_settings).plan == Plan.BUSINESS
     p = await billing.create_payment(s, d.user, "p2p", Plan.PRO)
+    await s.flush()
+    await s.refresh(d)
     until = d.subscription_until
     await billing.mark_paid(s, p, d)
     await billing.mark_paid(s, p, d)  # negative: idempotent
