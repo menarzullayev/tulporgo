@@ -117,8 +117,10 @@ async def test_mark_paid_sets_plan_extends_30_days_per_month_and_publishes(s, se
 async def test_a_paid_three_month_plan_stacks_90_days_on_an_active_subscription(s, settings):
     user = await make_user(s)
     driver = await make_driver(s, settings)
-    driver.subscription_until = utcnow() + timedelta(days=10)
-    before = driver.subscription_until
+    before = (utcnow() + timedelta(days=10)).replace(
+        microsecond=0
+    )  # whole seconds: what the database keeps
+    driver.subscription_until = before
     payment = await billing.create_payment(s, user, "p2p", Plan.PRO, months=3)
 
     await billing.mark_paid(s, payment, driver)
@@ -133,6 +135,9 @@ async def test_a_second_confirmation_of_the_same_payment_changes_nothing(s, sett
     driver = await make_driver(s, settings)
     payment = await billing.create_payment(s, user, "p2p", Plan.BASIC, months=1)
     await billing.mark_paid(s, payment, driver)
+    await s.flush()
+    await s.refresh(driver)
+    await s.refresh(payment)
     until = driver.subscription_until
     paid_at = payment.paid_at
 

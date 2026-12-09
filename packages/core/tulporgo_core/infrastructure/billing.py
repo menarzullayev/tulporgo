@@ -103,6 +103,14 @@ async def create_payment(
     return p
 
 
+async def lock_payment_then_driver(s: AsyncSession, payment: Payment, driver: Driver) -> None:
+    """Flush unsaved changes first (a refresh would discard them), then re-read the payment and the driver under
+    row locks. Order: payment, then driver, on every path."""
+    await s.flush()
+    await s.refresh(payment, with_for_update=True)
+    await s.refresh(driver, with_for_update=True)
+
+
 async def mark_paid(
     s: AsyncSession,
     payment: Payment,
@@ -111,7 +119,12 @@ async def mark_paid(
     external_id: str | None = None,
     reviewer: User | None = None,
 ) -> Payment:
-    """Idempotent: a second confirmation of the same payment changes nothing."""
+    """Idempotent: a second confirmation of the same payment changes nothing.
+
+    Locks the payment row first, then the driver row (the same order on every path), and reads both fresh, so a
+    confirmation that another session has just committed is seen and counted once.
+    """
+    await lock_payment_then_driver(s, payment, driver)
     if payment.status == PaymentStatus.PAID:
         return payment
     if payment.status in (PaymentStatus.CANCELLED, PaymentStatus.REFUNDED):
