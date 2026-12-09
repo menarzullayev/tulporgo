@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import MetaData, event
+from sqlalchemy import MetaData, event, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -48,8 +48,11 @@ def _engine(url: str) -> AsyncEngine:
 
 
 async def _create_schema(url: str, metadata: MetaData) -> None:
+    # a server DB can hold tables from an earlier run or a migration test: start from empty
     engine = _engine(url)
     async with engine.begin() as conn:
+        await conn.run_sync(metadata.drop_all)
+        await conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
         await conn.run_sync(metadata.create_all)
     await engine.dispose()
 
