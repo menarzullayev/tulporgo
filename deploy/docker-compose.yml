@@ -45,7 +45,7 @@ services:
 
   migrate:
     <<: *app
-    command: ["sh", "-c", "python -m tulporgo_core.infrastructure.manage migrate && python -m tulporgo_core.infrastructure.manage seed-places"]
+    command: ["sh", "-c", "python -m tulporgo_core.manage migrate && python -m tulporgo_core.manage seed-places"]
     restart: "no"
     depends_on:
       postgres: {condition: service_healthy}

@@ -122,6 +122,6 @@ downloaded object decrypts byte-for-byte to the local dump, and after the next d
 ```bash
 docker compose ps
 docker compose logs -f --tail=100 bot
-docker compose run --rm --no-deps migrate python -m tulporgo_core.infrastructure.manage check
+docker compose run --rm --no-deps migrate python -m tulporgo_core.manage check
 docker compose exec postgres psql -U tulporgo tulporgo
 ```

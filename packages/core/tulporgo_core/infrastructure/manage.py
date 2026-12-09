@@ -1,8 +1,8 @@
 """Operations CLI used by Docker and the deploy scripts.
 
-    python -m tulporgo_core.infrastructure.manage migrate        # alembic upgrade head
-    python -m tulporgo_core.infrastructure.manage seed-places    # load regions, districts, mahallas (idempotent)
-    python -m tulporgo_core.infrastructure.manage check          # exit 0 only if the DB answers and is at the head revision
+    python -m tulporgo_core.manage migrate        # alembic upgrade head
+    python -m tulporgo_core.manage seed-places    # load regions, districts, mahallas (idempotent)
+    python -m tulporgo_core.manage check          # exit 0 only if the DB answers and is at the head revision
 
 The database URL comes from TULPORGO_DATABASE_URL (Settings) unless --url is given.
 """
@@ -74,7 +74,7 @@ def check(url: str) -> tuple[bool, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="tulporgo_core.infrastructure.manage")
+    p = argparse.ArgumentParser(prog="tulporgo_core.manage")
     p.add_argument("command", choices=["migrate", "seed-places", "check"])
     p.add_argument("--url", help="database URL (default: TULPORGO_DATABASE_URL)")
     a = p.parse_args(argv)

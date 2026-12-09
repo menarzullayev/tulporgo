@@ -1,139 +1,117 @@
-"""Layer contracts (import-linter) run inside pytest, so CI enforces them without a caller change.
+"""Layer contracts (import-linter) run inside pytest, so CI enforces them through the existing pytest job.
 
-The repository's contracts are checked with the same command the CI step would use (`lint-imports --no-cache`),
-with the source roots from `[tool.mypy] mypy_path` on PYTHONPATH (the packages are not installed).
-Each contract also has a negative test: a temporary project with one bad import must make it BROKEN.
+The contracts come from the real [tool.importlinter] table in pyproject.toml. The check runs the import-linter of the
+project environment (dev group): a missing tool is a failure, never a skip.
+Each negative test writes that same table into a temporary project, plants one bad import, and requires the named
+real contract to be reported BROKEN.
 """
 
+import json
 import os
 import shutil
 import subprocess
-import textwrap
+import sys
 import tomllib
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-LINTER = ["uv", "run", "--no-sync", "--with", "import-linter==2.17", "lint-imports", "--no-cache"]
+_PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+REAL = _PYPROJECT["tool"]["importlinter"]
+CONTRACTS = {c["name"]: c for c in REAL["contracts"]}
+NAME_SHARED = next(n for n in CONTRACTS if n.startswith("shared imports"))
+NAME_INFRA = next(n for n in CONTRACTS if n.startswith("infrastructure imports"))
 
-needs_uv = pytest.mark.skipif(
-    shutil.which("uv") is None, reason="uv is required to run import-linter"
-)
+
+def _lint_imports() -> str:
+    exe = shutil.which("lint-imports", path=str(Path(sys.executable).parent))
+    assert exe, (
+        "lint-imports is missing from the project environment (import-linter 2.17 is in the dev group)"
+    )
+    return exe
 
 
 def _source_roots() -> str:
-    mypy_path = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"][
-        "mypy"
-    ]["mypy_path"]
+    mypy_path = _PYPROJECT["tool"]["mypy"]["mypy_path"]
     return os.pathsep.join(str((ROOT / p).resolve()) for p in mypy_path.split(","))
 
 
-def _lint(
-    cwd: Path, pythonpath: str, config: str | None = None
-) -> subprocess.CompletedProcess[str]:
+def _run(cwd: Path, pythonpath: str) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ, PYTHONPATH=pythonpath)
-    args = LINTER + ([config] if config else [])
-    # fixed argv built here, no untrusted input
+    # fixed argv: the project's lint-imports, no untrusted input
     return subprocess.run(  # noqa: S603
-        args, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", timeout=300
+        [_lint_imports(), "--no-cache"],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=300,
     )
 
 
-@needs_uv
 def test_repository_layer_contracts_hold():
-    result = _lint(ROOT, _source_roots())
+    result = _run(ROOT, _source_roots())
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "0 broken" in result.stdout
+    assert "0 broken" in result.stdout, result.stdout
 
 
-# Each negative case: (module that gets the bad import, the bad import line, contract name it must break).
+def _toml_importlinter_table() -> str:
+    """The real [tool.importlinter] table, serialized (JSON strings, arrays and booleans are valid TOML)."""
+    lines = [
+        "[tool.importlinter]",
+        f"root_packages = {json.dumps(REAL['root_packages'])}",
+        f"include_external_packages = {json.dumps(REAL['include_external_packages'])}",
+    ]
+    for contract in REAL["contracts"]:
+        lines.append("")
+        lines.append("[[tool.importlinter.contracts]]")
+        for key, value in contract.items():
+            lines.append(f"{key} = {json.dumps(value)}")
+    return "\n".join(lines) + "\n"
+
+
+def _project_modules() -> set[str]:
+    names: set[str] = set(REAL["root_packages"])
+    for contract in REAL["contracts"]:
+        names.update(contract.get("source_modules", []))
+        names.update(contract.get("forbidden_modules", []))
+    return {n for n in names if n.startswith("tulporgo")}
+
+
+# (contract name from the real table, module that receives the bad import, the bad import line)
 NEGATIVE_CASES = [
+    (NAME_SHARED, "tulporgo_core/shared/bad.py", "from tulporgo_core.infrastructure import db\n"),
+    (NAME_SHARED, "tulporgo_core/shared/bad.py", "from tulporgo_core.services import users\n"),
+    (NAME_SHARED, "tulporgo_core/shared/bad.py", "import tulporgo_api\n"),
     (
-        "tulporgo_core/shared/bad.py",
-        "from tulporgo_core.infrastructure import db\n",
-        "shared imports no infrastructure, no services, no app or payments package",
-    ),
-    (
-        "tulporgo_core/shared/bad.py",
-        "from tulporgo_core.services import users\n",
-        "shared imports no infrastructure, no services, no app or payments package",
-    ),
-    (
-        "tulporgo_core/shared/bad.py",
-        "import tulporgo_api\n",
-        "shared imports no infrastructure, no services, no app or payments package",
-    ),
-    (
+        NAME_INFRA,
         "tulporgo_core/infrastructure/bad.py",
         "from tulporgo_core.services import users\n",
-        "infrastructure imports no services and no app package",
     ),
-    (
-        "tulporgo_core/infrastructure/bad.py",
-        "import tulporgo_bot\n",
-        "infrastructure imports no services and no app package",
-    ),
+    (NAME_INFRA, "tulporgo_core/infrastructure/bad.py", "import tulporgo_bot\n"),
 ]
 
 
-@needs_uv
-@pytest.mark.parametrize(("module", "bad_import", "contract"), NEGATIVE_CASES)
-def test_each_contract_breaks_on_a_bad_import(
-    tmp_path: Path, module: str, bad_import: str, contract: str
+def test_every_repository_contract_has_a_planted_violation():
+    # a contract added to pyproject must get a planted-violation case here, or this fails
+    assert {case[0] for case in NEGATIVE_CASES} == set(CONTRACTS)
+
+
+@pytest.mark.parametrize(("contract", "module", "bad_import"), NEGATIVE_CASES)
+def test_each_real_contract_breaks_on_a_bad_import(
+    tmp_path: Path, contract: str, module: str, bad_import: str
 ):
-    # A minimal project: real package names and the real contracts, plus one planted bad import.
-    for pkg in (
-        "tulporgo_core",
-        "tulporgo_core/shared",
-        "tulporgo_core/infrastructure",
-        "tulporgo_core/services",
-        "tulporgo_api",
-        "tulporgo_bot",
-        "tulporgo_payments",
-        "tulporgo_userbot",
-    ):
-        (tmp_path / pkg).mkdir(parents=True)
-        (tmp_path / pkg / "__init__.py").write_text("", encoding="utf-8")
+    # the packages the real table names, empty, plus the planted bad import
+    for dotted in _project_modules():
+        package = tmp_path.joinpath(*dotted.split("."))
+        package.mkdir(parents=True, exist_ok=True)
+        (package / "__init__.py").write_text("", encoding="utf-8")
     (tmp_path / module).write_text(bad_import, encoding="utf-8")
-    config = tmp_path / ".importlinter"
-    config.write_text(
-        textwrap.dedent(
-            """\
-            [importlinter]
-            root_packages =
-                tulporgo_core
-                tulporgo_payments
-                tulporgo_api
-                tulporgo_bot
-                tulporgo_userbot
+    (tmp_path / "pyproject.toml").write_text(_toml_importlinter_table(), encoding="utf-8")
 
-            [importlinter:contract:shared]
-            name = shared imports no infrastructure, no services, no app or payments package
-            type = forbidden
-            source_modules = tulporgo_core.shared
-            forbidden_modules =
-                tulporgo_core.infrastructure
-                tulporgo_core.services
-                tulporgo_payments
-                tulporgo_api
-                tulporgo_bot
-                tulporgo_userbot
-
-            [importlinter:contract:infra]
-            name = infrastructure imports no services and no app package
-            type = forbidden
-            source_modules = tulporgo_core.infrastructure
-            forbidden_modules =
-                tulporgo_core.services
-                tulporgo_api
-                tulporgo_bot
-                tulporgo_userbot
-            """
-        ),
-        encoding="utf-8",
-    )
-    result = _lint(tmp_path, str(tmp_path), config=str(config))
-    assert result.returncode != 0, result.stdout
+    result = _run(tmp_path, str(tmp_path))
+    assert result.returncode != 0, result.stdout + result.stderr
     broken = [line for line in result.stdout.splitlines() if "BROKEN" in line]
     assert any(contract in line for line in broken), result.stdout
