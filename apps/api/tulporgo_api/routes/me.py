@@ -91,4 +91,3 @@ async def plans(
             for p in billing.PLANS.values()
         ],
     }
-    return None

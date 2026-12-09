@@ -210,4 +210,3 @@ async def driver_offers(
             for o, r in rows
         ]
     }
-    return None

@@ -39,4 +39,3 @@ async def shared_trip(
         "driver_first_name": d.user.first_name,
         "car": {"make": d.car_make, "color": d.car_color, "plate": d.car_plate},
     }
-    return None
