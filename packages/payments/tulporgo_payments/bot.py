@@ -30,12 +30,12 @@ from aiogram.types import (
 )
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.infrastructure import billing
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import session_scope
+from tulporgo_core.infrastructure.drivers import get_driver
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Payment, User
-from tulporgo_core.infrastructure import billing
-from tulporgo_core.infrastructure.drivers import get_driver
 from tulporgo_core.shared.emoji import decorate
 from tulporgo_core.shared.enums import Lang, Plan
 from tulporgo_core.shared.errors import DomainError

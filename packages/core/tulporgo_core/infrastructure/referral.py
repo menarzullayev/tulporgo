@@ -5,10 +5,10 @@ nothing."""
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tulporgo_core.infrastructure import billing
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus, ReferralGranted
 from tulporgo_core.infrastructure.models import Driver, ReferralBonus, User
-from tulporgo_core.infrastructure import billing
 from tulporgo_core.shared.errors import Invalid
 
 

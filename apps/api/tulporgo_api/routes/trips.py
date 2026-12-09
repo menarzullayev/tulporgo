@@ -6,10 +6,10 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.infrastructure import feedback
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, Rating, Trip, User
-from tulporgo_core.infrastructure import feedback
 from tulporgo_core.services import rides
 from tulporgo_core.shared.errors import NotFound
 

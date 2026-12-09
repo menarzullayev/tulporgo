@@ -7,9 +7,9 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.infrastructure import drivers, referral
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.models import Driver, User
-from tulporgo_core.infrastructure import drivers, referral
 from tulporgo_core.services import rides
 from tulporgo_core.shared import i18n
 from tulporgo_core.shared.enums import Lang

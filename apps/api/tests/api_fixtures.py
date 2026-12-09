@@ -14,11 +14,12 @@ import pytest
 from fastapi.testclient import TestClient
 from tulporgo_api.main import create_app
 from tulporgo_api.routes.driver import get_uploader
+from tulporgo_core.infrastructure import drivers, users
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker
 from tulporgo_core.infrastructure.events import InMemoryBus
 from tulporgo_core.infrastructure.models import Place
-from tulporgo_core.infrastructure import drivers, users
+
 TOKEN = "123456:TEST-TOKEN-NOT-REAL"
 STORAGE_CHAT = -1001234567890
 

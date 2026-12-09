@@ -4,6 +4,7 @@ import json
 
 import pytest
 from sqlalchemy import func, select
+from tulporgo_core.infrastructure import billing, users
 from tulporgo_core.infrastructure.events import UserbotStopped
 from tulporgo_core.infrastructure.models import (
     Payment,
@@ -15,7 +16,6 @@ from tulporgo_core.infrastructure.models import (
     UserbotGroup,
     UserbotPost,
 )
-from tulporgo_core.infrastructure import billing, users
 from tulporgo_core.services import privacy, rides
 from tulporgo_core.shared.enums import OfferStatus, RequestStatus, TripStatus, UserbotStatus
 from tulporgo_core.shared.errors import Conflict

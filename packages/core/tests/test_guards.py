@@ -1,8 +1,8 @@
 """Defensive guards added while making the core type-clean: they must refuse, not crash with AttributeError."""
 
 import pytest
-from tulporgo_core.infrastructure.models import Offer, Trip
 from tulporgo_core.infrastructure import feedback
+from tulporgo_core.infrastructure.models import Offer, Trip
 from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import OfferStatus, TripStatus
 from tulporgo_core.shared.errors import Conflict, NotFound

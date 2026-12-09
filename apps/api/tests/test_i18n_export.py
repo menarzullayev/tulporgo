@@ -72,7 +72,15 @@ def test_every_error_code_the_api_can_return_has_a_text():
         r'(?:Forbidden|Invalid|Conflict|NotFound|DomainError|TooLarge|NotConfigured|UploadFailed)\("([a-z_]+)"'
     )
     core = ROOT / "packages" / "core" / "tulporgo_core"
-    moved = ["users", "drivers", "feedback", "pricing", "referral", "kpi", "billing"]  # moved to infrastructure in D1b
+    moved = [
+        "users",
+        "drivers",
+        "feedback",
+        "pricing",
+        "referral",
+        "kpi",
+        "billing",
+    ]  # moved to infrastructure in D1b
     sources = list((core / "services").glob("*.py"))
     sources += [core / "infrastructure" / f"{m}.py" for m in moved]
     sources += list((ROOT / "apps" / "api" / "tulporgo_api").rglob("*.py"))

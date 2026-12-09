@@ -18,11 +18,11 @@ from tulporgo_bot import delivery
 from tulporgo_bot.delivery import strip_tags
 from tulporgo_bot.handlers import setup
 from tulporgo_bot.main import build_dispatcher, finish_dispatcher
+from tulporgo_core.infrastructure import drivers, users
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker, session_scope
 from tulporgo_core.infrastructure.events import InMemoryBus
 from tulporgo_core.infrastructure.models import Place
-from tulporgo_core.infrastructure import drivers, users
 from tulporgo_core.shared import i18n
 
 BOT_ID = 9_000_000
