@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from urllib.parse import urlencode
 
 import pytest
+from db_project import db_url_for, reset_schema_async
 from fastapi.testclient import TestClient
 from tulporgo_api.main import create_app
 from tulporgo_api.routes.driver import get_uploader
@@ -136,7 +137,7 @@ class Env:
 
 @pytest.fixture
 def env(tmp_path):
-    url = f"sqlite+aiosqlite:///{(tmp_path / 'api.db').as_posix()}"
+    url = db_url_for(tmp_path, "api.db")
     settings = Settings(
         database_url=url,
         bot_token=TOKEN,
@@ -146,9 +147,8 @@ def env(tmp_path):
     )
 
     async def setup():
+        await reset_schema_async(url, Base.metadata, create=True)
         eng = make_engine(url)
-        async with eng.begin() as c:
-            await c.run_sync(Base.metadata.create_all)
         async with make_sessionmaker(eng)() as s:
             country = Place(kind="country", name_uz="O'zbekiston")
             s.add(country)

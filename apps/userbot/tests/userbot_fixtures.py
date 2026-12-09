@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 import pytest
 from cryptography.fernet import Fernet
+from db_project import db_url_for, reset_schema_async
 from tulporgo_core.config import Settings
 from tulporgo_core.db import Base, make_engine, make_sessionmaker
 from tulporgo_core.events import InMemoryBus
@@ -22,9 +23,9 @@ def key() -> str:
 
 @pytest.fixture
 async def engine(tmp_path):
-    eng = make_engine(f"sqlite+aiosqlite:///{(tmp_path / 'ub.db').as_posix()}")
-    async with eng.begin() as c:
-        await c.run_sync(Base.metadata.create_all)
+    url = db_url_for(tmp_path, "ub.db")
+    await reset_schema_async(url, Base.metadata, create=True)
+    eng = make_engine(url)
     yield eng
     await eng.dispose()
 

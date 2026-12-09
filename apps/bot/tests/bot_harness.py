@@ -17,6 +17,7 @@ from tulporgo_bot import delivery
 from tulporgo_bot.delivery import strip_tags
 from tulporgo_bot.handlers import setup
 from tulporgo_bot.main import build_dispatcher, finish_dispatcher
+from db_project import db_url_for, reset_schema_async
 from tulporgo_core import i18n
 from tulporgo_core.config import Settings
 from tulporgo_core.db import Base, make_engine, make_sessionmaker, session_scope
@@ -106,7 +107,7 @@ def body(method) -> str:
 
 class Env:
     def __init__(self, tmp_path, **settings_kw) -> None:
-        self.url = f"sqlite+aiosqlite:///{(tmp_path / 'bot.db').as_posix()}"
+        self.url = db_url_for(tmp_path, 'bot.db')
         self.settings = Settings(database_url=self.url, bot_token="1:TEST", bot_username="tulporgobot",
                                  admin_ids=settings_kw.pop("admin_ids", []), **settings_kw)
         self.bus = InMemoryBus()
@@ -116,9 +117,8 @@ class Env:
         self._mid = itertools.count(1)
 
     async def start(self, probe=None):
+        await reset_schema_async(self.url, Base.metadata, create=True)
         self.engine = make_engine(self.url)
-        async with self.engine.begin() as c:
-            await c.run_sync(Base.metadata.create_all)
         self.maker = make_sessionmaker(self.engine)
         self.dp = build_dispatcher(self.settings, self.maker, self.bus)
         if probe is not None:                                                  # e.g. a router of another workstream

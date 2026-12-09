@@ -26,6 +26,14 @@ def db_metadata() -> MetaData:
     return Base.metadata
 
 
+def db_url_for(tmp_path, name: str) -> str:
+    """The server URL in CI (TULPORGO_TEST_DATABASE_URL), else a SQLite file in the test's tmp dir."""
+    return (
+        os.environ.get("TULPORGO_TEST_DATABASE_URL")
+        or f"sqlite+aiosqlite:///{(tmp_path / name).as_posix()}"
+    )
+
+
 async def _reset(url: str, metadata: MetaData, create: bool) -> None:
     engine = make_engine(url)
     async with engine.begin() as c:
@@ -34,6 +42,11 @@ async def _reset(url: str, metadata: MetaData, create: bool) -> None:
         if create:
             await c.run_sync(metadata.create_all)
     await engine.dispose()
+
+
+async def reset_schema_async(url: str, metadata: MetaData, *, create: bool) -> None:
+    """Async variant for tests that already run inside an event loop (create=True: empty DB, then create)."""
+    await _reset(url, metadata, create)
 
 
 def reset_schema(url: str, metadata: MetaData, *, create: bool) -> None:

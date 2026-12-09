@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 import pytest
@@ -140,9 +141,9 @@ def test_documents_are_forwarded_to_storage_chat_and_only_file_ids_are_kept(env,
         f"car_photo-{driver_id}.pdf",
     ]  # names come from sniffing, not the client
     assert all("998" not in c["caption"] for c in calls)  # no personal data in captions
-    assert [p.name for p in tmp_path.iterdir() if p.is_file()] == [
-        "api.db"
-    ]  # nothing written to disk
+    # nothing written to disk: only the SQLite database file, and none when the DB is a server
+    on_server = bool(os.environ.get("TULPORGO_TEST_DATABASE_URL"))
+    assert [p.name for p in tmp_path.iterdir() if p.is_file()] == ([] if on_server else ["api.db"])
 
 
 def test_uploaded_documents_are_never_spooled_to_disk(env, H, monkeypatch):
