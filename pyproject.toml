@@ -64,7 +64,7 @@ brand = [
 [tool.deptry]
 # Workspace packages (apps/*, packages/*, src/) are first-party; tests and helper trees are not dependency-scanned.
 known_first_party = ["tulporgo", "tulporgo_api", "tulporgo_bot", "tulporgo_core", "tulporgo_payments", "tulporgo_userbot"]
-extend_exclude = ["tests", "apps/.*/tests", "packages/.*/tests", "brand", "scripts", "bot", "content", "naming", "tools", "apps/miniapp/scripts"]  # tooling and one-off helpers, not runtime code
+extend_exclude = ["tests", "apps/.*/tests", "packages/.*/tests", "^brand/", "^scripts/", "^bot/", "^content/", "^naming/", "^tools/", "^apps/miniapp/scripts/"]  # tooling and one-off helpers, not runtime code
 
 [tool.deptry.per_rule_ignores]
 # Loaded at runtime by SQLAlchemy/uvicorn/FastAPI, never imported by name.
@@ -75,7 +75,7 @@ DEP003 = ["starlette"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 timeout = 60
-addopts = ["--allow-hosts=127.0.0.1,::1", "-p", "db_fixtures", "-p", "db_project"]  # 0008.84: no real network in tests
+addopts = ["--allow-hosts=127.0.0.1,::1", "-p", "db_fixtures", "-p", "db_project", "-p", "bot_harness"]  # 0008.84: no real network in tests
 pythonpath = ["tests", "packages/core", "packages/payments", "apps/bot", "apps/userbot", "apps/api", "apps/api/tests", "apps/bot/tests", "apps/userbot/tests", "packages/core/tests", "packages/payments/tests", "tests/contract", "tests/e2e"]
 filterwarnings = [
     # a background thread failing after a test (e.g. a DB connection outliving its event loop) must fail the run
@@ -87,7 +87,7 @@ testpaths = ["packages/core/tests", "packages/payments/tests", "apps/bot/tests",
 # decision 0007.5: strict set, line length 100, target py314
 line-length = 100
 target-version = "py314"
-extend-exclude = ["brand", "content", "naming", "bot", "tools", "apps/miniapp"]
+extend-exclude = ["brand/**", "content/**", "naming/**", "bot/**", "tools/**", "apps/miniapp/**"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM", "S", "ASYNC", "RUF", "PT", "T20", "DTZ", "TID"]
