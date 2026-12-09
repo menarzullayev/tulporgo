@@ -1,4 +1,4 @@
-"""Bot-only settings (kept out of tulporgo_core.config so the shared core stays untouched)."""
+"""Bot-only settings (kept out of tulporgo_core.infrastructure.config so the shared core stays untouched)."""
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 

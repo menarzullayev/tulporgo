@@ -7,10 +7,10 @@ from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import text
-from tulporgo_core.config import Settings
-from tulporgo_core.db import utcnow
-from tulporgo_core.events import InMemoryBus
-from tulporgo_core.models import Place
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.events import InMemoryBus
+from tulporgo_core.infrastructure.models import Place
 from tulporgo_core.services import drivers, users
 
 _ids = itertools.count(1000)

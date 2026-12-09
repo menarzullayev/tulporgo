@@ -25,13 +25,13 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tulporgo_core.config import Settings
-from tulporgo_core.db import session_scope, utcnow
 from tulporgo_core.groupscan import MIN_CONFIDENCE, Detection, detect
-from tulporgo_core.i18n import lang_of
-from tulporgo_core.models import Driver, FeedCard, User, UserbotAccount, UserbotGroup
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import session_scope, utcnow
+from tulporgo_core.infrastructure.models import Driver, FeedCard, User, UserbotAccount, UserbotGroup
 from tulporgo_core.places import PlaceIndex, corridors
 from tulporgo_core.services import groupfeed
+from tulporgo_core.shared.i18n import lang_of
 
 from . import cards
 from .client import GroupDeletion, GroupMessage, UserbotClient

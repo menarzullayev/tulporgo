@@ -16,9 +16,9 @@ from urllib.parse import parse_qsl
 
 from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.config import Settings
-from tulporgo_core.db import session_scope
-from tulporgo_core.models import User
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import session_scope
+from tulporgo_core.infrastructure.models import User
 from tulporgo_core.services.users import get_or_create_user
 
 from . import web_session

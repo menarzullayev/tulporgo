@@ -6,10 +6,10 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 from telethon import errors as tg
-from tulporgo_core.db import utcnow
-from tulporgo_core.enums import Plan, PostStatus, UserbotStatus
-from tulporgo_core.events import UserbotStopped
-from tulporgo_core.models import UserbotAccount, UserbotPost
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.events import UserbotStopped
+from tulporgo_core.infrastructure.models import UserbotAccount, UserbotPost
+from tulporgo_core.shared.enums import Plan, PostStatus, UserbotStatus
 from tulporgo_userbot import crypto, service
 from tulporgo_userbot.scheduler import Scheduler
 from userbot_fixtures import *  # noqa: F403 - pytest fixtures

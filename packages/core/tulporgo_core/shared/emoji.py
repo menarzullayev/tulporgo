@@ -7,7 +7,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-DEFAULT_MAP = Path(__file__).resolve().parents[3] / "content" / "i18n" / "build" / "emoji_map.json"
+DEFAULT_MAP = Path(__file__).resolve().parents[4] / "content" / "i18n" / "build" / "emoji_map.json"
 
 
 @lru_cache(maxsize=4)

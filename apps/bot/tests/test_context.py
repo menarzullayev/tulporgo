@@ -4,9 +4,9 @@ from aiogram import Bot, Router
 from aiogram.types import Chat, Message, Update
 from aiogram.types import User as TgUser
 from tulporgo_bot.main import build_dispatcher
-from tulporgo_core.config import Settings
-from tulporgo_core.db import Base, make_engine, make_sessionmaker
-from tulporgo_core.events import InMemoryBus
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker
+from tulporgo_core.infrastructure.events import InMemoryBus
 
 
 async def test_middleware_injects_user_lang_and_t(tmp_path):

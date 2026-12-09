@@ -5,9 +5,9 @@ from collections.abc import Callable
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.config import Settings
-from tulporgo_core.i18n import lang_of
-from tulporgo_core.models import User
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.models import User
+from tulporgo_core.shared.i18n import lang_of
 
 from .common import bind
 

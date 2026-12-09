@@ -10,7 +10,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.methods import SendMessage
 from aiogram.types import EphemeralMessageParameters, InlineKeyboardMarkup, ReplyParameters
-from tulporgo_core import emoji
+from tulporgo_core.shared import emoji
 
 from . import delivery
 

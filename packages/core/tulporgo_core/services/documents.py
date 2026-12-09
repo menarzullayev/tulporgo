@@ -18,10 +18,10 @@ from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..config import Settings
-from ..db import rowcount, utcnow
-from ..errors import DomainError, Invalid, NotFound
-from ..models import Driver, DriverDocument
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import rowcount, utcnow
+from tulporgo_core.infrastructure.models import Driver, DriverDocument
+from tulporgo_core.shared.errors import DomainError, Invalid, NotFound
 
 Kind = Literal["license", "techpass"]
 KINDS: tuple[str, ...] = ("license", "techpass")

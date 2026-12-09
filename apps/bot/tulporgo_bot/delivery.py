@@ -17,7 +17,7 @@ from aiogram.exceptions import (
 )
 from aiogram.methods import SendMessage, SendRichMessage, TelegramMethod
 from aiogram.types import InlineKeyboardMarkup, InputRichMessage, Message
-from tulporgo_core import emoji
+from tulporgo_core.shared import emoji
 
 log = logging.getLogger(__name__)
 TAGS = re.compile(r"<[^>]+>")

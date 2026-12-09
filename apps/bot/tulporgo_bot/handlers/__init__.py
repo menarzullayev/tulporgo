@@ -13,8 +13,8 @@ from typing import Any
 
 from aiogram import Bot, Router
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tulporgo_core.config import Settings
-from tulporgo_core.events import InMemoryBus
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.events import InMemoryBus
 
 from . import (
     admin,

@@ -12,9 +12,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_api.deps import current_user, get_bus, get_session, get_settings
-from tulporgo_core.config import Settings
-from tulporgo_core.events import EventBus
-from tulporgo_core.models import User
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.events import EventBus
+from tulporgo_core.infrastructure.models import User
 from tulporgo_core.services import billing
 
 from . import service

@@ -6,8 +6,8 @@ from bot_harness import Env, tx
 from cryptography.fernet import Fernet
 from sqlalchemy import select
 from tulporgo_bot import jobs
-from tulporgo_core.db import utcnow
-from tulporgo_core.models import Driver, DriverDocument, User
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import Driver, DriverDocument, User
 from tulporgo_core.services import documents
 
 LICENCE = b"\xff\xd8\xff\xe0" + b"BOT-LICENCE" * 8

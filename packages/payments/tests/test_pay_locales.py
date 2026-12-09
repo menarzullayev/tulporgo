@@ -2,9 +2,9 @@ import re
 import string
 
 import pytest
-from tulporgo_core.enums import Lang
-from tulporgo_core.i18n import catalog, t
-from tulporgo_core.locales.payments import TEXTS
+from tulporgo_core.shared.enums import Lang
+from tulporgo_core.shared.i18n import catalog, t
+from tulporgo_core.shared.locales.payments import TEXTS
 
 FIELDS = lambda text: {f for _, f, _, _ in string.Formatter().parse(text) if f}
 

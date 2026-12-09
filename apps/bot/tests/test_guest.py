@@ -5,7 +5,7 @@ from aiogram.methods import AnswerGuestQuery, GetMe
 from bot_harness import tx
 from sqlalchemy import select
 from tulporgo_bot.handlers.guest import guest_payload, strip_mention
-from tulporgo_core.models import RideRequest
+from tulporgo_core.infrastructure.models import RideRequest
 
 
 def answer(env) -> AnswerGuestQuery:

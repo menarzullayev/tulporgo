@@ -8,12 +8,12 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..config import Settings
-from ..db import utcnow
-from ..enums import PaymentStatus, Plan
-from ..errors import Conflict, Invalid
-from ..events import EventBus, PaymentConfirmed
-from ..models import Driver, Payment, User
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.events import EventBus, PaymentConfirmed
+from tulporgo_core.infrastructure.models import Driver, Payment, User
+from tulporgo_core.shared.enums import PaymentStatus, Plan
+from tulporgo_core.shared.errors import Conflict, Invalid
 
 
 @dataclass(frozen=True)

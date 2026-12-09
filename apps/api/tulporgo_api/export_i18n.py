@@ -1,4 +1,4 @@
-"""Export the Mini App dictionaries from `tulporgo_core.i18n` so texts stay in one place.
+"""Export the Mini App dictionaries from `tulporgo_core.shared.i18n` so texts stay in one place.
 
     uv run python -m tulporgo_api.export_i18n          # writes apps/miniapp/src/i18n/<lang>.json
     uv run python -m tulporgo_api.export_i18n --check  # exit 1 if the committed files are stale
@@ -10,8 +10,8 @@ import json
 import sys
 from pathlib import Path
 
-from tulporgo_core.enums import Lang
-from tulporgo_core.i18n import catalog, t
+from tulporgo_core.shared.enums import Lang
+from tulporgo_core.shared.i18n import catalog, t
 
 PREFIX = "api."
 DEFAULT_OUT = Path(__file__).resolve().parents[3] / "apps" / "miniapp" / "src" / "i18n"

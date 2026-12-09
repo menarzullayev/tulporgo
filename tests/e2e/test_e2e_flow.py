@@ -24,8 +24,8 @@ from bot_harness import Env, offer_by_ui  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from tulporgo_api.main import create_app  # noqa: E402
 from tulporgo_bot.main import start_optional_jobs  # noqa: E402
-from tulporgo_core.enums import PaymentStatus, TripStatus  # noqa: E402
-from tulporgo_core.models import Driver, Payment, RideRequest, Trip  # noqa: E402
+from tulporgo_core.infrastructure.models import Driver, Payment, RideRequest, Trip  # noqa: E402
+from tulporgo_core.shared.enums import PaymentStatus, TripStatus  # noqa: E402
 
 TOKEN = "1:TEST"  # the bot harness token; never a real one
 PASSENGER, DRIVER = 101, 202

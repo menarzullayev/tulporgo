@@ -8,10 +8,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tulporgo_core.config import Settings, get_settings
-from tulporgo_core.db import make_engine, make_sessionmaker
-from tulporgo_core.errors import DomainError
-from tulporgo_core.events import EventBus, InMemoryBus, RedisBus
+from tulporgo_core.infrastructure.config import Settings, get_settings
+from tulporgo_core.infrastructure.db import make_engine, make_sessionmaker
+from tulporgo_core.infrastructure.events import EventBus, InMemoryBus, RedisBus
+from tulporgo_core.shared.errors import DomainError
 
 from tulporgo.observability.context_asgi import RequestLogContext
 from tulporgo.observability.logging import configure_logging

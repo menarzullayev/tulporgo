@@ -2,7 +2,7 @@
 
 from bot_harness import Env, tx
 from sqlalchemy import select
-from tulporgo_core.models import Complaint, Driver, User
+from tulporgo_core.infrastructure.models import Complaint, Driver, User
 
 
 async def user_of(env, tg):

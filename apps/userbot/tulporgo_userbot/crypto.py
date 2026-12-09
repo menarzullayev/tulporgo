@@ -2,7 +2,7 @@
 memory. The key comes from `Settings.userbot_encryption_key`; an empty or malformed key refuses to work."""
 
 from cryptography.fernet import Fernet, InvalidToken
-from tulporgo_core.config import Settings
+from tulporgo_core.infrastructure.config import Settings
 
 from .errors import DomainError, NotConfigured
 

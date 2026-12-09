@@ -9,8 +9,8 @@ from aiogram.types import User as TgUser
 from sqlalchemy import select
 from test_userbot_bot import Harness
 from tulporgo_bot.context import ContextMiddleware
-from tulporgo_core.db import utcnow
-from tulporgo_core.models import Driver, DriverFilter, FeedCard
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import Driver, DriverFilter, FeedCard
 from userbot_fixtures import *  # noqa: F403
 from userbot_helpers import make_account, make_driver
 

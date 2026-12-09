@@ -8,8 +8,8 @@ from typing import Any
 from aiogram import BaseMiddleware
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import CallbackQuery, Message, TelegramObject
-from tulporgo_core.errors import DomainError
-from tulporgo_core.i18n import t as i18n_t
+from tulporgo_core.shared.errors import DomainError
+from tulporgo_core.shared.i18n import t as i18n_t
 
 from .common import err_text
 

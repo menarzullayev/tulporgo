@@ -16,11 +16,11 @@ from urllib.parse import urlencode
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.config import Settings
-from tulporgo_core.enums import PaymentStatus
-from tulporgo_core.errors import Conflict
-from tulporgo_core.events import EventBus
-from tulporgo_core.models import Payment
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.events import EventBus
+from tulporgo_core.infrastructure.models import Payment
+from tulporgo_core.shared.enums import PaymentStatus
+from tulporgo_core.shared.errors import Conflict
 
 from .. import service
 from .base import GatewayProvider

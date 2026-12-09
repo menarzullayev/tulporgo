@@ -14,13 +14,13 @@ from typing import Any
 from aiogram import Bot
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tulporgo_core.config import Settings
-from tulporgo_core.db import session_scope, utcnow
-from tulporgo_core.enums import PaymentStatus
-from tulporgo_core.events import Event, InMemoryBus, PaymentConfirmed
-from tulporgo_core.i18n import lang_of, t
-from tulporgo_core.models import Driver, Payment
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import session_scope, utcnow
+from tulporgo_core.infrastructure.events import Event, InMemoryBus, PaymentConfirmed
+from tulporgo_core.infrastructure.models import Driver, Payment
 from tulporgo_core.services import billing
+from tulporgo_core.shared.enums import PaymentStatus
+from tulporgo_core.shared.i18n import lang_of, t
 
 log = logging.getLogger(__name__)
 REMIND_BEFORE = timedelta(days=3)

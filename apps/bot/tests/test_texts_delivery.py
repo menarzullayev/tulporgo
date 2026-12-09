@@ -15,11 +15,11 @@ from tulporgo_bot.context import DeferredBus
 from tulporgo_bot.handlers.cards import quick_prices, trip_rich
 from tulporgo_bot.handlers.common import money, parse_cb
 from tulporgo_bot.handlers.offers import parse_price
-from tulporgo_core import i18n
 from tulporgo_core import services as core_services
-from tulporgo_core.enums import DriverStatus, OfferStatus, RequestStatus, TripStatus
-from tulporgo_core.events import RequestCreated
-from tulporgo_core.text.alphabet import leftovers
+from tulporgo_core.infrastructure.events import RequestCreated
+from tulporgo_core.shared import i18n
+from tulporgo_core.shared.enums import DriverStatus, OfferStatus, RequestStatus, TripStatus
+from tulporgo_core.shared.text.alphabet import leftovers
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "tulporgo_bot"
@@ -288,7 +288,7 @@ async def test_limiter_spaces_messages_and_can_be_switched_off(monkeypatch):
 
 
 async def test_rich_message_blocks_are_valid_for_the_bot_api_models(env):
-    from tulporgo_core.models import Driver, RideRequest, Trip, User
+    from tulporgo_core.infrastructure.models import Driver, RideRequest, Trip, User
 
     d = Driver(
         car_make="Cobalt",

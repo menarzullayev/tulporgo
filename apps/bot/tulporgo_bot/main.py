@@ -13,9 +13,9 @@ from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.memory import MemoryStorage
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tulporgo_core.config import Settings, get_settings
-from tulporgo_core.db import make_engine, make_sessionmaker
-from tulporgo_core.events import EventBus, InMemoryBus, RedisBus
+from tulporgo_core.infrastructure.config import Settings, get_settings
+from tulporgo_core.infrastructure.db import make_engine, make_sessionmaker
+from tulporgo_core.infrastructure.events import EventBus, InMemoryBus, RedisBus
 
 from tulporgo.observability.context_aiogram import HandlerLogContext, UpdateLogContext
 from tulporgo.observability.logging import configure_logging

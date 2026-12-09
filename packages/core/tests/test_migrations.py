@@ -40,7 +40,7 @@ def test_upgrade_head_matches_models(migration_url):
 def test_check_catches_unmigrated_model_change(migration_url):
     # negative: add a column to the metadata without a migration → check must fail
     from sqlalchemy import Column, Integer
-    from tulporgo_core.models import User
+    from tulporgo_core.infrastructure.models import User
 
     c = cfg(migration_url)
     command.downgrade(c, "base")

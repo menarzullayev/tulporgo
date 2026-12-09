@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 from tulporgo_api import export_i18n
-from tulporgo_core import i18n
-from tulporgo_core.enums import Lang
-from tulporgo_core.locales import api as api_locale
+from tulporgo_core.shared import i18n
+from tulporgo_core.shared.enums import Lang
+from tulporgo_core.shared.locales import api as api_locale
 
 ROOT = Path(__file__).resolve().parents[3]
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
@@ -49,7 +49,7 @@ def test_uzbek_source_uses_plain_apostrophes():
 def test_uzbek_source_has_no_latin_technical_tokens_that_the_converter_would_mangle():
     """JPEG / FloodWait / "30 A 123 BC" turn into nonsense in the Cyrillic variant, so they must come in through
     {placeholders} (protected) or be left out of the texts."""
-    from tulporgo_core.text.alphabet import PROTECT
+    from tulporgo_core.shared.text.alphabet import PROTECT
 
     for key, entry in api_locale.TEXTS.items():
         plain = PROTECT.sub("", entry["uz"])
@@ -59,7 +59,7 @@ def test_uzbek_source_has_no_latin_technical_tokens_that_the_converter_would_man
 
 
 def test_the_technical_token_check_catches_bad_texts():
-    from tulporgo_core.text.alphabet import PROTECT
+    from tulporgo_core.shared.text.alphabet import PROTECT
 
     bad = re.compile(r"\b[A-Z]{2,}\b|[A-Za-z]+_[A-Za-z]+|\b[A-Z][a-z]+[A-Z]\w*\b")
     for text in ("Fayl JPEG bo'lsin", "xato PEER_FLOOD", "FloodWait kuting"):

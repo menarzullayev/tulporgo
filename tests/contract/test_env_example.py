@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from tulporgo_bot.config import BotExtra
-from tulporgo_core.config import Settings
+from tulporgo_core.infrastructure.config import Settings
 from tulporgo_userbot.config import TelegramApiSettings
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "deploy" / ".env.example"

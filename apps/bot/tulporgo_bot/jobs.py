@@ -10,12 +10,12 @@ from typing import Any
 from aiogram import Bot
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tulporgo_core.config import Settings
-from tulporgo_core.db import session_scope, utcnow
-from tulporgo_core.events import EventBus, RequestClosed
-from tulporgo_core.models import RideRequest, User
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import session_scope, utcnow
+from tulporgo_core.infrastructure.events import EventBus, RequestClosed
+from tulporgo_core.infrastructure.models import RideRequest, User
 from tulporgo_core.services import documents, kpi, rides
-from tulporgo_core.text.alphabet import convert
+from tulporgo_core.shared.text.alphabet import convert
 
 from . import delivery
 from .handlers.common import esc, get_required, local_to_utc, to_local, user_t

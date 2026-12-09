@@ -1,6 +1,6 @@
 """Provider registry: one class per gateway (see base.GatewayProvider and other.py)."""
 
-from tulporgo_core.config import Settings
+from tulporgo_core.infrastructure.config import Settings
 
 from .base import GatewayProvider, TgCall
 from .click import ClickProvider

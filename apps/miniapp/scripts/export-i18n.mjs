@@ -1,4 +1,4 @@
-// Regenerates src/i18n/*.json from tulporgo_core.i18n (the single source of UI texts).
+// Regenerates src/i18n/*.json from tulporgo_core.shared.i18n (the single source of UI texts).
 //   npm run i18n          write the files
 //   npm run i18n:check    exit 1 when they are stale
 import { spawnSync } from 'node:child_process'

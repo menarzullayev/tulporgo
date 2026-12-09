@@ -9,7 +9,7 @@ import os
 
 import pytest
 from sqlalchemy import MetaData, text
-from tulporgo_core.db import Base, make_engine
+from tulporgo_core.infrastructure.db import Base, make_engine
 
 
 @pytest.fixture(scope="session")

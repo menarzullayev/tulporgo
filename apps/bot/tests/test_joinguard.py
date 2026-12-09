@@ -5,8 +5,8 @@ import time
 import pytest
 from bot_harness import tx
 from sqlalchemy import select
-from tulporgo_core.enums import DriverStatus
-from tulporgo_core.models import Driver
+from tulporgo_core.infrastructure.models import Driver
+from tulporgo_core.shared.enums import DriverStatus
 
 GROUP = -1001234500000
 
@@ -74,7 +74,7 @@ async def test_other_chats_are_left_alone(env):
 
 
 async def _block(s, tg):
-    from tulporgo_core.models import User
+    from tulporgo_core.infrastructure.models import User
 
     u = await s.scalar(select(User).where(User.tg_id == tg))
     u.is_blocked = True

@@ -8,7 +8,7 @@ import pytest
 from aiogram.methods import EditMessageCaption, EditMessageText, SendMessage
 from aiogram.types import PhotoSize
 from test_pay_bot import ADMIN, env, p2p_start
-from tulporgo_core.enums import PaymentStatus
+from tulporgo_core.shared.enums import PaymentStatus
 
 _n = itertools.count(10_000)
 

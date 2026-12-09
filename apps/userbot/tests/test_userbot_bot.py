@@ -10,9 +10,9 @@ from aiogram.types import CallbackQuery, Chat, Message, MessageEntity, Update
 from aiogram.types import User as TgUser
 from sqlalchemy import select
 from tulporgo_bot.context import ContextMiddleware
-from tulporgo_core.db import utcnow
-from tulporgo_core.enums import Plan, UserbotStatus
-from tulporgo_core.models import UserbotAccount, UserbotGroup
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import UserbotAccount, UserbotGroup
+from tulporgo_core.shared.enums import Plan, UserbotStatus
 from tulporgo_userbot import runtime
 from tulporgo_userbot.bot import router
 from userbot_fixtures import *  # noqa: F403 - pytest fixtures

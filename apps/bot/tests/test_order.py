@@ -3,8 +3,8 @@ from datetime import datetime, time, timedelta
 from bot_harness import tx, walk_to_confirm
 from sqlalchemy import select
 from tulporgo_bot.handlers.common import UZT, local_to_utc, to_local
-from tulporgo_core.db import utcnow
-from tulporgo_core.models import RideRequest, Trip
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import RideRequest, Trip
 from tulporgo_core.services import rides
 
 
@@ -185,7 +185,7 @@ async def test_women_marker_toggle_in_help(env):
     await env.say(1, "/yordam")
     assert "wm:t" in env.buttons(1) and "cm:0" in env.buttons(1)
     await env.press(1, "wm:t")
-    from tulporgo_core.models import User
+    from tulporgo_core.infrastructure.models import User
 
     assert (await env.db(lambda s: s.scalar(select(User.is_woman).where(User.tg_id == 1)))) is True
     await env.press(1, "wm:t")
@@ -198,7 +198,7 @@ async def test_price_hint_appears_when_there_is_history(env):
         await env.driver(200 + i, plate=f"30A10{i}BC")
 
     async def seed(s):
-        from tulporgo_core.models import Driver, User
+        from tulporgo_core.infrastructure.models import Driver, User
 
         for i in range(3):
             p = await s.scalar(select(User).where(User.tg_id == 100 + i))

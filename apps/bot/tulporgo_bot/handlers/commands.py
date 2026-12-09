@@ -9,8 +9,8 @@ from aiogram.types import (
     BotCommandScopeChat,
     BotCommandScopeDefault,
 )
-from tulporgo_core import i18n
-from tulporgo_core.enums import Lang
+from tulporgo_core.shared import i18n
+from tulporgo_core.shared.enums import Lang
 
 from ..config import BotExtra
 

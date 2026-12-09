@@ -11,9 +11,9 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import ChatJoinRequest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.config import Settings
-from tulporgo_core.enums import DriverStatus
-from tulporgo_core.models import Driver, User
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.models import Driver, User
+from tulporgo_core.shared.enums import DriverStatus
 
 from ..config import get_extra
 

@@ -5,9 +5,9 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy.engine import Connection
-from tulporgo_core import models  # noqa: F401  (registers tables on Base.metadata)
-from tulporgo_core.config import get_settings
-from tulporgo_core.db import Base, make_engine
+from tulporgo_core.infrastructure import models  # noqa: F401  (registers tables on Base.metadata)
+from tulporgo_core.infrastructure.config import get_settings
+from tulporgo_core.infrastructure.db import Base, make_engine
 
 config = context.config
 if config.config_file_name is not None:

@@ -6,11 +6,11 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from telethon import errors as tg
-from tulporgo_core.config import Settings
-from tulporgo_core.db import utcnow
-from tulporgo_core.enums import UserbotStatus
-from tulporgo_core.events import EventBus
-from tulporgo_core.models import UserbotAccount, UserbotGroup
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.events import EventBus
+from tulporgo_core.infrastructure.models import UserbotAccount, UserbotGroup
+from tulporgo_core.shared.enums import UserbotStatus
 
 from . import service
 from .client import ClientFactory

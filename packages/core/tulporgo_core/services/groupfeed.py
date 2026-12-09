@@ -18,12 +18,18 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..config import Settings
-from ..enums import UserbotStatus
-from ..groupscan import Detection
-from ..models import Driver, DriverFilter, GroupReader, UserbotAccount, UserbotGroup
-from ..places import to_latin
-from .billing import PlanInfo, effective_plan
+from tulporgo_core.groupscan import Detection
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.models import (
+    Driver,
+    DriverFilter,
+    GroupReader,
+    UserbotAccount,
+    UserbotGroup,
+)
+from tulporgo_core.places import to_latin
+from tulporgo_core.services.billing import PlanInfo, effective_plan
+from tulporgo_core.shared.enums import UserbotStatus
 
 UZT = timezone(timedelta(hours=5))
 READ_CONSENT_VERSION = 2

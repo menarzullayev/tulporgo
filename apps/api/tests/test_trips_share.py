@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from tulporgo_core.events import RequestClosed, RequestCreated, TripCompleted
+from tulporgo_core.infrastructure.events import RequestClosed, RequestCreated, TripCompleted
 
 pytest_plugins = [
     "api_fixtures"
@@ -181,7 +181,7 @@ def test_share_page_leaks_no_phone_or_personal_data(env, flow):
 
 async def _set_username(s, tg_id, username):
     from sqlalchemy import select
-    from tulporgo_core.models import User
+    from tulporgo_core.infrastructure.models import User
 
     (await s.execute(select(User).where(User.tg_id == tg_id))).scalar_one().username = username
 

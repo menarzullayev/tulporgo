@@ -4,8 +4,8 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 from tulporgo_api.telegram_api import TelegramUploader, UploadFailed
-from tulporgo_core.events import DriverRegistered
-from tulporgo_core.models import Driver
+from tulporgo_core.infrastructure.events import DriverRegistered
+from tulporgo_core.infrastructure.models import Driver
 
 pytest_plugins = [
     "api_fixtures"
@@ -107,7 +107,7 @@ def test_register_links_referral_code(env, H):
 
     async def referred(s):
         from sqlalchemy import select
-        from tulporgo_core.models import User
+        from tulporgo_core.infrastructure.models import User
 
         return (await s.execute(select(User).where(User.tg_id == 8))).scalar_one().referred_by_id
 

@@ -47,10 +47,10 @@ def _load_env() -> None:
 _load_env()
 
 from sqlalchemy import select  # noqa: E402
-from tulporgo_core.config import Settings  # noqa: E402
-from tulporgo_core.db import make_engine, make_sessionmaker, session_scope, utcnow  # noqa: E402
-from tulporgo_core.enums import UserbotStatus  # noqa: E402
-from tulporgo_core.models import DriverFilter, User, UserbotAccount, UserbotGroup  # noqa: E402
+from tulporgo_core.infrastructure.config import Settings  # noqa: E402
+from tulporgo_core.infrastructure.db import make_engine, make_sessionmaker, session_scope, utcnow  # noqa: E402
+from tulporgo_core.shared.enums import UserbotStatus  # noqa: E402
+from tulporgo_core.infrastructure.models import DriverFilter, User, UserbotAccount, UserbotGroup  # noqa: E402
 from tulporgo_core.services import drivers, users  # noqa: E402
 
 URL = f"sqlite+aiosqlite:///{DB.as_posix()}"
@@ -85,7 +85,7 @@ def rss_mb() -> float:
 
 def cmd_init(_a) -> None:
     from cryptography.fernet import Fernet
-    from tulporgo_core.manage import migrate, seed_places
+    from tulporgo_core.infrastructure.manage import migrate, seed_places
     DIR.mkdir(exist_ok=True)
     if not KEY.exists():
         KEY.write_text(Fernet.generate_key().decode())
@@ -142,7 +142,7 @@ def uz_phone(raw: str) -> str:
 
 def cmd_login(a) -> None:
     from telethon import errors as tg
-    from tulporgo_core.errors import Invalid
+    from tulporgo_core.shared.errors import Invalid
     try:
         asyncio.run(_login(a.name))
     except Invalid:
@@ -201,7 +201,7 @@ OWNER_CHAT = ROOT / ".secrets" / "owner_chat_id"
 async def _preflight(bot, maker, to_owner: bool) -> bool:
     """Every driver's card target must be a chat the bot can write to. A Telegram bot cannot open a chat: the account
     has to press /start in @tulporgobot first ("chat not found" otherwise — the 2026-11-12 night run lost its card)."""
-    from tulporgo_core.models import Driver
+    from tulporgo_core.infrastructure.models import Driver
     owner = int(OWNER_CHAT.read_text().strip()) if to_owner else None
     ok = True
     async with session_scope(maker) as s:
@@ -225,7 +225,7 @@ async def _run(minutes: float, to_owner: bool = False) -> None:
     from aiogram.client.default import DefaultBotProperties
     from aiogram.enums import ParseMode
     from telethon import events
-    from tulporgo_core.events import InMemoryBus
+    from tulporgo_core.infrastructure.events import InMemoryBus
     from tulporgo_userbot.client import make_telethon_factory
     from tulporgo_userbot.notifier import BotNotifier
     from tulporgo_userbot.reader import BotCardSender, Reader

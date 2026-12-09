@@ -15,9 +15,9 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.config import Settings
-from tulporgo_core.errors import DomainError, Invalid, NotFound
+from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.services.users import get_or_create_user, set_phone
+from tulporgo_core.shared.errors import DomainError, Invalid, NotFound
 
 from .. import telegram_oidc as oidc
 from .. import web_session

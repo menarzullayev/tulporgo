@@ -2,7 +2,7 @@
 
 Adding a real gateway:
 1. Copy this class, set `name` (must fit Payment.provider, <= 16 chars) and read its credentials from
-   `tulporgo_core.config.Settings` (add fields there, additively).
+   `tulporgo_core.infrastructure.config.Settings` (add fields there, additively).
 2. `configured()` returns True only when the credentials exist, so an unfinished gateway never shows in /obuna.
 3. `start(payment)` builds the checkout (usually a URL) from `payment.id` and `payment.amount` — the amount always
    comes from the stored Payment, never from the client.
@@ -13,8 +13,8 @@ Adding a real gateway:
 
 from typing import Any
 
-from tulporgo_core.errors import Invalid
-from tulporgo_core.models import Payment
+from tulporgo_core.infrastructure.models import Payment
+from tulporgo_core.shared.errors import Invalid
 
 from .base import GatewayProvider
 

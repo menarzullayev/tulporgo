@@ -21,7 +21,7 @@ public Share page (`#/share/<token>`, no sign-in).
 
 ## Notes
 - Auth: `Authorization: tma <initData>` on every call except `GET /api/share/{token}`.
-- Texts: written once in `packages/core/tulporgo_core/locales/api.py`; five languages are generated. Language
+- Texts: written once in `packages/core/tulporgo_core/shared/locales/api.py`; five languages are generated. Language
   self-names live in `src/i18n/index.tsx` on purpose. Values that must stay Latin (e.g. the plate example) are
   passed as `{placeholders}` because the Cyrillic converter would mangle them.
 - Plain-browser development: set `VITE_DEV_INIT_DATA` to a signed initData string for a test bot token.

@@ -4,8 +4,8 @@ from datetime import timedelta
 
 from bot_harness import Env, tx
 from sqlalchemy import select
-from tulporgo_core.db import utcnow
-from tulporgo_core.models import Driver, User
+from tulporgo_core.infrastructure.db import utcnow
+from tulporgo_core.infrastructure.models import Driver, User
 
 
 async def driver_of(env, tg):

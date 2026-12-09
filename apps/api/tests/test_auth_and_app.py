@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from tulporgo_api.deps import validate_init_data
 from tulporgo_api.main import create_app
-from tulporgo_core.config import Settings
+from tulporgo_core.infrastructure.config import Settings
 
 TOKEN = "123456:TEST"
 
