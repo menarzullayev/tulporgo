@@ -34,7 +34,8 @@ def _lint(
 ) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ, PYTHONPATH=pythonpath)
     args = LINTER + ([config] if config else [])
-    return subprocess.run(
+    # fixed argv built here, no untrusted input
+    return subprocess.run(  # noqa: S603
         args, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", timeout=300
     )
 
