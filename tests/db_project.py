@@ -4,11 +4,12 @@ Loaded as a plugin (`-p db_project` in pyproject addopts), not from a conftest: 
 import `make_driver` from `conftest`, and a second conftest.py would shadow that module.
 """
 
+import asyncio
 import os
 
 import pytest
-from sqlalchemy import MetaData
-from tulporgo_core.db import Base
+from sqlalchemy import MetaData, text
+from tulporgo_core.db import Base, make_engine
 
 
 @pytest.fixture(scope="session")
@@ -23,3 +24,21 @@ def db_url(tmp_path_factory: pytest.TempPathFactory) -> str:
 @pytest.fixture(scope="session")
 def db_metadata() -> MetaData:
     return Base.metadata
+
+
+async def _reset(url: str, metadata: MetaData, create: bool) -> None:
+    engine = make_engine(url)
+    async with engine.begin() as c:
+        await c.run_sync(metadata.drop_all)
+        await c.execute(text("DROP TABLE IF EXISTS alembic_version"))
+        if create:
+            await c.run_sync(metadata.create_all)
+    await engine.dispose()
+
+
+def reset_schema(url: str, metadata: MetaData, *, create: bool) -> None:
+    """Empty the DB for a migration test; create=True puts the session schema back afterwards.
+
+    A shared server DB holds the session schema while other tests run, and migrations need it empty.
+    """
+    asyncio.run(_reset(url, metadata, create))
