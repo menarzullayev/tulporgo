@@ -491,7 +491,7 @@ async def test_driver_who_blocked_the_bot_does_not_stop_the_others(env):
 async def test_domain_error_rolls_back_and_unexpected_error_is_polite(env, monkeypatch):
     await people(env)
     rid = await new_request(env, 1)
-    from tulporgo_core.services import rides
+    from tulporgo_core.infrastructure import rides
 
     boom = {"n": 0}
     real = rides.send_offer

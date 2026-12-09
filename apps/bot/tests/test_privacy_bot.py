@@ -4,8 +4,8 @@ import json
 
 from bot_harness import tx
 from sqlalchemy import select
+from tulporgo_core.infrastructure import rides
 from tulporgo_core.infrastructure.models import Driver, RideRequest, Trip, User, UserbotAccount
-from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import UserbotStatus
 
 SESSION = "gAAAAAB-encrypted-session"

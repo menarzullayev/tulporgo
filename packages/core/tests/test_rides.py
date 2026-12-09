@@ -2,10 +2,11 @@ from datetime import timedelta
 
 import pytest
 from core_factories import make_driver, make_user
+from tulporgo_core.domain.rides import MAX_OPEN_REQUESTS
+from tulporgo_core.infrastructure import rides
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.events import OfferAccepted, RequestCreated
 from tulporgo_core.infrastructure.models import Trip
-from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import OfferStatus, RequestStatus, TripStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
 
@@ -120,7 +121,7 @@ async def test_request_rules(s, settings, places):
         )
     with pytest.raises(Invalid):
         await rides.create_request(s, p, settings, from_text="x", to_text="y", seats=9)
-    for _ in range(rides.MAX_OPEN_REQUESTS):
+    for _ in range(MAX_OPEN_REQUESTS):
         await rides.create_request(s, p, settings, from_text="x", to_text="y")
     with pytest.raises(Conflict):  # negative: spam guard
         await rides.create_request(s, p, settings, from_text="x", to_text="y")

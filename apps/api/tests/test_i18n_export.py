@@ -80,9 +80,11 @@ def test_every_error_code_the_api_can_return_has_a_text():
         "referral",
         "kpi",
         "billing",
-    ]  # moved to infrastructure in D1b
+        "rides",
+    ]  # moved to infrastructure in D1b (rides in D1c)
     sources = list((core / "services").glob("*.py"))
     sources += [core / "infrastructure" / f"{m}.py" for m in moved]
+    sources += [core / "domain" / "rides.py"]
     assert sources and all(f.exists() for f in sources), "the scan found no domain sources"
     sources += list((ROOT / "apps" / "api" / "tulporgo_api").rglob("*.py"))
     codes = {

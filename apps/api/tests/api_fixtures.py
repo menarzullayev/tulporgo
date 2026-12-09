@@ -208,8 +208,8 @@ class Flow:
         return res.json()
 
     def offer(self, request_id: int, driver_id: int, price: int = 50_000) -> int:
+        from tulporgo_core.infrastructure import rides
         from tulporgo_core.infrastructure.models import Driver
-        from tulporgo_core.services import rides
 
         async def go(s):
             r = await rides.get_request(s, request_id)
