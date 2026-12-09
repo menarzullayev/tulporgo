@@ -13,6 +13,7 @@ from ..db import rowcount, utcnow
 from ..enums import DriverStatus, OfferStatus, RequestSource, RequestStatus, TripStatus
 from ..errors import Conflict, Forbidden, Invalid, NotFound
 from ..events import (
+    EventBus,
     OfferAccepted,
     OfferCountered,
     OfferCreated,
@@ -40,7 +41,7 @@ async def create_request(
     seats: int = 1,
     note: str | None = None,
     source: str = RequestSource.BUTTONS,
-    bus=None,
+    bus: EventBus | None = None,
 ) -> RideRequest:
     if passenger.is_blocked:
         raise Forbidden("blocked")
@@ -93,7 +94,9 @@ async def get_request(s: AsyncSession, request_id: int) -> RideRequest:
     return r
 
 
-async def cancel_request(s: AsyncSession, passenger: User, r: RideRequest, bus=None) -> RideRequest:
+async def cancel_request(
+    s: AsyncSession, passenger: User, r: RideRequest, bus: EventBus | None = None
+) -> RideRequest:
     if r.passenger_id != passenger.id:
         raise Forbidden("not_your_request")
     if r.status != RequestStatus.OPEN:
@@ -105,7 +108,9 @@ async def cancel_request(s: AsyncSession, passenger: User, r: RideRequest, bus=N
     return r
 
 
-async def expire_requests(s: AsyncSession, now: datetime | None = None, bus=None) -> list[int]:
+async def expire_requests(
+    s: AsyncSession, now: datetime | None = None, bus: EventBus | None = None
+) -> list[int]:
     now = now or utcnow()
     ids = [
         i
@@ -169,7 +174,7 @@ async def send_offer(
     settings: Settings,
     price: int,
     message: str | None = None,
-    bus=None,
+    bus: EventBus | None = None,
 ) -> Offer:
     if driver.status != DriverStatus.ACTIVE:
         raise Forbidden("driver_not_active")
@@ -209,7 +214,7 @@ async def send_offer(
 
 
 async def counter_offer(
-    s: AsyncSession, passenger: User, o: Offer, counter_price: int, bus=None
+    s: AsyncSession, passenger: User, o: Offer, counter_price: int, bus: EventBus | None = None
 ) -> Offer:
     r = await get_request(s, o.request_id)
     if r.passenger_id != passenger.id:
@@ -226,18 +231,18 @@ async def counter_offer(
 
 @overload
 async def respond_counter(
-    s: AsyncSession, driver: Driver, o: Offer, accept: Literal[False], bus=None
+    s: AsyncSession, driver: Driver, o: Offer, accept: Literal[False], bus: EventBus | None = None
 ) -> Offer: ...
 @overload
 async def respond_counter(
-    s: AsyncSession, driver: Driver, o: Offer, accept: Literal[True], bus=None
+    s: AsyncSession, driver: Driver, o: Offer, accept: Literal[True], bus: EventBus | None = None
 ) -> Trip: ...
 @overload
 async def respond_counter(
-    s: AsyncSession, driver: Driver, o: Offer, accept: bool, bus=None
+    s: AsyncSession, driver: Driver, o: Offer, accept: bool, bus: EventBus | None = None
 ) -> Offer | Trip: ...
 async def respond_counter(
-    s: AsyncSession, driver: Driver, o: Offer, accept: bool, bus=None
+    s: AsyncSession, driver: Driver, o: Offer, accept: bool, bus: EventBus | None = None
 ) -> Offer | Trip:
     """Driver agrees to the passenger's price → trip at that price; or declines → offer back at the driver's price."""
     if o.driver_id != driver.id:
@@ -252,7 +257,9 @@ async def respond_counter(
     return await _make_trip(s, o, o.counter_price, bus)
 
 
-async def accept_offer(s: AsyncSession, passenger: User, o: Offer, bus=None) -> Trip:
+async def accept_offer(
+    s: AsyncSession, passenger: User, o: Offer, bus: EventBus | None = None
+) -> Trip:
     r = await get_request(s, o.request_id)
     if r.passenger_id != passenger.id:
         raise Forbidden("not_your_request")
@@ -261,7 +268,7 @@ async def accept_offer(s: AsyncSession, passenger: User, o: Offer, bus=None) -> 
     return await _make_trip(s, o, o.price, bus)
 
 
-async def _make_trip(s: AsyncSession, o: Offer, price: int, bus) -> Trip:
+async def _make_trip(s: AsyncSession, o: Offer, price: int, bus: EventBus | None) -> Trip:
     r = await get_request(s, o.request_id)
     # atomic OPEN → MATCHED: of two concurrent acceptances only one updates the row (works on every backend)
     res = await s.execute(
@@ -327,7 +334,7 @@ async def start_trip(s: AsyncSession, user: User, t: Trip) -> Trip:
     return t
 
 
-async def complete_trip(s: AsyncSession, user: User, t: Trip, bus=None) -> Trip:
+async def complete_trip(s: AsyncSession, user: User, t: Trip, bus: EventBus | None = None) -> Trip:
     await _trip_actor(s, t, user)
     if t.status not in (TripStatus.CONFIRMED, TripStatus.STARTED):
         raise Conflict("trip_not_active")
@@ -339,7 +346,7 @@ async def complete_trip(s: AsyncSession, user: User, t: Trip, bus=None) -> Trip:
     return t
 
 
-async def cancel_trip(s: AsyncSession, user: User, t: Trip, bus=None) -> Trip:
+async def cancel_trip(s: AsyncSession, user: User, t: Trip, bus: EventBus | None = None) -> Trip:
     """Driver cancels before start → the request reopens for other drivers; passenger cancels → request closed."""
     actor = await _trip_actor(s, t, user)
     if t.status != TripStatus.CONFIRMED:

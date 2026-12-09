@@ -4,6 +4,7 @@ Payme, …) implement `PaymentProvider` in their own modules (workstream W4); th
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,7 +12,7 @@ from ..config import Settings
 from ..db import utcnow
 from ..enums import PaymentStatus, Plan
 from ..errors import Conflict, Invalid
-from ..events import PaymentConfirmed
+from ..events import EventBus, PaymentConfirmed
 from ..models import Driver, Payment, User
 
 
@@ -106,7 +107,7 @@ async def mark_paid(
     s: AsyncSession,
     payment: Payment,
     driver: Driver,
-    bus=None,
+    bus: EventBus | None = None,
     external_id: str | None = None,
     reviewer: User | None = None,
 ) -> Payment:
@@ -133,7 +134,7 @@ class PaymentProvider(ABC):
     name: str
 
     @abstractmethod
-    async def start(self, payment: Payment) -> dict: ...
+    async def start(self, payment: Payment) -> dict[str, Any]: ...
 
     @abstractmethod
-    async def verify(self, payload: dict) -> bool: ...
+    async def verify(self, payload: dict[str, Any]) -> bool: ...

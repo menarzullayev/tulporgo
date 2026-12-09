@@ -6,7 +6,7 @@ All timestamps are stored as naive UTC so the same schema works on PostgreSQL, S
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import cast
+from typing import Any, cast
 
 from sqlalchemy import MetaData
 from sqlalchemy.engine import CursorResult
@@ -36,7 +36,7 @@ def utcnow() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
-def make_engine(url: str, **kw) -> AsyncEngine:
+def make_engine(url: str, **kw: Any) -> AsyncEngine:
     if url.startswith("sqlite"):
         kw.setdefault("connect_args", {"check_same_thread": False})
     return create_async_engine(url, **kw)
@@ -60,4 +60,4 @@ async def session_scope(maker: async_sessionmaker[AsyncSession]) -> AsyncIterato
 
 def rowcount(result: object) -> int:
     """Rows matched by an UPDATE/DELETE. `AsyncSession.execute()` is typed as `Result`; DML returns a `CursorResult`."""
-    return cast(CursorResult, result).rowcount
+    return cast(CursorResult[Any], result).rowcount

@@ -12,6 +12,7 @@ Deletion anonymises instead of dropping rows that other people or the books depe
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import rowcount, utcnow
 from ..enums import DriverStatus, OfferStatus, RequestStatus, TripStatus, UserbotStatus
 from ..errors import Conflict
-from ..events import UserbotStopped
+from ..events import EventBus, UserbotStopped
 from ..models import (
     Complaint,
     Driver,
@@ -42,10 +43,10 @@ def _iso(d: datetime | None) -> str | None:
     return d.isoformat() if d else None
 
 
-async def export_user_data(s: AsyncSession, user: User) -> dict:
+async def export_user_data(s: AsyncSession, user: User) -> dict[str, Any]:
     """Everything stored about the user, as JSON-ready data. Never contains session strings or file ids."""
     d = (await s.execute(select(Driver).where(Driver.user_id == user.id))).scalar_one_or_none()
-    out: dict = {
+    out: dict[str, Any] = {
         "profile": {
             "telegram_id": user.tg_id,
             "username": user.username,
@@ -199,7 +200,9 @@ async def ensure_deletable(s: AsyncSession, user: User) -> None:
         raise Conflict("active_trip")
 
 
-async def delete_user_data(s: AsyncSession, user: User, bus=None) -> DeletionReport:
+async def delete_user_data(
+    s: AsyncSession, user: User, bus: EventBus | None = None
+) -> DeletionReport:
     """Anonymise the user (see module docstring). Refused while a trip is confirmed or under way."""
     await ensure_deletable(s, user)
     d = (await s.execute(select(Driver).where(Driver.user_id == user.id))).scalar_one_or_none()

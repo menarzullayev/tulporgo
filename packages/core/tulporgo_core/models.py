@@ -1,6 +1,7 @@
 """TulporGo domain model (decisions 1–53). Portable across PostgreSQL / SQLite / MySQL: string enums, JSON, naive UTC."""
 
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -67,7 +68,7 @@ class Place(Base):
     name_ru: Mapped[str | None] = mapped_column(String(128))
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("places.id"), index=True)
     code: Mapped[str | None] = mapped_column(String(16))  # SOATO when known
-    aliases: Mapped[list] = mapped_column(JSON, default=list)  # extra spellings, lowercase
+    aliases: Mapped[list[str]] = mapped_column(JSON, default=list)  # extra spellings, lowercase
     lat: Mapped[float | None]
     lon: Mapped[float | None]
     popularity: Mapped[int] = mapped_column(Integer, default=0)
@@ -235,7 +236,7 @@ class Payment(Base):
     currency: Mapped[str] = mapped_column(String(3), default="UZS")  # UZS | XTR
     status: Mapped[str] = mapped_column(String(16), default=PaymentStatus.PENDING, index=True)
     external_id: Mapped[str | None] = mapped_column(String(128), index=True)
-    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     receipt_file_id: Mapped[str | None] = mapped_column(String(256))  # P2P screenshot
     reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = _now_col()
@@ -313,16 +314,16 @@ class DriverFilter(Base):
     name: Mapped[str] = mapped_column(String(64))
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     # [{"from": place id | null, "to": place id | null, "on_way": bool}] — matched at district level
-    routes: Mapped[list] = mapped_column(JSON, default=list)
+    routes: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     time_from: Mapped[str | None] = mapped_column(String(5))  # "18:00" local; None = any time
     time_to: Mapped[str | None] = mapped_column(String(5))
     include_asap: Mapped[bool] = mapped_column(Boolean, default=True)  # "hozir" / no time given
     include_tomorrow: Mapped[bool] = mapped_column(Boolean, default=True)
-    weekdays: Mapped[list] = mapped_column(JSON, default=list)  # 0 = Monday
+    weekdays: Mapped[list[int]] = mapped_column(JSON, default=list)  # 0 = Monday
     seats_min: Mapped[int | None] = mapped_column(Integer)
     seats_max: Mapped[int | None] = mapped_column(Integer)
-    kinds: Mapped[list] = mapped_column(JSON, default=list)  # RequestKind values
-    group_chat_ids: Mapped[list] = mapped_column(
+    kinds: Mapped[list[str]] = mapped_column(JSON, default=list)  # RequestKind values
+    group_chat_ids: Mapped[list[int]] = mapped_column(
         JSON, default=list
     )  # empty = every taxi group he selected
     created_at: Mapped[datetime] = _now_col()

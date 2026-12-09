@@ -4,14 +4,17 @@ All provider callbacks (Stars, Click, Payme, P2P approval) end in `confirm()`, w
 `billing.mark_paid` — idempotent, so a replayed callback never extends a subscription twice.
 """
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
 from tulporgo_core.enums import PaymentStatus, Plan
 from tulporgo_core.errors import Conflict, Forbidden, Invalid, NotFound
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Driver, Payment, User
 from tulporgo_core.services import billing
 from tulporgo_core.services.drivers import get_driver
@@ -20,7 +23,7 @@ from tulporgo_core.services.drivers import get_driver
 @dataclass
 class Checkout:
     payment: Payment
-    start: dict
+    start: dict[str, Any]
 
 
 def parse_plan(value: str | Plan) -> Plan:
@@ -43,7 +46,7 @@ async def start_checkout(
     months: int,
     *,
     recurring: bool = False,
-    tg_call=None,
+    tg_call: Callable[[str, dict[str, Any]], Awaitable[Any]] | None = None,
 ) -> Checkout:
     """Create (or reuse) a pending Payment for `user` and ask the provider how to pay it.
 
@@ -97,7 +100,7 @@ async def start_checkout(
 async def confirm(
     s: AsyncSession,
     payment: Payment,
-    bus=None,
+    bus: EventBus | None = None,
     external_id: str | None = None,
     reviewer: User | None = None,
 ) -> Payment:

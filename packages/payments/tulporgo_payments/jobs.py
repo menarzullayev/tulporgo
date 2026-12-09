@@ -7,13 +7,17 @@ used with or without `await`.
 
 import asyncio
 import logging
+from collections.abc import Generator
 from datetime import datetime, timedelta
+from typing import Any
 
+from aiogram import Bot
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.config import Settings
 from tulporgo_core.db import session_scope, utcnow
 from tulporgo_core.enums import PaymentStatus
-from tulporgo_core.events import PaymentConfirmed
+from tulporgo_core.events import Event, InMemoryBus, PaymentConfirmed
 from tulporgo_core.i18n import lang_of, t
 from tulporgo_core.models import Driver, Payment
 from tulporgo_core.services import billing
@@ -27,23 +31,23 @@ _SENT: set[tuple[int, str]] = (
 
 
 class JobsHandle:
-    def __init__(self, tasks: list[asyncio.Task]) -> None:
+    def __init__(self, tasks: list[asyncio.Task[Any]]) -> None:
         self.tasks = tasks
 
     def cancel(self) -> None:
         for task in self.tasks:
             task.cancel()
 
-    def __await__(self):
-        async def _done():
+    def __await__(self) -> Generator[Any, None, JobsHandle]:
+        async def _done() -> JobsHandle:
             return self
 
         return _done().__await__()
 
 
 async def run_reminders(
-    bot,
-    maker,
+    bot: Bot,
+    maker: async_sessionmaker[AsyncSession],
     settings: Settings,
     now: datetime | None = None,
     sent: set[tuple[int, str]] | None = None,
@@ -89,11 +93,16 @@ async def run_reminders(
     return count
 
 
-def setup_jobs(bot, maker, settings: Settings, bus=None) -> JobsHandle:
+def setup_jobs(
+    bot: Bot,
+    maker: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    bus: InMemoryBus | None = None,
+) -> JobsHandle:
     from . import bot as botmod
 
     botmod.STATE["maker"] = maker
-    tasks: list[asyncio.Task] = []
+    tasks: list[asyncio.Task[Any]] = []
 
     if bus is not None:
 
@@ -107,7 +116,11 @@ def setup_jobs(bot, maker, settings: Settings, bus=None) -> JobsHandle:
                         await botmod.notify_paid(bot, s, p, settings)
                         return
 
-        async def on_paid(event: PaymentConfirmed) -> None:
+        async def on_paid(event: Event) -> None:
+            if not isinstance(
+                event, PaymentConfirmed
+            ):  # subscribe() routes by type; this narrows for mypy only
+                return
             task = asyncio.get_running_loop().create_task(notify_when_committed(event.payment_id))
             botmod.PENDING.add(task)
             task.add_done_callback(botmod.PENDING.discard)

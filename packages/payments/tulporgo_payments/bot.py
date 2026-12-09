@@ -9,6 +9,7 @@ Handlers receive the W1 context (`session, settings, bus, user, lang, t`). Callb
 Everything works with plain text + plain buttons; styles (Bot API 9.4) are only decoration.
 """
 
+import asyncio
 import logging
 import re
 from datetime import date, datetime
@@ -32,8 +33,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
 from tulporgo_core.db import session_scope
 from tulporgo_core.emoji import decorate
-from tulporgo_core.enums import Plan
+from tulporgo_core.enums import Lang, Plan
 from tulporgo_core.errors import DomainError
+from tulporgo_core.events import EventBus
 from tulporgo_core.i18n import lang_of, t
 from tulporgo_core.models import Payment, User
 from tulporgo_core.services import billing
@@ -64,11 +66,13 @@ def fmt_date(dt: date | datetime | None) -> str:
     return dt.strftime("%d.%m.%Y") if dt else "—"
 
 
-def plan_name(plan: str, lang) -> str:
+def plan_name(plan: str, lang: Lang) -> str:
     return t(f"pay.plan.{plan}", lang)
 
 
-def btn(text: str, *, data: str | None = None, url: str | None = None, style: str | None = None):
+def btn(
+    text: str, *, data: str | None = None, url: str | None = None, style: str | None = None
+) -> InlineKeyboardButton:
     return InlineKeyboardButton(text=text, callback_data=data, url=url, style=style)
 
 
@@ -76,7 +80,7 @@ def kb(rows: list[list[InlineKeyboardButton]]) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-async def reply(message: Message, text: str, markup=None):
+async def reply(message: Message, text: str, markup: InlineKeyboardMarkup | None = None) -> object:
     return await message.answer(decorate(text), reply_markup=markup)
 
 
@@ -91,7 +95,9 @@ def cb_data(cb: CallbackQuery) -> str:
     return cb.data or ""
 
 
-async def edit_or_send(cb: CallbackQuery, text: str, markup=None) -> None:
+async def edit_or_send(
+    cb: CallbackQuery, text: str, markup: InlineKeyboardMarkup | None = None
+) -> None:
     if cb.message is None:  # inline-mode callback: nowhere to show it
         return
     msg = cb_message(cb)
@@ -116,7 +122,9 @@ def admin_targets(settings: Settings) -> list[int]:
 # ---------------------------------------------------------------- /obuna
 
 
-async def status_text(s: AsyncSession, user: User, settings: Settings, lang) -> tuple[str, bool]:
+async def status_text(
+    s: AsyncSession, user: User, settings: Settings, lang: Lang
+) -> tuple[str, bool]:
     """(text, offer_plans). Free period -> nothing to pay (decision 44)."""
     driver = await get_driver(s, user)
     if driver is None:
@@ -136,7 +144,7 @@ async def status_text(s: AsyncSession, user: User, settings: Settings, lang) -> 
     return head, True
 
 
-def plans_markup(lang) -> InlineKeyboardMarkup:
+def plans_markup(lang: Lang) -> InlineKeyboardMarkup:
     return kb(
         [
             [
@@ -157,8 +165,13 @@ def plans_markup(lang) -> InlineKeyboardMarkup:
 
 @router.message(Command("obuna"))
 async def cmd_obuna(
-    message: Message, session: AsyncSession, settings: Settings, user: User, lang, state: FSMContext
-):
+    message: Message,
+    session: AsyncSession,
+    settings: Settings,
+    user: User,
+    lang: Lang,
+    state: FSMContext,
+) -> object:
     await state.clear()
     text, offer = await status_text(session, user, settings, lang)
     if not offer:
@@ -167,9 +180,12 @@ async def cmd_obuna(
     for p in (Plan.PRO, Plan.BUSINESS):
         lines.append(f"• {plan_name(p, lang)} — {t(f'pay.plan.{p}.info', lang)}")
     await reply(message, "\n".join(lines), plans_markup(lang))
+    return None
 
 
-async def _guard(cb: CallbackQuery, session, settings, user, lang) -> bool:
+async def _guard(
+    cb: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang
+) -> bool:
     """Plan/month/provider screens are only for drivers outside the free period."""
     if billing.in_free_period(settings):
         await cb.answer(t("pay.free_period_no_checkout", lang), show_alert=True)
@@ -181,9 +197,11 @@ async def _guard(cb: CallbackQuery, session, settings, user, lang) -> bool:
 
 
 @router.callback_query(F.data.startswith("pay:pl:"))
-async def cb_plan(cb: CallbackQuery, session, settings, user, lang):
+async def cb_plan(
+    cb: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang
+) -> object:
     if not await _guard(cb, session, settings, user, lang):
-        return
+        return None
     try:
         plan = service.parse_plan(cb_data(cb).split(":")[2])
     except DomainError:
@@ -200,10 +218,13 @@ async def cb_plan(cb: CallbackQuery, session, settings, user, lang):
     rows.append([btn(t("common.back", lang), data="pay:home")])
     await edit_or_send(cb, t("pay.choose_months", lang, plan=plan_name(plan, lang)), kb(rows))
     await cb.answer()
+    return None
 
 
 @router.callback_query(F.data == "pay:home")
-async def cb_home(cb: CallbackQuery, session, settings, user, lang):
+async def cb_home(
+    cb: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang
+) -> None:
     if not await _guard(cb, session, settings, user, lang):
         return
     await edit_or_send(cb, t("pay.choose_plan", lang), plans_markup(lang))
@@ -211,9 +232,11 @@ async def cb_home(cb: CallbackQuery, session, settings, user, lang):
 
 
 @router.callback_query(F.data.startswith("pay:mo:"))
-async def cb_months(cb: CallbackQuery, session, settings, user, lang):
+async def cb_months(
+    cb: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang
+) -> object:
     if not await _guard(cb, session, settings, user, lang):
-        return
+        return None
     try:
         _, _, plan_s, months_s = cb_data(cb).split(":")
         plan, months = service.parse_plan(plan_s), int(months_s)
@@ -241,13 +264,16 @@ async def cb_months(cb: CallbackQuery, session, settings, user, lang):
         kb(rows),
     )
     await cb.answer()
+    return None
 
 
 @router.callback_query(F.data.startswith("pay:go:"))
-async def cb_terms(cb: CallbackQuery, session, settings, user, lang):
+async def cb_terms(
+    cb: CallbackQuery, session: AsyncSession, settings: Settings, user: User, lang: Lang
+) -> object:
     """Step before any payment: show the terms and require one explicit confirm. Nothing is created here."""
     if not await _guard(cb, session, settings, user, lang):
-        return
+        return None
     try:
         _, _, plan_s, months_s, provider = cb_data(cb).split(":")
         plan, months = service.parse_plan(plan_s), int(months_s)
@@ -285,6 +311,7 @@ async def cb_terms(cb: CallbackQuery, session, settings, user, lang):
         kb(rows),
     )
     await cb.answer()
+    return None
 
 
 @router.callback_query(F.data.startswith("pay:tc:"))
@@ -293,10 +320,10 @@ async def cb_go(
     session: AsyncSession,
     settings: Settings,
     user: User,
-    lang,
+    lang: Lang,
     bot: Bot,
     state: FSMContext,
-):
+) -> object:
     parts = cb_data(cb).split(":")
     try:
         plan_s, months, provider = parts[2], int(parts[3]), parts[4]
@@ -360,6 +387,7 @@ async def cb_go(
             kb([[btn(t("pay.btn.pay_url", lang), url=start["url"])]]),
         )
     await cb.answer()
+    return None
 
 
 # ---------------------------------------------------------------- /terms, /paysupport, /refund
@@ -370,12 +398,12 @@ class Support(StatesGroup):
 
 
 @router.message(Command("terms"))
-async def cmd_terms(message: Message, lang):
+async def cmd_terms(message: Message, lang: Lang) -> None:
     await reply(message, t("pay.terms.text", lang, url=TERMS_URL))
 
 
 @router.message(Command("paysupport"))
-async def cmd_paysupport(message: Message, lang, state: FSMContext):
+async def cmd_paysupport(message: Message, lang: Lang, state: FSMContext) -> None:
     """Mandatory for bots that sell with Stars: tell the user how to get payment help."""
     await state.set_state(Support.waiting)
     await reply(message, t("pay.support.intro", lang))
@@ -387,10 +415,10 @@ async def on_support_text(
     session: AsyncSession,
     settings: Settings,
     user: User,
-    lang,
+    lang: Lang,
     bot: Bot,
     state: FSMContext,
-):
+) -> None:
     await state.clear()
     rows = (
         await session.execute(
@@ -415,7 +443,7 @@ async def on_support_text(
 
 
 @router.message(Support.waiting, ~F.text.startswith("/"))
-async def on_support_not_text(message: Message, lang):
+async def on_support_not_text(message: Message, lang: Lang) -> None:
     await reply(message, t("pay.support.need_text", lang))
 
 
@@ -423,7 +451,9 @@ SUPPORT_TAG = re.compile(r"\[support:(\d+)\]")
 
 
 @router.message(F.reply_to_message, F.text)
-async def on_admin_support_reply(message: Message, user: User, lang, bot: Bot, state: FSMContext):
+async def on_admin_support_reply(
+    message: Message, user: User, lang: Lang, bot: Bot, state: FSMContext
+) -> None:
     """An admin replies to a forwarded support message; the user's id is read from its [support:<id>] tag."""
     origin = message.reply_to_message
     m = SUPPORT_TAG.search((origin.text or "") if origin else "")
@@ -437,8 +467,13 @@ async def on_admin_support_reply(message: Message, user: User, lang, bot: Bot, s
 
 @router.message(Command("refund"))
 async def cmd_refund(
-    message: Message, command: CommandObject, session: AsyncSession, user: User, lang, bot: Bot
-):
+    message: Message,
+    command: CommandObject,
+    session: AsyncSession,
+    user: User,
+    lang: Lang,
+    bot: Bot,
+) -> object:
     """Admin-only: refund a paid Stars payment (refundStarPayment) and shorten the subscription."""
     if not user.is_admin:
         return await reply(message, t("pay.admin.only", lang))
@@ -449,7 +484,7 @@ async def cmd_refund(
     if p is None:
         return await reply(message, t("pay.refund.refused", lang))
 
-    async def call(user_id: int, charge_id: str):
+    async def call(user_id: int, charge_id: str) -> object:
         return await bot.refund_star_payment(user_id=user_id, telegram_payment_charge_id=charge_id)
 
     try:
@@ -465,13 +500,16 @@ async def cmd_refund(
     owner = await session.get(User, p.user_id)
     if owner is not None:
         await _send(bot, owner.tg_id, t("pay.refund.user_notice", lang_of(owner.lang)))
+    return None
 
 
 # ---------------------------------------------------------------- P2P receipt + admin review
 
 
 @router.callback_query(F.data.startswith("pay:rc:"))
-async def cb_receipt(cb: CallbackQuery, session, user, lang, state: FSMContext):
+async def cb_receipt(
+    cb: CallbackQuery, session: AsyncSession, user: User, lang: Lang, state: FSMContext
+) -> object:
     pid_s = cb_data(cb).split(":")[2]
     pid = int(pid_s) if pid_s.isdigit() else 0
     p = await session.get(Payment, pid) if pid else None
@@ -487,6 +525,7 @@ async def cb_receipt(cb: CallbackQuery, session, user, lang, state: FSMContext):
     await state.update_data(payment_id=p.id)
     await cb.message.answer(decorate(t("pay.p2p.send_receipt", lang)))
     await cb.answer()
+    return None
 
 
 @router.message(Receipt.waiting, F.photo | (F.document & F.document.mime_type.startswith("image/")))
@@ -495,10 +534,10 @@ async def on_receipt(
     session: AsyncSession,
     settings: Settings,
     user: User,
-    lang,
+    lang: Lang,
     bot: Bot,
     state: FSMContext,
-):
+) -> object:
     pid = (await state.get_data()).get("payment_id")
     p = await session.get(Payment, pid) if pid else None
     if p is None:
@@ -550,10 +589,11 @@ async def on_receipt(
                 )
         except Exception:
             log.exception("could not forward receipt of payment %s to admin %s", p.id, admin_id)
+    return None
 
 
 @router.message(Receipt.waiting, ~F.text.startswith("/"))
-async def on_receipt_not_photo(message: Message, lang):
+async def on_receipt_not_photo(message: Message, lang: Lang) -> None:
     await reply(message, t("pay.p2p.need_photo", lang))
 
 
@@ -572,8 +612,14 @@ async def _finish_review(cb: CallbackQuery, label: str) -> None:
 
 @router.callback_query(F.data.startswith("pay:ok:") | F.data.startswith("pay:no:"))
 async def cb_review(
-    cb: CallbackQuery, session: AsyncSession, settings: Settings, bus, user: User, lang, bot: Bot
-):
+    cb: CallbackQuery,
+    session: AsyncSession,
+    settings: Settings,
+    bus: EventBus | None,
+    user: User,
+    lang: Lang,
+    bot: Bot,
+) -> object:
     if not user.is_admin:  # admins only — checked before anything is loaded
         return await cb.answer(t("pay.admin.only", lang), show_alert=True)
     _, action, pid_s = cb_data(cb).split(":")
@@ -599,13 +645,16 @@ async def cb_review(
         if owner is not None:
             await _send(bot, owner.tg_id, t("pay.p2p.rejected", lang_of(owner.lang)))
     await cb.answer()
+    return None
 
 
 # ---------------------------------------------------------------- Telegram Stars
 
 
 @router.pre_checkout_query()
-async def on_pre_checkout(q: PreCheckoutQuery, session: AsyncSession, user: User, lang):
+async def on_pre_checkout(
+    q: PreCheckoutQuery, session: AsyncSession, user: User, lang: Lang
+) -> object:
     reason = await stars.validate_pre_checkout(
         session, user, q.invoice_payload, q.currency, q.total_amount
     )
@@ -615,12 +664,19 @@ async def on_pre_checkout(q: PreCheckoutQuery, session: AsyncSession, user: User
         "pre_checkout refused: %s (payload=%s amount=%s)", reason, q.invoice_payload, q.total_amount
     )
     await q.answer(ok=False, error_message=t("pay.stars.rejected", lang))
+    return None
 
 
 @router.message(F.successful_payment)
 async def on_successful_payment(
-    message: Message, session: AsyncSession, settings: Settings, bus, user: User, lang, bot: Bot
-):
+    message: Message,
+    session: AsyncSession,
+    settings: Settings,
+    bus: EventBus | None,
+    user: User,
+    lang: Lang,
+    bot: Bot,
+) -> None:
     sp = message.successful_payment
     if sp is None:  # the F.successful_payment filter guarantees it
         return
@@ -660,20 +716,23 @@ async def on_successful_payment(
 
 
 @router.subscription()
-async def on_subscription_updated(update: BotSubscriptionUpdated, bot: Bot, **data):
+async def on_subscription_updated(update: BotSubscriptionUpdated, bot: Bot, **data: Any) -> object:
     """Bot API 10.2: the user cancelled / re-enabled / failed to renew a Stars subscription.
     The bot's outer middleware may not cover this observer, so fall back to the sessionmaker from setup_jobs."""
     session = data.get("session")
     if session is not None:
-        return await _on_subscription(session, bot, update)
+        await _on_subscription(session, bot, update)
+        return None
     maker = STATE.get("maker")
     if maker is None:
         return None
     async with session_scope(maker) as s:
-        return await _on_subscription(s, bot, update)
+        await _on_subscription(s, bot, update)
+        return None
+    return None
 
 
-async def _on_subscription(session: AsyncSession, bot: Bot, update: BotSubscriptionUpdated):
+async def _on_subscription(session: AsyncSession, bot: Bot, update: BotSubscriptionUpdated) -> None:
     p = await stars.record_subscription_state(session, update.invoice_payload, update.state)
     if p is None:
         return
@@ -689,11 +748,13 @@ async def _on_subscription(session: AsyncSession, bot: Bot, update: BotSubscript
 
 # ---------------------------------------------------------------- notifications and jobs
 
-STATE: dict = {}
-PENDING: set = set()  # background notify tasks (kept referenced)
+STATE: dict[str, Any] = {}
+PENDING: set[asyncio.Task[Any]] = set()  # background notify tasks (kept referenced)
 
 
-async def _send(bot: Bot, chat_id: int, text: str, markup=None) -> bool:
+async def _send(
+    bot: Bot, chat_id: int, text: str, markup: InlineKeyboardMarkup | None = None
+) -> bool:
     try:
         await bot.send_message(chat_id, decorate(text), reply_markup=markup)
         return True

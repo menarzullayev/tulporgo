@@ -6,6 +6,7 @@ never the dotless ı. Brand names, @usernames, /commands, URLs and Telegram HTML
 """
 
 import re
+from collections.abc import Iterator
 
 APOS = "'‘’ʻʼ`"  # ' ‘ ’ ʻ ʼ `
 KEEP_WORDS = ("TulporGo", "Telegram", "Mini App", "Click", "Payme", "Premium")
@@ -33,7 +34,7 @@ CYR_SINGLE = dict(zip("abdfghijklmnopqrstuvxyz", "абдфгҳижклмнопқ
 VOWELS = "aeiouAEIOUöÖ"
 
 
-def _split(text):
+def _split(text: str) -> Iterator[tuple[bool, str]]:
     """Yield (is_protected, chunk)."""
     pos = 0
     for m in PROTECT.finditer(text):
@@ -45,20 +46,21 @@ def _split(text):
         yield False, text[pos:]
 
 
-def _new(s):
+def _new(s: str) -> str:
     for rx, rep in NEW:
         s = rx.sub(rep, s)
     return s
 
 
-def _cyr(s):
-    out, i, n = [], 0, len(s)
+def _cyr(s: str) -> str:
+    out: list[str] = []
+    i, n = 0, len(s)
     while i < n:
         c, nxt = s[i], s[i + 1] if i + 1 < n else ""
         lo, up = c.lower(), c.isupper()
         prev = s[i - 1] if i else ""
 
-        def put(cyr, step):
+        def put(cyr: str, step: int) -> None:
             nonlocal i
             if up:
                 both_up = nxt.isupper() if step > 1 and nxt.isalpha() else False
@@ -98,16 +100,16 @@ def _cyr(s):
     return "".join(out)
 
 
-def _latn(s):
+def _latn(s: str) -> str:
     """Current Latin with the official signs: oʻ gʻ (U+02BB) and tutuq belgisi ʼ (U+02BC)."""
     s = re.sub(f"([oOgG]){A}", "\\1\u02bb", s)
     return re.sub(f"(?<=\\w)[{APOS.replace(chr(0x2BB), '')}]", "\u02bc", s)
 
 
-def convert(text, script):
+def convert(text: str, script: str) -> str:
     """script: 'uz_new', 'uz_latn' or 'uz_cyrl'. Protected tokens are copied unchanged."""
     f = {"uz_new": _new, "uz_latn": _latn, "uz_cyrl": _cyr}[script]
-    out = []
+    out: list[str] = []
     for prot, chunk in _split(text):
         if (
             not prot
@@ -121,7 +123,7 @@ def convert(text, script):
     return "".join(out)
 
 
-def leftovers(text, script):
+def leftovers(text: str, script: str) -> list[str]:
     """Characters that show a conversion was missed (for the review report)."""
     plain = "".join(c for p, c in _split(text) if not p)
     if script == "uz_new":

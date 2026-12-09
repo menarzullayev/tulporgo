@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import Settings
 from ..errors import Invalid
-from ..events import ReferralGranted
+from ..events import EventBus, ReferralGranted
 from ..models import Driver, ReferralBonus, User
 from . import billing
 
@@ -34,7 +34,7 @@ async def link(s: AsyncSession, user: User, code: str) -> User | None:
 
 
 async def grant_on_verification(
-    s: AsyncSession, driver: Driver, settings: Settings, bus=None
+    s: AsyncSession, driver: Driver, settings: Settings, bus: EventBus | None = None
 ) -> ReferralBonus | None:
     user = await s.get(User, driver.user_id)
     if not user or not user.referred_by_id:
