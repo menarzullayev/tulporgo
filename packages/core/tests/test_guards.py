@@ -1,13 +1,12 @@
 """Defensive guards added while making the core type-clean: they must refuse, not crash with AttributeError."""
 
 import pytest
+from core_factories import make_driver, make_user
 from tulporgo_core.infrastructure import feedback
 from tulporgo_core.infrastructure.models import Offer, Trip
 from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import OfferStatus, TripStatus
 from tulporgo_core.shared.errors import Conflict, NotFound
-
-from conftest import make_driver, make_user
 
 
 async def test_rate_trip_with_missing_driver_is_not_found(s):

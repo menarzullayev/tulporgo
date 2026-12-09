@@ -83,6 +83,7 @@ def test_every_error_code_the_api_can_return_has_a_text():
     ]  # moved to infrastructure in D1b
     sources = list((core / "services").glob("*.py"))
     sources += [core / "infrastructure" / f"{m}.py" for m in moved]
+    assert sources and all(f.exists() for f in sources), "the scan found no domain sources"
     sources += list((ROOT / "apps" / "api" / "tulporgo_api").rglob("*.py"))
     codes = {
         c for f in sources for c in code_re.findall(f.read_text(encoding="utf-8"))

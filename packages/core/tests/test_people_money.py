@@ -2,6 +2,7 @@ from datetime import timedelta
 
 import fakeredis.aioredis
 import pytest
+from core_factories import make_driver, make_user
 from tulporgo_core.infrastructure import billing, drivers, feedback, kpi, referral, users
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.events import (
@@ -15,8 +16,6 @@ from tulporgo_core.infrastructure.events import (
 from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import PaymentStatus, Plan, TripStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
-
-from conftest import make_driver, make_user
 
 
 async def test_phone_and_plate_normalization():

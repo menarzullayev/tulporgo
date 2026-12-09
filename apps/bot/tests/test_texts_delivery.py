@@ -61,6 +61,9 @@ def test_dynamic_keys_exist():
 
 def test_every_domain_error_code_has_a_bot_text():
     """The bot says something human for every stable code the core raises (payments codes belong to W4)."""
+    assert CORE_SOURCES and all(f.exists() for f in CORE_SOURCES), (
+        "the scan found no domain sources"
+    )
     codes = set()
     for f in CORE_SOURCES:
         if f.name != "billing.py":
