@@ -5,10 +5,11 @@ Events are collected during the request and published only after the DB commit, 
 """
 
 from datetime import UTC, datetime, timedelta, timezone
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
-from tulporgo_core.events import Event
+from tulporgo_core.events import Event, EventBus
 from tulporgo_core.models import Driver, Offer, Place, RideRequest, Trip, User
 from tulporgo_core.services import billing
 
@@ -24,7 +25,7 @@ class Outbox:
     async def publish(self, event: Event) -> None:
         self.events.append(event)
 
-    async def flush(self, bus) -> None:
+    async def flush(self, bus: EventBus) -> None:
         events, self.events = self.events, []
         for e in events:
             await bus.publish(e)
@@ -34,7 +35,7 @@ def get_outbox() -> Outbox:
     return Outbox()
 
 
-async def commit_and_publish(s: AsyncSession, out: Outbox, bus) -> None:
+async def commit_and_publish(s: AsyncSession, out: Outbox, bus: EventBus) -> None:
     await s.commit()
     await out.flush(bus)
 
@@ -70,7 +71,7 @@ def referral_link(settings: Settings, user: User) -> str | None:
     )
 
 
-def driver_card(d: Driver, settings: Settings) -> dict:
+def driver_card(d: Driver, settings: Settings) -> dict[str, Any]:
     plan = billing.effective_plan(d, settings)
     return {
         "id": d.id,
@@ -92,7 +93,7 @@ def driver_card(d: Driver, settings: Settings) -> dict:
     }
 
 
-def place_view(p: Place, parent_name: str | None = None) -> dict:
+def place_view(p: Place, parent_name: str | None = None) -> dict[str, Any]:
     return {
         "id": p.id,
         "name": p.name_uz,
@@ -104,7 +105,7 @@ def place_view(p: Place, parent_name: str | None = None) -> dict:
     }
 
 
-def request_view(r: RideRequest, offers_count: int = 0) -> dict:
+def request_view(r: RideRequest, offers_count: int = 0) -> dict[str, Any]:
     return {
         "id": r.id,
         "status": r.status,
@@ -123,7 +124,7 @@ def request_view(r: RideRequest, offers_count: int = 0) -> dict:
     }
 
 
-def offer_view(o: Offer) -> dict:
+def offer_view(o: Offer) -> dict[str, Any]:
     """What a passenger sees about an offer: price, car, rating (decision 6). No phone, no plate, no username."""
     d = o.driver
     return {
@@ -147,7 +148,7 @@ def offer_view(o: Offer) -> dict:
 
 def trip_view(
     t: Trip, r: RideRequest, driver: Driver, passenger: User, viewer: User, settings: Settings
-) -> dict:
+) -> dict[str, Any]:
     """A trip as seen by one of its two participants; contact details go to the counterparty only."""
     is_driver = driver.user_id == viewer.id
     other = passenger if is_driver else driver.user

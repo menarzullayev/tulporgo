@@ -17,12 +17,12 @@ from .common import to_local_iso
 router = APIRouter(prefix="/share", tags=["share"])
 
 
-@router.get("/{token}")
+@router.get("/{token}", response_model=None)
 async def shared_trip(
     response: Response,
     token: str = Path(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"),
     s: AsyncSession = Depends(get_session),
-):
+) -> object:
     t = await rides.trip_by_share_token(s, token)
     r = await rides.get_request(s, t.request_id)
     d = await s.get(Driver, t.driver_id)
@@ -39,3 +39,4 @@ async def shared_trip(
         "driver_first_name": d.user.first_name,
         "car": {"make": d.car_make, "color": d.car_color, "plate": d.car_plate},
     }
+    return None

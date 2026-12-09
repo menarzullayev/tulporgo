@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.formparsers import MultiPartParser
 from tulporgo_core.config import Settings
 from tulporgo_core.errors import DomainError, Forbidden, Invalid, NotFound
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Offer, Place, RideRequest, Trip, User
 from tulporgo_core.services import documents, drivers
 from tulporgo_core.services.referral import code_from_start
@@ -79,15 +80,15 @@ async def read_upload(
     return data, kind[0], kind[1]
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=None)
 async def register(
     body: DriverIn,
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     if body.phone:
         await set_phone(s, user, body.phone)
     if body.home_place_id is not None and await s.get(Place, body.home_place_id) is None:
@@ -110,7 +111,7 @@ async def register(
     return await me_view(s, user, settings)
 
 
-@router.post("/documents")
+@router.post("/documents", response_model=None)
 async def upload_documents(
     request: Request,
     license_file: UploadFile | None = File(default=None, alias="license"),
@@ -120,7 +121,7 @@ async def upload_documents(
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
     uploader: TelegramUploader = Depends(get_uploader),
-):
+) -> object:
     """Driving licence + vehicle registration (both required -> "Tasdiqlangan" badge after admin review), optional
     car photo. Each file is sent to the private storage chat (file ids are kept) and, when a documents key is
     configured, the licence and tech passport are also stored encrypted on our server (decision 57). Both copies or
@@ -165,8 +166,10 @@ async def upload_documents(
     return await me_view(s, user, settings)
 
 
-@router.get("/offers")
-async def driver_offers(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+@router.get("/offers", response_model=None)
+async def driver_offers(
+    user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
+) -> object:
     d = await drivers.get_driver(s, user)
     if d is None:
         raise Forbidden("not_a_driver")
@@ -207,3 +210,4 @@ async def driver_offers(user: User = Depends(current_user), s: AsyncSession = De
             for o, r in rows
         ]
     }
+    return None

@@ -1,5 +1,7 @@
 """Profile endpoints: GET/PATCH /api/me, GET /api/plans."""
 
+from typing import Any
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +23,7 @@ class MePatch(BaseModel):
     is_woman: bool | None = None
 
 
-async def me_view(s: AsyncSession, user: User, settings: Settings) -> dict:
+async def me_view(s: AsyncSession, user: User, settings: Settings) -> dict[str, Any]:
     d = await drivers.get_driver(s, user)
     if d:
         await ensure_referral_code(s, user)  # drivers always have a referral link (decision 52)
@@ -42,22 +44,22 @@ async def me_view(s: AsyncSession, user: User, settings: Settings) -> dict:
     }
 
 
-@router.get("/me")
+@router.get("/me", response_model=None)
 async def get_me(
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-):
+) -> object:
     return await me_view(s, user, settings)
 
 
-@router.patch("/me")
+@router.patch("/me", response_model=None)
 async def patch_me(
     body: MePatch,
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-):
+) -> object:
     if body.lang is not None:
         if body.lang not in {lg.value for lg in Lang}:
             raise Invalid("bad_lang")
@@ -67,8 +69,10 @@ async def patch_me(
     return await me_view(s, user, settings)
 
 
-@router.get("/plans")
-async def plans(_: User = Depends(current_user), settings: Settings = Depends(get_settings)):
+@router.get("/plans", response_model=None)
+async def plans(
+    _: User = Depends(current_user), settings: Settings = Depends(get_settings)
+) -> object:
     """Plan list from core billing (decision 10) so prices live in one place."""
     return {
         "free_period": billing.in_free_period(settings),
@@ -87,3 +91,4 @@ async def plans(_: User = Depends(current_user), settings: Settings = Depends(ge
             for p in billing.PLANS.values()
         ],
     }
+    return None

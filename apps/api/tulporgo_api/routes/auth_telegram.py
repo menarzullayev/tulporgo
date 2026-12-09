@@ -6,8 +6,9 @@ fragment (never sent to a server); the Mini App then sends `Authorization: tgweb
 """
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Annotated, Protocol
+from typing import Annotated, Protocol, cast
 from urllib.parse import unquote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -45,7 +46,7 @@ class LoginStore(Protocol):
 
 
 class InMemoryLoginStore:
-    def __init__(self, clock=time.monotonic) -> None:
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._items: dict[str, LoginAttempt] = {}
         self._clock = clock
 
@@ -67,13 +68,13 @@ class InMemoryLoginStore:
 def get_login_store(request: Request) -> LoginStore:
     if not hasattr(request.app.state, "login_store"):
         request.app.state.login_store = InMemoryLoginStore()
-    return request.app.state.login_store
+    return cast(LoginStore, request.app.state.login_store)  # set just above or by create_app()
 
 
 def get_oidc_client(request: Request) -> oidc.OidcClient:
     if not hasattr(request.app.state, "oidc_client"):
         request.app.state.oidc_client = oidc.OidcClient()
-    return request.app.state.oidc_client
+    return cast(oidc.OidcClient, request.app.state.oidc_client)  # set just above or by create_app()
 
 
 def client_id(settings: Settings) -> str:
@@ -151,6 +152,7 @@ async def login_config(settings: Settings = Depends(get_settings)) -> LoginConfi
     status_code=302,
     response_class=RedirectResponse,
     responses={302: {"description": "To Telegram"}},
+    response_model=None,
 )
 async def login_start(
     return_to: Annotated[str | None, Query(max_length=512)] = None,
@@ -176,6 +178,7 @@ async def login_start(
     status_code=302,
     response_class=RedirectResponse,
     responses={302: {"description": "To the app"}},
+    response_model=None,
 )
 async def login_callback(
     code: Annotated[str | None, Query(max_length=2048)] = None,

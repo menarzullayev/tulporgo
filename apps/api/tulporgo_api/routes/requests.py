@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
 from tulporgo_core.enums import OfferStatus, RequestSource
 from tulporgo_core.errors import Forbidden, NotFound
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Offer, Place, RideRequest, Trip, User
 from tulporgo_core.services import rides
 
@@ -54,15 +55,15 @@ async def _check_place(s: AsyncSession, place_id: int | None) -> None:
         raise NotFound("place_not_found")
 
 
-@router.post("/requests", status_code=201)
+@router.post("/requests", status_code=201, response_model=None)
 async def create_request(
     body: RequestIn,
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     await _check_place(s, body.from_place_id)
     await _check_place(s, body.to_place_id)
     r = await rides.create_request(
@@ -83,8 +84,10 @@ async def create_request(
     return request_view(r)
 
 
-@router.get("/requests/mine")
-async def my_requests(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+@router.get("/requests/mine", response_model=None)
+async def my_requests(
+    user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
+) -> object:
     rows = (
         (
             await s.execute(
@@ -113,24 +116,24 @@ async def my_requests(user: User = Depends(current_user), s: AsyncSession = Depe
     return {"items": [request_view(r, counts.get(r.id, 0)) for r in rows]}
 
 
-@router.post("/requests/{request_id}/cancel")
+@router.post("/requests/{request_id}/cancel", response_model=None)
 async def cancel_request(
     request_id: int,
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     r = await rides.get_request(s, request_id)
     await rides.cancel_request(s, user, r, out)
     await commit_and_publish(s, out, bus)
     return request_view(r)
 
 
-@router.get("/requests/{request_id}/offers")
+@router.get("/requests/{request_id}/offers", response_model=None)
 async def request_offers(
     request_id: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
-):
+) -> object:
     r = await rides.get_request(s, request_id)
     if r.passenger_id != user.id:
         raise Forbidden("not_your_request")
@@ -155,6 +158,7 @@ async def request_offers(
         "offers": [offer_view(o) for o in offers],
         "trip_id": trip_id,
     }
+    return None
 
 
 async def _offer(s: AsyncSession, offer_id: int) -> Offer:
@@ -164,30 +168,30 @@ async def _offer(s: AsyncSession, offer_id: int) -> Offer:
     return o
 
 
-@router.post("/offers/{offer_id}/accept")
+@router.post("/offers/{offer_id}/accept", response_model=None)
 async def accept_offer(
     offer_id: int,
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     o = await _offer(s, offer_id)
     t = await rides.accept_offer(s, user, o, out)
     await commit_and_publish(s, out, bus)
     return await trip_payload(s, t, user, settings)
 
 
-@router.post("/offers/{offer_id}/counter")
+@router.post("/offers/{offer_id}/counter", response_model=None)
 async def counter_offer(
     offer_id: int,
     body: CounterIn,
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     o = await _offer(s, offer_id)
     await rides.counter_offer(s, user, o, body.price, out)
     await commit_and_publish(s, out, bus)
