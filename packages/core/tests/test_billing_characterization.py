@@ -10,6 +10,7 @@ import pytest
 from core_factories import make_driver, make_user
 from tulporgo_core.infrastructure import billing
 from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.events import InMemoryBus, PaymentConfirmed
 from tulporgo_core.infrastructure.models import Payment
 from tulporgo_core.shared.enums import PaymentStatus, Plan
@@ -97,6 +98,7 @@ def test_extend_starts_from_now_when_expired_and_stacks_when_active():
 async def test_mark_paid_sets_plan_extends_30_days_per_month_and_publishes(s, settings):
     user = await make_user(s)
     driver = await make_driver(s, settings)
+    driver.subscription_until = None  # a new subscription: no trial left over from registration
     payment = await billing.create_payment(s, user, "p2p", Plan.PRO, months=3)
     bus = InMemoryBus()
 
@@ -105,8 +107,25 @@ async def test_mark_paid_sets_plan_extends_30_days_per_month_and_publishes(s, se
     assert paid.status == PaymentStatus.PAID
     assert paid.paid_at is not None
     assert driver.plan == Plan.PRO
-    assert driver.subscription_until is not None
+    # a new subscription starts at the confirmation time: exactly 3 months = 90 days
+    assert abs((driver.subscription_until - paid.paid_at) - timedelta(days=90)) < timedelta(
+        seconds=5
+    )
     assert [e.payment_id for e in bus.published if isinstance(e, PaymentConfirmed)] == [payment.id]
+
+
+async def test_a_paid_three_month_plan_stacks_90_days_on_an_active_subscription(s, settings):
+    user = await make_user(s)
+    driver = await make_driver(s, settings)
+    driver.subscription_until = utcnow() + timedelta(days=10)
+    before = driver.subscription_until
+    payment = await billing.create_payment(s, user, "p2p", Plan.PRO, months=3)
+
+    await billing.mark_paid(s, payment, driver)
+
+    assert driver.subscription_until - before == timedelta(
+        days=90
+    )  # exact, on top of the remaining 10 days
 
 
 async def test_a_second_confirmation_of_the_same_payment_changes_nothing(s, settings):
