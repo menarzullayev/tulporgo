@@ -9,7 +9,7 @@ from ..config import Settings
 from ..db import utcnow
 from ..enums import DriverStatus
 from ..errors import Conflict, Forbidden, Invalid
-from ..events import DriverRegistered, DriverVerified
+from ..events import DriverRegistered, DriverVerified, EventBus
 from ..models import Driver, User
 from . import billing, referral
 from .users import ensure_referral_code
@@ -42,7 +42,7 @@ async def register_driver(
     car_photo_file_id: str | None = None,
     home_place_id: int | None = None,
     referral_code: str | None = None,
-    bus=None,
+    bus: EventBus | None = None,
 ) -> Driver:
     if user.is_blocked:
         raise Forbidden("blocked")
@@ -87,7 +87,7 @@ async def submit_documents(
 
 
 async def verify(
-    s: AsyncSession, admin: User, driver: Driver, settings: Settings, bus=None
+    s: AsyncSession, admin: User, driver: Driver, settings: Settings, bus: EventBus | None = None
 ) -> Driver:
     if not admin.is_admin:
         raise Forbidden("admin_only")

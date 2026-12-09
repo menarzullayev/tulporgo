@@ -10,9 +10,18 @@ import logging
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, fields
+from typing import Protocol
+
+from redis.asyncio import Redis
 
 log = logging.getLogger(__name__)
 CHANNEL = "tulporgo.events"
+
+
+class EventBus(Protocol):
+    """Anything that receives domain events: InMemoryBus, RedisBus, an API request's outbox."""
+
+    async def publish(self, event: Event) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -138,7 +147,7 @@ class InMemoryBus:
 class RedisBus(InMemoryBus):
     """Publishes to Redis; `listen()` dispatches events from other processes to local handlers."""
 
-    def __init__(self, redis) -> None:
+    def __init__(self, redis: Redis) -> None:
         super().__init__()
         self.redis = redis
 

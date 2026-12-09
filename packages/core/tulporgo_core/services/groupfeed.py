@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta, timezone
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -79,7 +80,10 @@ def _on_corridor(
 
 
 def route_matches(
-    routes: list, det: Detection, area_of: AreaOf, corridors: Sequence[Sequence[int]] = ()
+    routes: list[dict[str, Any]],
+    det: Detection,
+    area_of: AreaOf,
+    corridors: Sequence[Sequence[int]] = (),
 ) -> bool:
     if not routes:
         return True

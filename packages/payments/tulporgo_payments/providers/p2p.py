@@ -4,9 +4,12 @@ Flow: driver sees the card + exact amount + unique reference -> uploads the rece
 AWAITING_REVIEW) -> an admin approves (-> PAID via billing.mark_paid) or rejects (-> FAILED).
 """
 
+from typing import Any
+
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.enums import PaymentStatus
 from tulporgo_core.errors import Conflict, Forbidden, Invalid
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Payment, User
 
 from .. import service
@@ -24,7 +27,9 @@ class P2PProvider(GatewayProvider):
     def configured(self) -> bool:
         return bool(self.settings.p2p_card_number.strip())
 
-    async def start(self, payment: Payment, *, recurring: bool = False, **texts: str) -> dict:
+    async def start(
+        self, payment: Payment, *, recurring: bool = False, **texts: str
+    ) -> dict[str, Any]:
         return {
             "type": "p2p",
             "card": self.settings.p2p_card_number,
@@ -35,7 +40,7 @@ class P2PProvider(GatewayProvider):
             "payment_id": payment.id,
         }
 
-    async def verify(self, payload: dict) -> bool:
+    async def verify(self, payload: dict[str, Any]) -> bool:
         """A receipt submission is acceptable when it names a payment and carries a file id."""
         return bool(payload.get("payment_id")) and bool(str(payload.get("file_id") or "").strip())
 
@@ -56,7 +61,9 @@ async def attach_receipt(s: AsyncSession, user: User, payment: Payment, file_id:
     return payment
 
 
-async def approve(s: AsyncSession, admin: User, payment: Payment, bus=None) -> tuple[Payment, bool]:
+async def approve(
+    s: AsyncSession, admin: User, payment: Payment, bus: EventBus | None = None
+) -> tuple[Payment, bool]:
     """Returns (payment, changed). Only admins; a second approval is a no-op (changed=False)."""
     if not admin.is_admin:
         raise Forbidden("admin_only")

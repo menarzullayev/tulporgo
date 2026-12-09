@@ -1,7 +1,9 @@
 """KPIs (decision 53) and the weekly report text for the owner."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,7 +39,7 @@ class Kpi:
 async def compute(s: AsyncSession, now: datetime | None = None) -> Kpi:
     now = now or utcnow()
     week = now - timedelta(days=7)
-    scalar = lambda q: s.scalar(q)
+    scalar: Callable[[Any], Awaitable[Any]] = lambda q: s.scalar(q)
     v = {
         "drivers": await scalar(select(func.count(Driver.id))) or 0,
         "userbot_drivers": await scalar(

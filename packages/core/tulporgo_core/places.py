@@ -4,6 +4,7 @@ CSV seeding. Data files live in tulporgo_core/data (see data/SOURCES.md)."""
 import csv
 import difflib
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -113,7 +114,7 @@ class PlaceIndex:
         rows = (await session.execute(select(Place))).scalars().all()
         return cls([ref_of(p) for p in rows])
 
-    def _rank(self, r: PlaceRef) -> tuple:
+    def _rank(self, r: PlaceRef) -> tuple[int, int, str]:
         order: list[str] = [
             PlaceKind.CITY,
             PlaceKind.DISTRICT,
@@ -179,13 +180,20 @@ async def seed(session: AsyncSession, data_dir: Path = DATA) -> int:
         (p.kind, key(p.name_uz), p.parent_id): p
         for p in (await session.execute(select(Place))).scalars()
     }
-    loose_keys: dict[tuple, list[tuple]] = {}
+    loose_keys: dict[tuple[str, str, int | None], list[tuple[str, str, int | None]]] = {}
     for ek in existing:
         loose_keys.setdefault((ek[0], loose(ek[1]), ek[2]), []).append(ek)
-    seen: set[tuple] = set()  # keys used by this run
+    seen: set[tuple[str, str, int | None]] = set()  # keys used by this run
     created = 0
 
-    async def upsert(kind, name, parent_id=None, code=None, aliases=(), popularity=0):
+    async def upsert(
+        kind: PlaceKind,
+        name: str,
+        parent_id: int | None = None,
+        code: str | None = None,
+        aliases: Sequence[str] = (),
+        popularity: int = 0,
+    ) -> Place:
         nonlocal created
         k = (kind, key(name), parent_id)
         if k not in existing:  # restored o' (Kurgon -> Qo'rg'on): the same place, renamed

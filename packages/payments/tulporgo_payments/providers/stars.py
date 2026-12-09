@@ -15,9 +15,11 @@ from typing import Any
 import aiohttp
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.config import Settings
 from tulporgo_core.db import utcnow
-from tulporgo_core.enums import PaymentStatus
+from tulporgo_core.enums import PaymentStatus, Plan
 from tulporgo_core.errors import Conflict, Forbidden, Invalid
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Payment, User
 from tulporgo_core.services import billing
 
@@ -43,7 +45,7 @@ def parse_payload(payload: str | None) -> int | None:
 def http_tg_call(token: str) -> TgCall:
     """Raw Bot API call over HTTP (used by the API process, which has no aiogram Bot)."""
 
-    async def call(method: str, params: dict) -> Any:
+    async def call(method: str, params: dict[str, Any]) -> Any:
         timeout = aiohttp.ClientTimeout(total=None, connect=15, sock_read=15)
         try:
             async with (
@@ -76,11 +78,11 @@ class StarsProvider(GatewayProvider):
         description: str = "Subscription",
         label: str = "Subscription",
         recurring: bool = False,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Parameters shared by sendInvoice / createInvoiceLink. The amount is the stored Payment amount."""
         if payment.currency != "XTR":
             raise Invalid("not_stars_payment")
-        params: dict = {
+        params: dict[str, Any] = {
             "title": title,
             "description": description,
             "payload": make_payload(payment),
@@ -96,7 +98,9 @@ class StarsProvider(GatewayProvider):
             params["subscription_period"] = SUBSCRIPTION_PERIOD
         return params
 
-    async def start(self, payment: Payment, *, recurring: bool = False, **texts: str) -> dict:
+    async def start(
+        self, payment: Payment, *, recurring: bool = False, **texts: str
+    ) -> dict[str, Any]:
         params = self.invoice_params(payment, recurring=recurring, **texts)
         link = None
         if self.tg_call is not None:
@@ -110,7 +114,7 @@ class StarsProvider(GatewayProvider):
             "payment_id": payment.id,
         }
 
-    async def verify(self, payload: dict) -> bool:
+    async def verify(self, payload: dict[str, Any]) -> bool:
         """Structural check of a pre_checkout / successful_payment payload (DB checks live in the functions below)."""
         return (
             payload.get("currency") == "XTR"
@@ -118,7 +122,7 @@ class StarsProvider(GatewayProvider):
         )
 
 
-def expected_amount(plan, months: int, settings) -> int:
+def expected_amount(plan: Plan, months: int, settings: Settings) -> int:
     """Stars the plan costs (decision-10 price converted at settings.stars_rate_uzs)."""
     return billing.stars_amount(billing.price_of(plan, months), settings)
 
@@ -159,7 +163,7 @@ async def process_successful_payment(
     is_recurring: bool = False,
     is_first_recurring: bool = False,
     expires_at: int | None = None,
-    bus=None,
+    bus: EventBus | None = None,
 ) -> tuple[Payment, bool]:
     """Returns (payment, newly_paid). Replays of the same charge are no-ops; amount/user mismatches raise."""
     pid = parse_payload(invoice_payload)

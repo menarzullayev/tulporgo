@@ -12,7 +12,7 @@ from tulporgo_core.config import Settings
 from tulporgo_core.models import Payment
 from tulporgo_core.services.billing import PaymentProvider
 
-TgCall = Callable[[str, dict], Awaitable[Any]]
+TgCall = Callable[[str, dict[str, Any]], Awaitable[Any]]
 
 
 class GatewayProvider(PaymentProvider):
@@ -28,11 +28,13 @@ class GatewayProvider(PaymentProvider):
         """True when every credential this provider needs is present (otherwise it is hidden from the UI)."""
 
     @abstractmethod
-    async def start(self, payment: Payment, *, recurring: bool = False, **texts: str) -> dict:
+    async def start(
+        self, payment: Payment, *, recurring: bool = False, **texts: str
+    ) -> dict[str, Any]:
         """What the bot / Mini App shows the user: always a dict with a `type` key.
 
         `recurring` and `texts` (invoice captions) are meaningful for Stars only; other gateways ignore them."""
 
     @abstractmethod
-    async def verify(self, payload: dict) -> bool:
+    async def verify(self, payload: dict[str, Any]) -> bool:
         """Authenticity check of an inbound callback (signature / auth). Never raises; False = reject."""

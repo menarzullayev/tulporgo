@@ -34,7 +34,7 @@ def lang_of(code: str | None) -> Lang:
     return {"ru": Lang.RU, "en": Lang.EN, "uz": Lang.UZ_NEW}.get((code or "")[:2], DEFAULT)
 
 
-def t(key: str, lang: str | Lang | None = None, **kw) -> str:
+def t(key: str, lang: str | Lang | None = None, **kw: object) -> str:
     entry = catalog().get(key)
     if entry is None:
         return key  # visible in UI and caught by tests, never a crash

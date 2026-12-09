@@ -20,7 +20,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -100,7 +100,7 @@ def decrypt_file(src: Path, dst: Path, key: bytes) -> None:
 
 class S3Like(Protocol):
     def upload_file(self, Filename: str, Bucket: str, Key: str) -> None: ...
-    def list_objects_v2(self, **kw: Any) -> dict: ...
+    def list_objects_v2(self, **kw: Any) -> dict[str, Any]: ...
     def delete_object(self, **kw: Any) -> Any: ...
 
 
@@ -138,12 +138,16 @@ class R2Config:
 def r2_client(cfg: R2Config) -> S3Like:
     import boto3
 
-    return boto3.client(
-        "s3",
-        endpoint_url=cfg.endpoint,
-        aws_access_key_id=cfg.access_key_id,
-        aws_secret_access_key=cfg.secret_access_key,
-        region_name="auto",
+    # boto3 ships no stubs here; S3Like is the contract every caller relies on
+    return cast(
+        S3Like,
+        boto3.client(
+            "s3",
+            endpoint_url=cfg.endpoint,
+            aws_access_key_id=cfg.access_key_id,
+            aws_secret_access_key=cfg.secret_access_key,
+            region_name="auto",
+        ),
     )
 
 
@@ -156,9 +160,12 @@ def prune_remote(client: S3Like, cfg: R2Config) -> list[str]:
     return gone
 
 
-def _state(state_dir: Path) -> dict:
+def _state(state_dir: Path) -> dict[str, Any]:
     try:
-        return json.loads((state_dir / STATE_FILE).read_text(encoding="utf-8"))
+        # json.loads returns Any; the state file is written by this module as a JSON object
+        return cast(
+            dict[str, Any], json.loads((state_dir / STATE_FILE).read_text(encoding="utf-8"))
+        )
     except OSError, ValueError:
         return {"uploaded": []}
 

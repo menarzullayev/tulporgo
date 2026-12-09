@@ -11,6 +11,7 @@ Both requests are POSTs from Click carrying `sign_string` = MD5 over
 import hashlib
 import hmac
 from decimal import Decimal, InvalidOperation
+from typing import Any
 from urllib.parse import urlencode
 
 from sqlalchemy import select
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
 from tulporgo_core.enums import PaymentStatus
 from tulporgo_core.errors import Conflict
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Payment
 
 from .. import service
@@ -60,7 +62,7 @@ PREPARE_FIELDS = (
 COMPLETE_FIELDS = PREPARE_FIELDS + ("merchant_prepare_id",)
 
 
-def sign_string(params: dict, secret: str, *, complete: bool) -> str:
+def sign_string(params: dict[str, Any], secret: str, *, complete: bool) -> str:
     parts = [params["click_trans_id"], params["service_id"], secret, params["merchant_trans_id"]]
     if complete:
         parts.append(params["merchant_prepare_id"])
@@ -68,7 +70,7 @@ def sign_string(params: dict, secret: str, *, complete: bool) -> str:
     return hashlib.md5("".join(str(p) for p in parts).encode()).hexdigest()
 
 
-def check_sign(params: dict, secret: str, *, complete: bool) -> bool:
+def check_sign(params: dict[str, Any], secret: str, *, complete: bool) -> bool:
     try:
         expected = sign_string(params, secret, complete=complete)
     except KeyError:
@@ -96,7 +98,9 @@ class ClickProvider(GatewayProvider):
         s = self.settings
         return bool(s.click_service_id and s.click_merchant_id and s.click_secret_key)
 
-    async def start(self, payment: Payment, *, recurring: bool = False, **texts: str) -> dict:
+    async def start(
+        self, payment: Payment, *, recurring: bool = False, **texts: str
+    ) -> dict[str, Any]:
         return {
             "type": "url",
             "url": build_pay_url(self.settings, payment),
@@ -105,12 +109,12 @@ class ClickProvider(GatewayProvider):
             "payment_id": payment.id,
         }
 
-    async def verify(self, payload: dict) -> bool:
+    async def verify(self, payload: dict[str, Any]) -> bool:
         complete = str(payload.get("action")) == "1"
         return check_sign(payload, self.settings.click_secret_key, complete=complete)
 
 
-def reply(params: dict, code: int, **extra) -> dict:
+def reply(params: dict[str, Any], code: int, **extra: Any) -> dict[str, Any]:
     out = {
         "click_trans_id": params.get("click_trans_id"),
         "merchant_trans_id": params.get("merchant_trans_id"),
@@ -139,7 +143,9 @@ async def _find(s: AsyncSession, merchant_trans_id: str) -> Payment | None:
     return p if p is not None and p.provider == "click" else None
 
 
-async def handle(s: AsyncSession, settings: Settings, params: dict, bus=None) -> dict:
+async def handle(
+    s: AsyncSession, settings: Settings, params: dict[str, Any], bus: EventBus | None = None
+) -> dict[str, Any]:
     """Entry point for both endpoints; `action` selects Prepare (0) or Complete (1)."""
     params = {k: ("" if v is None else str(v)) for k, v in params.items()}
     action = params.get("action")
@@ -157,7 +163,9 @@ async def handle(s: AsyncSession, settings: Settings, params: dict, bus=None) ->
     return await (_complete if complete else _prepare)(s, settings, params, bus)
 
 
-async def _prepare(s: AsyncSession, settings: Settings, params: dict, bus) -> dict:
+async def _prepare(
+    s: AsyncSession, settings: Settings, params: dict[str, Any], bus: EventBus | None
+) -> dict[str, Any]:
     p = await _find(s, params["merchant_trans_id"])
     if p is None:
         return reply(params, USER_NOT_FOUND)
@@ -182,7 +190,9 @@ async def _prepare(s: AsyncSession, settings: Settings, params: dict, bus) -> di
     return reply(params, OK, merchant_prepare_id=p.id)
 
 
-async def _complete(s: AsyncSession, settings: Settings, params: dict, bus) -> dict:
+async def _complete(
+    s: AsyncSession, settings: Settings, params: dict[str, Any], bus: EventBus | None
+) -> dict[str, Any]:
     p = await _find(s, params["merchant_trans_id"])
     if p is None:
         return reply(params, USER_NOT_FOUND)

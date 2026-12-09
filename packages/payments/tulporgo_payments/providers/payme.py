@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
 from tulporgo_core.enums import PaymentStatus
 from tulporgo_core.errors import Conflict
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Payment
 
 from .. import service
@@ -105,7 +106,9 @@ class PaymeProvider(GatewayProvider):
     def configured(self) -> bool:
         return bool(self.settings.payme_merchant_id and self.settings.payme_key)
 
-    async def start(self, payment: Payment, *, recurring: bool = False, **texts: str) -> dict:
+    async def start(
+        self, payment: Payment, *, recurring: bool = False, **texts: str
+    ) -> dict[str, Any]:
         return {
             "type": "url",
             "url": build_checkout_url(self.settings, payment),
@@ -115,7 +118,7 @@ class PaymeProvider(GatewayProvider):
             "payment_id": payment.id,
         }
 
-    async def verify(self, payload: dict) -> bool:
+    async def verify(self, payload: dict[str, Any]) -> bool:
         return check_auth(payload.get("authorization"), self.settings.payme_key)
 
 
@@ -123,15 +126,15 @@ def _now_ms() -> int:
     return int(time.time() * 1000)
 
 
-def _pm(p: Payment) -> dict:
+def _pm(p: Payment) -> dict[str, Any]:
     return (p.payload or {}).get("payme") or {}
 
 
-def _save(p: Payment, pm: dict) -> None:
+def _save(p: Payment, pm: dict[str, Any]) -> None:
     p.payload = {**(p.payload or {}), "payme": pm}
 
 
-def _tx_view(p: Payment) -> dict:
+def _tx_view(p: Payment) -> dict[str, Any]:
     pm = _pm(p)
     return {
         "create_time": pm.get("create_time", 0),
@@ -143,7 +146,7 @@ def _tx_view(p: Payment) -> dict:
     }
 
 
-async def _order(s: AsyncSession, params: dict) -> Payment:
+async def _order(s: AsyncSession, params: dict[str, Any]) -> Payment:
     account = params.get("account")
     raw = str((account.get(ACCOUNT_FIELD) if isinstance(account, dict) else None) or "")
     if not raw.isdigit():
@@ -156,7 +159,7 @@ async def _order(s: AsyncSession, params: dict) -> Payment:
     return p
 
 
-def _check_order(p: Payment, params: dict) -> None:
+def _check_order(p: Payment, params: dict[str, Any]) -> None:
     amount = params.get("amount")
     if not isinstance(amount, int) or isinstance(amount, bool) or amount != p.amount * 100:
         raise PaymeError(-31001, "amount")
@@ -164,7 +167,7 @@ def _check_order(p: Payment, params: dict) -> None:
         raise PaymeError(-31099, ACCOUNT_FIELD)
 
 
-async def _tx(s: AsyncSession, params: dict) -> Payment:
+async def _tx(s: AsyncSession, params: dict[str, Any]) -> Payment:
     tid = params.get("id")
     if not isinstance(tid, str) or not tid:
         raise PaymeError(-32600)
@@ -189,12 +192,16 @@ def _expire_if_stale(p: Payment, now_ms: int) -> bool:
     return False
 
 
-async def check_perform(s, settings, params, bus, now_ms):
+async def check_perform(
+    s: AsyncSession, settings: Settings, params: dict[str, Any], bus: EventBus | None, now_ms: int
+) -> dict[str, Any]:
     _check_order(await _order(s, params), params)
     return {"allow": True}
 
 
-async def create_transaction(s, settings, params, bus, now_ms):
+async def create_transaction(
+    s: AsyncSession, settings: Settings, params: dict[str, Any], bus: EventBus | None, now_ms: int
+) -> dict[str, Any]:
     tid, ptime = params.get("id"), params.get("time")
     if not isinstance(tid, str) or not tid or not isinstance(ptime, int):
         raise PaymeError(-32600)
@@ -219,7 +226,9 @@ async def create_transaction(s, settings, params, bus, now_ms):
     return {"create_time": now_ms, "transaction": str(p.id), "state": CREATED}
 
 
-async def perform_transaction(s, settings, params, bus, now_ms):
+async def perform_transaction(
+    s: AsyncSession, settings: Settings, params: dict[str, Any], bus: EventBus | None, now_ms: int
+) -> dict[str, Any]:
     p = await _tx(s, params)
     pm = _pm(p)
     if pm["state"] == PERFORMED:
@@ -234,7 +243,9 @@ async def perform_transaction(s, settings, params, bus, now_ms):
     return {"transaction": str(p.id), "perform_time": now_ms, "state": PERFORMED}
 
 
-async def cancel_transaction(s, settings, params, bus, now_ms):
+async def cancel_transaction(
+    s: AsyncSession, settings: Settings, params: dict[str, Any], bus: EventBus | None, now_ms: int
+) -> dict[str, Any]:
     p = await _tx(s, params)
     pm = _pm(p)
     reason = params.get("reason")
@@ -249,11 +260,15 @@ async def cancel_transaction(s, settings, params, bus, now_ms):
     return {"transaction": str(p.id), "cancel_time": now_ms, "state": CANCELLED_AFTER}
 
 
-async def check_transaction(s, settings, params, bus, now_ms):
+async def check_transaction(
+    s: AsyncSession, settings: Settings, params: dict[str, Any], bus: EventBus | None, now_ms: int
+) -> dict[str, Any]:
     return _tx_view(await _tx(s, params))
 
 
-async def get_statement(s, settings, params, bus, now_ms):
+async def get_statement(
+    s: AsyncSession, settings: Settings, params: dict[str, Any], bus: EventBus | None, now_ms: int
+) -> dict[str, Any]:
     lo, hi = params.get("from"), params.get("to")
     if not isinstance(lo, int) or not isinstance(hi, int):
         raise PaymeError(-32600)
@@ -294,8 +309,8 @@ METHODS = {
 }
 
 
-def _error(code: int, rpc_id: Any, data: Any = None) -> dict:
-    err: dict = {"code": code, "message": MESSAGES.get(code, MESSAGES[-31008])}
+def _error(code: int, rpc_id: Any, data: Any = None) -> dict[str, Any]:
+    err: dict[str, Any] = {"code": code, "message": MESSAGES.get(code, MESSAGES[-31008])}
     if data is not None:
         err["data"] = data
     return {"jsonrpc": "2.0", "error": err, "id": rpc_id}
@@ -304,11 +319,11 @@ def _error(code: int, rpc_id: Any, data: Any = None) -> dict:
 async def handle(
     s: AsyncSession,
     settings: Settings,
-    body: bytes | str | dict,
+    body: bytes | str | dict[str, Any],
     authorization: str | None,
-    bus=None,
+    bus: EventBus | None = None,
     now_ms: int | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Process one JSON-RPC call. Always returns a JSON-RPC envelope (HTTP 200), errors included."""
     rpc_id = None
     try:
