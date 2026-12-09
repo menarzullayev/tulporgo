@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
 
+from tulporgo.observability.context_telethon import log_context
+
 from .config import APP_VERSION, DEVICE_MODEL, TelegramApiSettings
 from .errors import NotConfigured
 
@@ -155,6 +157,7 @@ class TelethonClient:
         extra requests), does not mark anything as read and never answers."""
         from telethon import events
 
+        @log_context
         async def _on(event) -> None:
             if event.is_private or not event.raw_text or event.out:
                 return
@@ -177,6 +180,7 @@ class TelethonClient:
         """Deletions from the same update stream; no extra requests."""
         from telethon import events
 
+        @log_context
         async def _on(event) -> None:
             if event.deleted_ids:
                 await handler(GroupDeletion(event.chat_id, tuple(event.deleted_ids)))

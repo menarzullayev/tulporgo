@@ -17,6 +17,8 @@ from tulporgo_core.config import Settings, get_settings
 from tulporgo_core.db import make_engine, make_sessionmaker
 from tulporgo_core.events import InMemoryBus, PaymentConfirmed, RedisBus, UserbotStopped
 
+from tulporgo.observability.logging import configure_logging
+
 from .client import ClientFactory, make_telethon_factory
 from .config import TICK_SECONDS
 from .notifier import BotNotifier, Notifier
@@ -98,7 +100,7 @@ def build_worker(
 
 
 async def run() -> None:
-    logging.basicConfig(level=logging.INFO)
+    configure_logging("INFO")
     settings = get_settings()
     maker = make_sessionmaker(make_engine(settings.database_url))
     bus: InMemoryBus  # RedisBus is a subclass
