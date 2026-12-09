@@ -27,13 +27,14 @@ class ErrorMiddleware(BaseMiddleware):
             return await handler(event, data)
         except DomainError as e:
             log.info("refused: %s", e.code)
-            await self._report(event, data, lambda t: err_text(e.code, t))
+            code = e.code
+            await self._report(event, data, lambda t: err_text(code, t))
         except TelegramBadRequest as e:
             if "not modified" in str(e).lower():  # same card pressed twice: nothing to do
                 return None
             log.exception("telegram rejected a request")
             await self._report(event, data, lambda t: t("common.error"))
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("unhandled error in a handler")
             await self._report(event, data, lambda t: t("common.error"))
         return None

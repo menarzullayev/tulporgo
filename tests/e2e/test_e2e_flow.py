@@ -20,7 +20,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "apps" / "bot" / "tests"))  # the bot's fake-Telegram harness
 
-from bot_harness import Env, no_waiting, offer_by_ui, tx  # noqa: E402,F401  (no_waiting is an autouse fixture)
+from bot_harness import Env, offer_by_ui  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from tulporgo_api.main import create_app  # noqa: E402
 from tulporgo_bot.main import start_optional_jobs  # noqa: E402
