@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME
 from sqlalchemy.dialects.mysql import LONGBLOB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -31,9 +32,13 @@ from .enums import (
     UserbotStatus,
 )
 
+# One datetime type for every model column: microseconds on MySQL too (DATETIME(6)); PostgreSQL and
+# SQLite keep their plain DATETIME. Migration 0006 brings existing MySQL columns in line (0008.43).
+UTC_DATETIME = DateTime().with_variant(MYSQL_DATETIME(fsp=6), "mysql")
+
 
 def _now_col() -> Mapped[datetime]:
-    return mapped_column(DateTime, default=utcnow, nullable=False)
+    return mapped_column(UTC_DATETIME, default=utcnow, nullable=False)
 
 
 class User(Base):
@@ -52,7 +57,7 @@ class User(Base):
     referral_code: Mapped[str | None] = mapped_column(String(16), unique=True)
     referred_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = _now_col()
-    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_seen_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME)
 
     driver: Mapped[Driver | None] = relationship(
         back_populates="user", uselist=False, foreign_keys="Driver.user_id"
@@ -90,13 +95,13 @@ class Driver(Base):
     )  # optional docs → verified badge (12)
     techpass_file_id: Mapped[str | None] = mapped_column(String(256))
     verified: Mapped[bool] = mapped_column(Boolean, default=False)
-    verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    verified_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME)
     verified_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     home_place_id: Mapped[int | None] = mapped_column(ForeignKey("places.id"))
     rating_sum: Mapped[int] = mapped_column(Integer, default=0)
     rating_count: Mapped[int] = mapped_column(Integer, default=0)
     plan: Mapped[str | None] = mapped_column(String(16))
-    subscription_until: Mapped[datetime | None] = mapped_column(DateTime)
+    subscription_until: Mapped[datetime | None] = mapped_column(UTC_DATETIME)
     ambassador: Mapped[bool] = mapped_column(Boolean, default=False)  # "Elchi" tag (decision 52)
     delivery_chat_id: Mapped[int | None] = mapped_column(
         BigInteger
@@ -133,7 +138,7 @@ class DriverDocument(Base):
     created_at: Mapped[datetime] = _now_col()
     # set when an admin rejects the documents (decision 63): the row is purged once this moment has passed;
     # a new upload clears it
-    delete_after: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    delete_after: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True, index=True)
 
 
 class RideRequest(Base):
@@ -145,7 +150,7 @@ class RideRequest(Base):
     from_text: Mapped[str] = mapped_column(String(128))
     to_text: Mapped[str] = mapped_column(String(128))
     depart_at: Mapped[datetime | None] = mapped_column(
-        DateTime
+        UTC_DATETIME
     )  # None = "hozir" / as soon as possible
     seats: Mapped[int] = mapped_column(Integer, default=1)
     women_only: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -154,7 +159,7 @@ class RideRequest(Base):
     status: Mapped[str] = mapped_column(String(16), default=RequestStatus.OPEN, index=True)
     source: Mapped[str] = mapped_column(String(16), default=RequestSource.BUTTONS)
     created_at: Mapped[datetime] = _now_col()
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    expires_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME)
 
     offers: Mapped[list[Offer]] = relationship(back_populates="request")
 
@@ -170,7 +175,7 @@ class Offer(Base):
     message: Mapped[str | None] = mapped_column(String(256))
     status: Mapped[str] = mapped_column(String(16), default=OfferStatus.SENT)
     created_at: Mapped[datetime] = _now_col()
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=utcnow, onupdate=utcnow)
 
     request: Mapped[RideRequest] = relationship(back_populates="offers")
     driver: Mapped[Driver] = relationship(lazy="selectin")
@@ -191,8 +196,8 @@ class Trip(Base):
         String(32), unique=True
     )  # "share the trip" link (decision 13)
     created_at: Mapped[datetime] = _now_col()
-    started_at: Mapped[datetime | None] = mapped_column(DateTime)
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    started_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME)
+    completed_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME)
     cancelled_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     # message_thread_id of this trip's topic in each party's private chat with the bot (Bot API 9.3; optional feature)
     passenger_topic_id: Mapped[int | None] = mapped_column(BigInteger)
@@ -239,7 +244,7 @@ class Payment(Base):
     receipt_file_id: Mapped[str | None] = mapped_column(String(256))  # P2P screenshot
     reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = _now_col()
-    paid_at: Mapped[datetime | None] = mapped_column(DateTime)
+    paid_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME)
 
 
 class ReferralBonus(Base):
@@ -262,7 +267,9 @@ class UserbotAccount(Base):
     )  # Fernet token, never plain (decision 8)
     tg_user_id: Mapped[int | None] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(16), default=UserbotStatus.NEEDS_LOGIN)
-    consent_at: Mapped[datetime | None] = mapped_column(DateTime)  # risk-consent screen accepted
+    consent_at: Mapped[datetime | None] = mapped_column(
+        UTC_DATETIME
+    )  # risk-consent screen accepted
     consent_version: Mapped[int] = mapped_column(
         Integer, default=1
     )  # 2 = also "may watch groups" (decision 73)
@@ -273,7 +280,7 @@ class UserbotAccount(Base):
         Boolean, default=False
     )  # driver lowered limits after warning
     post_template: Mapped[str | None] = mapped_column(Text)
-    flood_until: Mapped[datetime | None] = mapped_column(DateTime)
+    flood_until: Mapped[datetime | None] = mapped_column(UTC_DATETIME)
     stop_reason: Mapped[str | None] = mapped_column(String(256))
     created_at: Mapped[datetime] = _now_col()
 
@@ -290,7 +297,7 @@ class UserbotGroup(Base):
     chat_id: Mapped[int] = mapped_column(BigInteger)
     title: Mapped[str] = mapped_column(String(256))
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
-    last_posted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_posted_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME)
 
     account: Mapped[UserbotAccount] = relationship(back_populates="groups")
 
@@ -345,4 +352,4 @@ class FeedCard(Base):
     driver_id: Mapped[int] = mapped_column(ForeignKey("drivers.id"), index=True)
     chat_id: Mapped[int] = mapped_column(BigInteger)
     message_id: Mapped[int] = mapped_column(Integer)
-    delete_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    delete_at: Mapped[datetime] = mapped_column(UTC_DATETIME, index=True)
