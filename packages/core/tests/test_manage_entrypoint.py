@@ -35,3 +35,18 @@ def test_help_runs_under_the_operator_name():
 def test_exit_code_of_a_failed_command_is_passed_through():
     result = _manage("no-such-command")
     assert result.returncode == 2, result.stderr
+
+
+def test_entrypoints_run_in_process_and_pass_the_exit_code(monkeypatch):
+    # The subprocess checks above prove the behaviour; these run the two __main__ blocks in-process so that
+    # coverage (which does not follow subprocesses) sees them.
+    import runpy
+
+    monkeypatch.setattr(sys, "argv", ["tulporgo_core.manage", "--help"])
+    for module in ("tulporgo_core.manage", "tulporgo_core.infrastructure.manage"):
+        try:
+            runpy.run_module(module, run_name="__main__", alter_sys=True)
+        except SystemExit as exc:
+            assert exc.code == 0, module
+        else:  # pragma: no cover - argparse --help always exits
+            raise AssertionError(f"{module} did not exit")
