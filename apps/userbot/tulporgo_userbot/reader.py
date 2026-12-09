@@ -22,6 +22,7 @@ from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 from aiogram import Bot
+from aiogram.types import InlineKeyboardMarkup
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.config import Settings
@@ -55,10 +56,16 @@ class _Request:
     gone: bool = False
 
 
+# driver id -> (chat id, message id, card groups, filter name) of the cards already sent for one event
+SentMap = dict[int, tuple[int, int, list[cards.CardGroup], str]]
+
+
 class CardSender(Protocol):
-    async def send(self, chat_id: int, text: str, buttons: list[list[dict]]) -> int | None: ...
+    async def send(
+        self, chat_id: int, text: str, buttons: list[list[dict[str, Any]]]
+    ) -> int | None: ...
     async def edit(
-        self, chat_id: int, message_id: int, text: str, buttons: list[list[dict]]
+        self, chat_id: int, message_id: int, text: str, buttons: list[list[dict[str, Any]]]
     ) -> None: ...
     async def delete(self, chat_id: int, message_id: int) -> None: ...
 
@@ -70,14 +77,16 @@ class BotCardSender:
         self.bot = bot
 
     @staticmethod
-    def _markup(buttons: list[list[dict]]) -> object:
-        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+    def _markup(buttons: list[list[dict[str, Any]]]) -> InlineKeyboardMarkup:
+        from aiogram.types import InlineKeyboardButton
 
         return InlineKeyboardMarkup(
             inline_keyboard=[[InlineKeyboardButton(**b) for b in row] for row in buttons]
         )
 
-    async def send(self, chat_id: int, text: str, buttons: list[list[dict]]) -> int | None:
+    async def send(
+        self, chat_id: int, text: str, buttons: list[list[dict[str, Any]]]
+    ) -> int | None:
         try:
             m = await self.bot.send_message(
                 chat_id, text, reply_markup=self._markup(buttons), disable_web_page_preview=True
@@ -94,7 +103,7 @@ class BotCardSender:
             return None
 
     async def edit(
-        self, chat_id: int, message_id: int, text: str, buttons: list[list[dict]]
+        self, chat_id: int, message_id: int, text: str, buttons: list[list[dict[str, Any]]]
     ) -> None:
         with contextlib.suppress(Exception):
             await self.bot.edit_message_text(
@@ -141,7 +150,7 @@ class Reader:
         self._by_source: dict[
             tuple[int, int], _Request
         ] = {}  # group message -> request (card lifetime)
-        self._tasks: set[asyncio.Task] = set()
+        self._tasks: set[asyncio.Task[None]] = set()
 
     # ------------------------------------------------------------ assignment
 
@@ -258,8 +267,8 @@ class Reader:
         self,
         driver: Driver,
         user: User,
-        sent: dict[str, Any],
-        det,
+        sent: SentMap,
+        det: Detection,
         msg: GroupMessage,
         filter_name: str,
         delay: timedelta,
@@ -300,9 +309,9 @@ class Reader:
     async def _add_link(
         self,
         driver_id: int,
-        sent: dict[str, Any],
+        sent: SentMap,
         group: cards.CardGroup,
-        det,
+        det: Detection,
         user: User,
         now: datetime,
         msg: GroupMessage,

@@ -4,6 +4,8 @@ Mini App link), the card buttons ("Olindi", "Pauza") and linking the driver's ow
 Included by `tulporgo_userbot.bot.router`; handlers get the shared context (session, settings, user, t)."""
 
 import logging
+from collections.abc import Callable
+from typing import Any
 
 from aiogram import F, Router
 from aiogram.types import (
@@ -41,7 +43,7 @@ async def _driver(session: AsyncSession, user: User) -> Driver | None:
 
 
 async def _screen(
-    session: AsyncSession, settings: Settings, driver: Driver, t
+    session: AsyncSession, settings: Settings, driver: Driver, t: Callable[..., str]
 ) -> tuple[str, InlineKeyboardMarkup]:
     filters = (
         (
@@ -83,7 +85,11 @@ async def _screen(
 
 
 async def _show(
-    cq: CallbackQuery, session: AsyncSession, settings: Settings, driver: Driver, t
+    cq: CallbackQuery,
+    session: AsyncSession,
+    settings: Settings,
+    driver: Driver,
+    t: Callable[..., str],
 ) -> None:
     text, markup = await _screen(session, settings, driver, t)
     if isinstance(cq.message, Message):
@@ -96,7 +102,12 @@ async def _show(
 
 @router.callback_query(F.data == "fd:menu")
 async def cb_feed(
-    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, t, **_
+    cq: CallbackQuery,
+    session: AsyncSession,
+    settings: Settings,
+    user: User,
+    t: Callable[..., str],
+    **_: Any,
 ) -> None:
     driver = await _driver(session, user)
     if driver is None:
@@ -107,7 +118,12 @@ async def cb_feed(
 
 @router.callback_query(F.data.startswith("fd:f:"))
 async def cb_toggle_filter(
-    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, t, **_
+    cq: CallbackQuery,
+    session: AsyncSession,
+    settings: Settings,
+    user: User,
+    t: Callable[..., str],
+    **_: Any,
 ) -> None:
     driver = await _driver(session, user)
     fid = int((cq.data or "fd:f:0").split(":")[2])
@@ -122,7 +138,12 @@ async def cb_toggle_filter(
 
 @router.callback_query(F.data == "fd:pauseall")
 async def cb_pause_all(
-    cq: CallbackQuery, session: AsyncSession, settings: Settings, user: User, t, **_
+    cq: CallbackQuery,
+    session: AsyncSession,
+    settings: Settings,
+    user: User,
+    t: Callable[..., str],
+    **_: Any,
 ) -> None:
     driver = await _driver(session, user)
     if driver is None:
@@ -154,7 +175,9 @@ async def _card_owner(
 
 
 @router.callback_query(F.data == "feed:taken")
-async def cb_taken(cq: CallbackQuery, session: AsyncSession, user: User, t, **_) -> None:
+async def cb_taken(
+    cq: CallbackQuery, session: AsyncSession, user: User, t: Callable[..., str], **_: Any
+) -> None:
     driver, card = await _card_owner(session, cq, user)
     if (
         driver is None or card is None or card.driver_id != driver.id
@@ -171,7 +194,9 @@ async def cb_taken(cq: CallbackQuery, session: AsyncSession, user: User, t, **_)
 
 
 @router.callback_query(F.data == "feed:pause")
-async def cb_card_pause(cq: CallbackQuery, session: AsyncSession, user: User, t, **_) -> None:
+async def cb_card_pause(
+    cq: CallbackQuery, session: AsyncSession, user: User, t: Callable[..., str], **_: Any
+) -> None:
     driver, card = await _card_owner(session, cq, user)
     if driver is None or card is None or card.driver_id != driver.id:
         await cq.answer(t("feed.not_yours"), show_alert=True)
@@ -186,7 +211,12 @@ async def cb_card_pause(cq: CallbackQuery, session: AsyncSession, user: User, t,
 
 @router.my_chat_member(F.chat.type.in_({"channel", "group", "supergroup"}))
 async def on_bot_membership(
-    event: ChatMemberUpdated, session: AsyncSession, settings: Settings, user: User, t, **_
+    event: ChatMemberUpdated,
+    session: AsyncSession,
+    settings: Settings,
+    user: User,
+    t: Callable[..., str],
+    **_: Any,
 ) -> None:
     """The driver made @tulporgobot an admin of his channel/group -> cards go there. Removed -> back to the bot chat."""
     driver = await _driver(session, user)
