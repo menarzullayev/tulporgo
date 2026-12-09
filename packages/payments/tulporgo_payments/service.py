@@ -116,7 +116,13 @@ async def confirm(
 async def revert_paid(s: AsyncSession, payment: Payment, floor: datetime | None = None) -> None:
     """A confirmed payment was refunded (Payme cancel after perform, Stars refund): take its days back.
     `floor` (e.g. now) stops the subscription from being shortened below that moment."""
+    await s.flush()
+    await s.refresh(
+        payment, with_for_update=True
+    )  # payment first, then driver: the same order as mark_paid
     driver = await driver_of_user(s, payment.user_id)
+    if driver is not None:
+        await s.refresh(driver, with_for_update=True)
     if driver and driver.subscription_until:
         new = driver.subscription_until - timedelta(days=30 * payment.months)
         driver.subscription_until = max(new, floor) if floor else new
