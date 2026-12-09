@@ -1,4 +1,5 @@
 """Integration wiring of the bot process: other workstreams' jobs are started, and a missing one is skipped."""
+
 import importlib
 
 import pytest
@@ -14,6 +15,7 @@ class FakeBot:
 
 async def test_payments_jobs_are_started_and_get_the_sessionmaker():
     import tulporgo_payments.bot as paybot
+
     maker = object()
     paybot.STATE.pop("maker", None)
     handles = main.start_optional_jobs(FakeBot(), maker, Settings(), InMemoryBus())

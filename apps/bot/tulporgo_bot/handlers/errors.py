@@ -1,5 +1,6 @@
 """Inner middleware: domain errors become a short localized alert instead of a stack trace; the transaction of the
 failed update is rolled back and its queued events are dropped, so a refused action never leaves half a change."""
+
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -16,25 +17,31 @@ log = logging.getLogger(__name__)
 
 
 class ErrorMiddleware(BaseMiddleware):
-    async def __call__(self, handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
-                       event: TelegramObject, data: dict[str, Any]) -> Any:
+    async def __call__(
+        self,
+        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
+        event: TelegramObject,
+        data: dict[str, Any],
+    ) -> Any:
         try:
             return await handler(event, data)
         except DomainError as e:
             log.info("refused: %s", e.code)
             await self._report(event, data, lambda t: err_text(e.code, t))
         except TelegramBadRequest as e:
-            if "not modified" in str(e).lower():              # same card pressed twice: nothing to do
+            if "not modified" in str(e).lower():  # same card pressed twice: nothing to do
                 return None
             log.exception("telegram rejected a request")
             await self._report(event, data, lambda t: t("common.error"))
-        except Exception:                                      # noqa: BLE001
+        except Exception:  # noqa: BLE001
             log.exception("unhandled error in a handler")
             await self._report(event, data, lambda t: t("common.error"))
         return None
 
     @staticmethod
-    async def _report(event: TelegramObject, data: dict[str, Any], text_of) -> None:
+    async def _report(
+        event: TelegramObject, data: dict[str, Any], text_of: Callable[[Callable[..., str]], str]
+    ) -> None:
         if (session := data.get("session")) is not None:
             await session.rollback()
         if (bus := data.get("bus")) is not None and hasattr(bus, "discard"):
@@ -44,7 +51,7 @@ class ErrorMiddleware(BaseMiddleware):
             if isinstance(event, CallbackQuery):
                 try:
                     await event.answer(text, show_alert=True)
-                except TelegramAPIError:                       # already answered: fall back to a chat message
+                except TelegramAPIError:  # already answered: fall back to a chat message
                     if isinstance(event.message, Message):
                         await event.message.answer(text)
             elif isinstance(event, Message):

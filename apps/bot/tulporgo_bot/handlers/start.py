@@ -1,4 +1,5 @@
 """/start (with deep links), language picker, /til, /yordam, "ayol yo'lovchi" marker."""
+
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
@@ -46,14 +47,23 @@ async def apply_referral(session: AsyncSession, user: User, payload: str | None)
 
 
 async def greet(msg: Message, user: User, settings: Settings, t, ref_note: bool = False) -> None:
-    text = t("bot.start")                              # approved text (decision 40)
+    text = t("bot.start")  # approved text (decision 40)
     if ref_note:
         text += "\n\n" + t("bot.ref.note", days=settings.referral_bonus_days)
     await show(msg, text, start_keyboard(settings, t))
 
 
-async def run_start(msg: Message, payload: str | None, *, state: FSMContext, session: AsyncSession, user: User,
-                    settings: Settings, bot: Bot, t) -> None:
+async def run_start(
+    msg: Message,
+    payload: str | None,
+    *,
+    state: FSMContext,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    bot: Bot,
+    t,
+) -> None:
     """The part of /start that needs the language: greeting or the deep link's target."""
     await state.clear()
     is_driver = await drivers.get_driver(session, user)
@@ -65,8 +75,9 @@ async def run_start(msg: Message, payload: str | None, *, state: FSMContext, ses
         return await send_help(msg, user, settings, t)
     if p in ("elon", "obuna"):
         return await show(msg, t("bot.hint.cmd", cmd=f"/{p}"))
-    if p == "malumotlarim":                            # privacy policy §8, linked from the Mini App profile
+    if p == "malumotlarim":  # privacy policy §8, linked from the Mini App profile
         from . import privacy
+
         return await privacy.menu(msg, state, t)
     if p.startswith("trip_"):
         return await show_shared_trip(msg, session, p[5:], t)
@@ -78,16 +89,33 @@ async def run_start(msg: Message, payload: str | None, *, state: FSMContext, ses
 
 
 @router.message(CommandStart())
-async def cmd_start(msg: Message, command: CommandObject, state: FSMContext, session: AsyncSession, user: User,
-                    settings: Settings, bot: Bot, t) -> None:
+async def cmd_start(
+    msg: Message,
+    command: CommandObject,
+    state: FSMContext,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    bot: Bot,
+    t,
+) -> None:
     await state.clear()
     await apply_referral(session, user, command.args)
-    if user.lang is None:                              # first start: ask the language, remember the deep link
+    if user.lang is None:  # first start: ask the language, remember the deep link
         await state.update_data(pending=command.args or "")
-        await show(msg, i18n.t("bot.lang.pick", "uz_new") + "\n" + i18n.t("bot.lang.pick", "ru") + "\n"
-                   + i18n.t("bot.lang.pick", "en"), lang_keyboard())
+        await show(
+            msg,
+            i18n.t("bot.lang.pick", "uz_new")
+            + "\n"
+            + i18n.t("bot.lang.pick", "ru")
+            + "\n"
+            + i18n.t("bot.lang.pick", "en"),
+            lang_keyboard(),
+        )
         return
-    await run_start(msg, command.args, state=state, session=session, user=user, settings=settings, bot=bot, t=t)
+    await run_start(
+        msg, command.args, state=state, session=session, user=user, settings=settings, bot=bot, t=t
+    )
 
 
 @router.message(Command("til"))
@@ -97,8 +125,14 @@ async def cmd_lang(msg: Message, state: FSMContext, t) -> None:
 
 
 @router.callback_query(F.data.startswith("lang:"))
-async def pick_lang(cb: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, settings: Settings,
-                    bot: Bot) -> None:
+async def pick_lang(
+    cb: CallbackQuery,
+    state: FSMContext,
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    bot: Bot,
+) -> None:
     parts = parse_cb(cb.data, 2)
     if not parts or parts[1] not in {lg.value for lg in Lang}:
         await cb.answer()
@@ -110,9 +144,19 @@ async def pick_lang(cb: CallbackQuery, state: FSMContext, session: AsyncSession,
     await show(cb, t("bot.lang.saved"))
     is_driver = await drivers.get_driver(session, user)
     await commands.sync_chat(bot, user.tg_id, i18n.lang_of(parts[1]), bool(is_driver))
-    if "pending" in data and isinstance(cb.message, Message):       # first start → continue with the deep link
-        await run_start(cb.message, data["pending"] or None, state=state, session=session, user=user,
-                        settings=settings, bot=bot, t=t)
+    if "pending" in data and isinstance(
+        cb.message, Message
+    ):  # first start → continue with the deep link
+        await run_start(
+            cb.message,
+            data["pending"] or None,
+            state=state,
+            session=session,
+            user=user,
+            settings=settings,
+            bot=bot,
+            t=t,
+        )
 
 
 async def show_shared_trip(msg: Message, session: AsyncSession, token: str, t) -> None:
@@ -124,13 +168,18 @@ async def show_shared_trip(msg: Message, session: AsyncSession, token: str, t) -
 
 # ---------- help, complaints entry, women marker ----------
 
+
 def help_keyboard(user: User, settings: Settings, t):
     extra = get_extra()
     mark = "✅" if user.is_woman else "▫️"
-    return kb([btn(f"📝 {t('bot.btn.complaint')}", "cm:0", style="danger")],
-              [btn(f"{mark} {t('bot.btn.women')}", "wm:t")],
-              [btn(f"💬 {t('bot.btn.qa_chat')}", url=f"https://t.me/{extra.chat_username}"),
-               btn(f"📢 {t('bot.btn.channel')}", url=f"https://t.me/{settings.channel_username}")])
+    return kb(
+        [btn(f"📝 {t('bot.btn.complaint')}", "cm:0", style="danger")],
+        [btn(f"{mark} {t('bot.btn.women')}", "wm:t")],
+        [
+            btn(f"💬 {t('bot.btn.qa_chat')}", url=f"https://t.me/{extra.chat_username}"),
+            btn(f"📢 {t('bot.btn.channel')}", url=f"https://t.me/{settings.channel_username}"),
+        ],
+    )
 
 
 async def send_help(msg: Message | CallbackQuery, user: User, settings: Settings, t) -> None:

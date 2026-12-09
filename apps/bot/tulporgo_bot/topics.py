@@ -1,6 +1,8 @@
 """Trip topics in the bot's private chats (Bot API 9.3–9.4): one topic per party per trip, named from route and time.
 Everything is best effort — any Telegram error means "use the main chat", exactly as before the feature existed."""
+
 import logging
+from collections.abc import Callable
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
@@ -14,11 +16,11 @@ from .config import BotExtra
 from .handlers.common import get_required, to_local, user_t
 
 log = logging.getLogger(__name__)
-ICON = {"passenger": 9367192, "driver": 16766590}          # green / yellow (colours Telegram allows)
-_available: dict[int, bool] = {}                            # bot id → getMe().has_topics_enabled (cached once true)
+ICON = {"passenger": 9367192, "driver": 16766590}  # green / yellow (colours Telegram allows)
+_available: dict[int, bool] = {}  # bot id → getMe().has_topics_enabled (cached once true)
 
 
-def topic_name(r: RideRequest, t) -> str:
+def topic_name(r: RideRequest, t: Callable[..., str]) -> str:
     when = to_local(r.depart_at).strftime("%H:%M") if r.depart_at else t("bot.when_now")
     return t("bot.topic.name", route=f"{r.from_text} → {r.to_text}", time=when)[:128]
 
@@ -43,12 +45,16 @@ async def topics_enabled(bot: Bot) -> bool:
     if ok:
         _available[bot.id] = True
     else:
-        delivery.warn_once("topic-off", "topics are not enabled for this bot in BotFather — trip cards stay in the main chat")
+        delivery.warn_once(
+            "topic-off",
+            "topics are not enabled for this bot in BotFather — trip cards stay in the main chat",
+        )
     return ok
 
 
-async def ensure_topic(bot: Bot, maker: async_sessionmaker[AsyncSession], extra: BotExtra, trip_id: int,
-                       role: str) -> int | None:
+async def ensure_topic(
+    bot: Bot, maker: async_sessionmaker[AsyncSession], extra: BotExtra, trip_id: int, role: str
+) -> int | None:
     """Thread id of the party's topic for this trip: the stored one, or a freshly created (and stored) one."""
     if not extra.trip_topics:
         return None
@@ -66,14 +72,22 @@ async def ensure_topic(bot: Bot, maker: async_sessionmaker[AsyncSession], extra:
     if not await topics_enabled(bot):
         return None
     try:
-        topic = await delivery.call(bot, CreateForumTopic(chat_id=chat_id, name=name, icon_color=ICON[role]))
+        topic = await delivery.call(
+            bot, CreateForumTopic(chat_id=chat_id, name=name, icon_color=ICON[role])
+        )
     except TelegramAPIError as e:
-        delivery.warn_once("topic-create", "createForumTopic failed (%s) — trip cards stay in the main chat", e)
+        delivery.warn_once(
+            "topic-create", "createForumTopic failed (%s) — trip cards stay in the main chat", e
+        )
         return None
-    if topic is None:                                       # the user blocked the bot
+    if topic is None:  # the user blocked the bot
         return None
     async with session_scope(maker) as s:
         trip = await s.get(Trip, trip_id)
         if trip is not None:
-            setattr(trip, "driver_topic_id" if role == "driver" else "passenger_topic_id", topic.message_thread_id)
+            setattr(
+                trip,
+                "driver_topic_id" if role == "driver" else "passenger_topic_id",
+                topic.message_thread_id,
+            )
     return topic.message_thread_id

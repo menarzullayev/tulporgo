@@ -3,6 +3,7 @@
 Order on delete: refuse during an active trip → log the userbot session out on Telegram's side (W2) → anonymise
 (core `services.privacy`). Checking first means a refused deletion never leaves the userbot half-disconnected.
 """
+
 import json
 import logging
 
@@ -27,8 +28,14 @@ router.message.filter(F.chat.type == PRIVATE)
 @router.message(Command("malumotlarim"))
 async def menu(msg: Message, state: FSMContext, t) -> None:
     await state.clear()
-    await show(msg, t("bot.privacy.menu"), kb([btn(t("bot.privacy.btn_export"), "pv:x")],
-                                              [btn(t("bot.privacy.btn_delete"), "pv:d", style="danger")]))
+    await show(
+        msg,
+        t("bot.privacy.menu"),
+        kb(
+            [btn(t("bot.privacy.btn_export"), "pv:x")],
+            [btn(t("bot.privacy.btn_delete"), "pv:d", style="danger")],
+        ),
+    )
 
 
 @router.callback_query(F.data == "pv:x")
@@ -37,17 +44,23 @@ async def export(cq: CallbackQuery, session: AsyncSession, user: User, bot: Bot,
     payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
     doc = BufferedInputFile(payload, filename="tulporgo-data.json")
     caption = t("bot.privacy.export_caption")
-    if cq.message is not None:                  # Message or InaccessibleMessage: both can answer
+    if cq.message is not None:  # Message or InaccessibleMessage: both can answer
         await cq.message.answer_document(doc, caption=caption)
-    else:                                       # inline-mode callback: no message to answer
+    else:  # inline-mode callback: no message to answer
         await bot.send_document(cq.from_user.id, doc, caption=caption)
     await cq.answer()
 
 
 @router.callback_query(F.data == "pv:d")
 async def ask_delete(cq: CallbackQuery, t) -> None:
-    await show(cq, t("bot.privacy.delete_confirm"), kb([btn(t("bot.privacy.btn_delete_yes"), "pv:dy", style="danger")],
-                                                        [btn(t("bot.privacy.btn_keep"), "pv:no")]))
+    await show(
+        cq,
+        t("bot.privacy.delete_confirm"),
+        kb(
+            [btn(t("bot.privacy.btn_delete_yes"), "pv:dy", style="danger")],
+            [btn(t("bot.privacy.btn_keep"), "pv:no")],
+        ),
+    )
     await cq.answer()
 
 
@@ -58,8 +71,10 @@ async def keep(cq: CallbackQuery, t) -> None:
 
 
 @router.callback_query(F.data == "pv:dy")
-async def delete(cq: CallbackQuery, session: AsyncSession, settings: Settings, bus, user: User, t) -> None:
-    await privacy.ensure_deletable(session, user)              # DomainError → the error middleware answers
+async def delete(
+    cq: CallbackQuery, session: AsyncSession, settings: Settings, bus, user: User, t
+) -> None:
+    await privacy.ensure_deletable(session, user)  # DomainError → the error middleware answers
     await _logout_userbot(session, settings, user)
     await privacy.delete_user_data(session, user, bus=bus)
     await show(cq, t("bot.privacy.deleted"))
@@ -70,16 +85,21 @@ async def _logout_userbot(session: AsyncSession, settings: Settings, user: User)
     """End a connected userbot session on Telegram's side (W2's "Hisobni uzish"); best effort, local data goes anyway."""
     try:
         from tulporgo_userbot import runtime, service
-    except ModuleNotFoundError:                                 # userbot workstream not installed
+    except ModuleNotFoundError:  # userbot workstream not installed
         return
-    acc = (await session.execute(
-        select(UserbotAccount).join(Driver, Driver.id == UserbotAccount.driver_id)
-        .where(Driver.user_id == user.id).options(selectinload(UserbotAccount.groups)))).scalar_one_or_none()
+    acc = (
+        await session.execute(
+            select(UserbotAccount)
+            .join(Driver, Driver.id == UserbotAccount.driver_id)
+            .where(Driver.user_id == user.id)
+            .options(selectinload(UserbotAccount.groups))
+        )
+    ).scalar_one_or_none()
     if acc is None or not acc.session_encrypted:
         return
     try:
         factory = runtime.get_factory()
-    except Exception:                                           # noqa: BLE001 — no API credentials configured
+    except Exception:  # noqa: BLE001 — no API credentials configured
         factory = None
     await runtime.cancel_login(acc.driver_id)
     await service.disconnect_account(session, acc, settings, factory)

@@ -1,4 +1,5 @@
 """Admin panel (decision 19): documents, complaints, blacklist, KPI — and who may NOT use it."""
+
 from bot_harness import env, free_env, no_waiting  # noqa: F401  (fixtures)
 from bot_harness import Env, tx
 from sqlalchemy import select
@@ -17,6 +18,7 @@ async def complaint(env, author=1, against=2, text="Haydovchi pulni ko'p so'radi
         s.add(c)
         await s.flush()
         return c.id
+
     return await env.db(make)
 
 
@@ -27,7 +29,7 @@ async def test_panel_for_admins_and_denial_for_everybody_else(env):
     assert tx("bot.admin.panel") in env.last_text(50)
     assert env.buttons(50) == ["ad:docs", "ad:cp", "ad:bl", "ad:kpi"]
     await env.say(1, "/admin")
-    assert env.last_text(1) == tx("bot.err.admin_only")                       # nothing about the panel leaks
+    assert env.last_text(1) == tx("bot.err.admin_only")  # nothing about the panel leaks
     assert not any(d.startswith("ad:") for d in env.buttons(1))
 
 
@@ -45,8 +47,19 @@ async def test_every_admin_button_refuses_normal_users(env):
     d = await env.driver(2, docs=True)
     cid = await complaint(env)
     victim = (await user_of(env, 2)).id
-    for data in ("ad:menu", "ad:docs", f"ad:dv:{d}", f"ad:dr:{d}", "ad:cp", f"ad:cr:{cid}:1", "ad:bl",
-                 f"ad:bu:{victim}", f"ad:ub:{victim}", "ad:kpi", f"ad:dl:{d}"):
+    for data in (
+        "ad:menu",
+        "ad:docs",
+        f"ad:dv:{d}",
+        f"ad:dr:{d}",
+        "ad:cp",
+        f"ad:cr:{cid}:1",
+        "ad:bl",
+        f"ad:bu:{victim}",
+        f"ad:ub:{victim}",
+        "ad:kpi",
+        f"ad:dl:{d}",
+    ):
         await env.press(1, data)
         assert env.alerts()[-1] == tx("bot.err.admin_only"), data
     assert (await user_of(env, 2)).is_blocked is False
@@ -58,7 +71,7 @@ async def test_every_admin_button_refuses_normal_users(env):
 async def test_non_admin_cannot_use_the_block_prompt_state(env):
     await env.user(1)
     await env.user(2)
-    await env.say(1, "2")                                                     # a number typed outside the admin flow
+    await env.say(1, "2")  # a number typed outside the admin flow
     assert (await user_of(env, 2)).is_blocked is False
 
 
@@ -73,7 +86,7 @@ async def test_complaint_resolution_notifies_the_author(env):
     c = await env.db(lambda s: s.get(Complaint, cid))
     assert (c.status, c.resolution) == ("resolved", tx("bot.admin.resolution_ok"))
     assert env.said(1, tx("bot.complaint.resolved", id=cid))
-    await env.press(50, f"ad:cr:{cid}:0")                                     # already closed
+    await env.press(50, f"ad:cr:{cid}:0")  # already closed
     assert env.alerts()[-1] == tx("bot.err.complaint_closed")
     assert (await env.db(lambda s: s.get(Complaint, cid))).status == "resolved"
 
@@ -100,7 +113,7 @@ async def test_block_from_a_complaint_and_blocked_user_is_ignored(env):
     await env.press(50, block)
     assert (await user_of(env, 2)).is_blocked is True
     n = len(env.fake.calls)
-    await env.say(2, "/start")                                                # the blacklist is enforced (decision 13)
+    await env.say(2, "/start")  # the blacklist is enforced (decision 13)
     assert len(env.fake.calls) == n
 
 
@@ -109,14 +122,14 @@ async def test_block_by_id_and_username_then_unblock(env):
     await env.user(1, username="Passenger")
     await env.press(50, "ad:bl")
     await env.say(50, "999999")
-    assert env.last_text(50) == tx("bot.admin.user_none")                     # state kept: ask again
-    await env.say(50, "@passenger")                                           # case-insensitive username
+    assert env.last_text(50) == tx("bot.admin.user_none")  # state kept: ask again
+    await env.say(50, "@passenger")  # case-insensitive username
     uid = (await user_of(env, 1)).id
     assert f"ad:bu:{uid}" in env.buttons(50)
     await env.press(50, f"ad:bu:{uid}")
     assert (await user_of(env, 1)).is_blocked is True
     await env.press(50, "ad:bl")
-    await env.say(50, "1")                                                    # numeric = Telegram id
+    await env.say(50, "1")  # numeric = Telegram id
     assert f"ad:ub:{uid}" in env.buttons(50)
     await env.press(50, f"ad:ub:{uid}")
     assert (await user_of(env, 1)).is_blocked is False
