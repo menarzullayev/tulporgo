@@ -12,13 +12,14 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import default_state
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.infrastructure import pricing
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Place, User
 from tulporgo_core.parser import parse
 from tulporgo_core.places import PlaceIndex
-from tulporgo_core.services import pricing, rides
+from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import Lang, RequestSource
 
 from .. import ephemeral

@@ -7,12 +7,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.formparsers import MultiPartParser
+from tulporgo_core.infrastructure import drivers
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Offer, Place, RideRequest, Trip, User
-from tulporgo_core.services import documents, drivers
-from tulporgo_core.services.referral import code_from_start
-from tulporgo_core.services.users import set_phone
+from tulporgo_core.infrastructure.referral import code_from_start
+from tulporgo_core.infrastructure.users import set_phone
+from tulporgo_core.services import documents
 from tulporgo_core.shared.errors import DomainError, Forbidden, Invalid, NotFound
 
 from ..deps import current_user, get_bus, get_session, get_settings

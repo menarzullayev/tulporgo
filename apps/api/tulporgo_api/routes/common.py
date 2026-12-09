@@ -8,10 +8,10 @@ from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.infrastructure import billing
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import Event, EventBus
 from tulporgo_core.infrastructure.models import Driver, Offer, Place, RideRequest, Trip, User
-from tulporgo_core.services import billing
 
 TASHKENT = timezone(timedelta(hours=5), "Asia/Tashkent")  # Uzbekistan has no daylight saving time
 

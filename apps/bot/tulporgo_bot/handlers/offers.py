@@ -10,10 +10,11 @@ from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.infrastructure import drivers
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, User
-from tulporgo_core.services import drivers, rides
+from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import OfferStatus, RequestStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, NotFound
 

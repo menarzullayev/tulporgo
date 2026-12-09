@@ -163,7 +163,7 @@ async def test_bot_never_asks_for_the_code_or_password(h, maker):
 
 
 async def test_non_driver_gets_a_clear_refusal(s, maker, settings, bus):
-    from tulporgo_core.services import users
+    from tulporgo_core.infrastructure import users
 
     await users.get_or_create_user(s, 31337, username=None, first_name="Yo'lovchi")
     await s.commit()

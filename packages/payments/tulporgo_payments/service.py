@@ -11,11 +11,11 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.infrastructure import billing
 from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.drivers import get_driver
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, Payment, User
-from tulporgo_core.services import billing
-from tulporgo_core.services.drivers import get_driver
 from tulporgo_core.shared.enums import PaymentStatus, Plan
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid, NotFound
 

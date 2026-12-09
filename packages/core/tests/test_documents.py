@@ -4,6 +4,7 @@ import hashlib
 from datetime import datetime, timedelta
 
 import pytest
+from core_factories import make_driver
 from cryptography.fernet import Fernet
 from sqlalchemy import func, select
 from tulporgo_core.infrastructure.config import Settings
@@ -15,8 +16,6 @@ from tulporgo_core.services.documents import (
     DocumentUnreadable,
 )
 from tulporgo_core.shared.errors import Invalid, NotFound
-
-from conftest import make_driver
 
 JPEG = b"\xff\xd8\xff\xe0" + b"SECRET-LICENCE-PIXELS" * 8
 PNG = b"\x89PNG\r\n\x1a\n" + b"SECRET-TECHPASS-PIXELS" * 8

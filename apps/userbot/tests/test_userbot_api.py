@@ -90,7 +90,7 @@ async def test_requires_mini_app_auth(api):
 
 
 async def test_non_driver_is_refused(s, settings, make_api, factory):
-    from tulporgo_core.services import users
+    from tulporgo_core.infrastructure import users
 
     await users.get_or_create_user(s, 424242, username=None, first_name="Yo'lovchi")
     await s.commit()

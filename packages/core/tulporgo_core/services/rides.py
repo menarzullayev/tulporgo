@@ -8,6 +8,7 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tulporgo_core.infrastructure import billing, pricing
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import rowcount, utcnow
 from tulporgo_core.infrastructure.events import (
@@ -20,7 +21,6 @@ from tulporgo_core.infrastructure.events import (
     TripCompleted,
 )
 from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, Trip, User
-from tulporgo_core.services import billing, pricing
 from tulporgo_core.shared.enums import (
     DriverStatus,
     OfferStatus,

@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 from telethon import errors as tg
+from tulporgo_core.infrastructure import billing
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import session_scope, utcnow
 from tulporgo_core.infrastructure.events import EventBus, UserbotStopped
@@ -31,7 +32,6 @@ from tulporgo_core.infrastructure.models import (
     UserbotGroup,
     UserbotPost,
 )
-from tulporgo_core.services import billing
 from tulporgo_core.shared.enums import Lang, PostStatus, UserbotStatus
 from tulporgo_core.shared.i18n import lang_of, t
 
