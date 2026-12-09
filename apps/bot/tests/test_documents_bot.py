@@ -1,5 +1,4 @@
 """Driver documents kept encrypted on our server too (decision 57): bot upload path and admin retrieval."""
-
 from datetime import timedelta
 
 from bot_harness import Env, tx
@@ -24,11 +23,7 @@ async def start(tmp_path, **kw):
 
 
 async def driver_row(env) -> Driver:
-    return await env.db(
-        lambda s: s.scalar(
-            select(Driver).join(User, User.id == Driver.user_id).where(User.tg_id == 20)
-        )
-    )
+    return await env.db(lambda s: s.scalar(select(Driver).join(User, User.id == Driver.user_id).where(User.tg_id == 20)))
 
 
 async def server_rows(env):
@@ -51,10 +46,7 @@ async def test_bot_upload_stores_the_downloaded_bytes_encrypted_and_keeps_file_i
         env.fake.files.update({"lic-1": LICENCE, "tp-1": TECHPASS})
         await send_both(env)
         d = await driver_row(env)
-        assert (d.license_file_id, d.techpass_file_id) == (
-            "lic-1",
-            "tp-1",
-        )  # Telegram copy as today
+        assert (d.license_file_id, d.techpass_file_id) == ("lic-1", "tp-1")             # Telegram copy as today
         rows = await server_rows(env)
         assert [r.kind for r in rows] == ["license", "techpass"]
         assert all(r.data_encrypted not in (LICENCE, TECHPASS) for r in rows)
@@ -68,16 +60,14 @@ async def test_bot_upload_stores_the_downloaded_bytes_encrypted_and_keeps_file_i
 async def test_download_failure_asks_to_resend_and_leaves_no_half_state(tmp_path):
     env = await start(tmp_path, documents_encryption_key=KEY)
     try:
-        env.fake.files["lic-1"] = LICENCE  # tp-1 cannot be fetched
+        env.fake.files["lic-1"] = LICENCE                                              # tp-1 cannot be fetched
         await send_both(env)
         assert env.said(20, tx("bot.docs.download_failed"))
         d = await driver_row(env)
         assert (d.license_file_id, d.techpass_file_id) == (None, None)
         assert await server_rows(env) == []
-        assert not env.said(20, tx("bot.docs.sent")) and "ad:docs" not in env.buttons(
-            50
-        )  # admin not notified
-        env.fake.files["tp-2"] = TECHPASS  # resend → still on that step
+        assert not env.said(20, tx("bot.docs.sent")) and "ad:docs" not in env.buttons(50)   # admin not notified
+        env.fake.files["tp-2"] = TECHPASS                                              # resend → still on that step
         await env.photo(20, "tp-2")
         d = await driver_row(env)
         assert (d.license_file_id, d.techpass_file_id) == ("lic-1", "tp-2")
@@ -89,7 +79,7 @@ async def test_download_failure_asks_to_resend_and_leaves_no_half_state(tmp_path
 async def test_licence_download_failure_restarts_from_the_licence_step(tmp_path):
     env = await start(tmp_path, documents_encryption_key=KEY)
     try:
-        env.fake.files["tp-1"] = TECHPASS  # lic-1 cannot be fetched
+        env.fake.files["tp-1"] = TECHPASS                                              # lic-1 cannot be fetched
         await send_both(env)
         assert env.said(20, tx("bot.docs.download_failed")) and env.said(20, tx("bot.docs.license"))
         assert await server_rows(env) == [] and (await driver_row(env)).license_file_id is None
@@ -103,16 +93,16 @@ async def test_unusable_bytes_are_refused_without_a_half_stored_licence(tmp_path
         env.fake.files.update({"lic-1": LICENCE, "tp-1": b"MZ-not-an-image"})
         await send_both(env)
         assert env.said(20, tx("bot.docs.download_failed"))
-        assert await server_rows(env) == []  # the licence was rolled back too
+        assert await server_rows(env) == []                                            # the licence was rolled back too
         assert (await driver_row(env)).techpass_file_id is None
     finally:
         await env.stop()
 
 
 async def test_without_a_key_nothing_is_downloaded_or_stored(tmp_path):
-    env = await start(tmp_path)  # no key: development
+    env = await start(tmp_path)                                                         # no key: development
     try:
-        await send_both(env)  # files not even servable
+        await send_both(env)                                                           # files not even servable
         d = await driver_row(env)
         assert (d.license_file_id, d.techpass_file_id) == ("lic-1", "tp-1")
         assert await server_rows(env) == [] and env.methods("GetFile") == []
@@ -145,8 +135,8 @@ async def test_non_admin_cannot_fetch_the_server_copy(tmp_path):
         await send_both(env)
         d = await driver_row(env)
         await env.user(1)
-        await env.press(1, f"ad:dl:{d.id}")  # a passenger
-        await env.press(20, f"ad:dl:{d.id}")  # the document's own owner
+        await env.press(1, f"ad:dl:{d.id}")                                            # a passenger
+        await env.press(20, f"ad:dl:{d.id}")                                           # the document's own owner
         assert env.alerts()[-2:] == [tx("bot.err.admin_only")] * 2
         assert env.methods("SendDocument") == []
     finally:
@@ -163,19 +153,13 @@ async def test_admin_reject_keeps_the_server_copy_seven_days_then_the_job_purges
         before = utcnow()
         await env.press(50, f"ad:dr:{d.id}")
         rows = await server_rows(env)
-        assert [r.kind for r in rows] == ["license", "techpass"]  # not deleted at once
+        assert [r.kind for r in rows] == ["license", "techpass"]                 # not deleted at once
         for r in rows:
             assert before + timedelta(days=7) <= r.delete_after <= utcnow() + timedelta(days=7)
         # negative: the job leaves it alone while the 7 days run
-        assert (
-            await jobs.purge_documents_once(env.maker, now=utcnow() + timedelta(days=6, hours=23))
-            == 0
-        )
+        assert await jobs.purge_documents_once(env.maker, now=utcnow() + timedelta(days=6, hours=23)) == 0
         assert len(await server_rows(env)) == 2
-        assert (
-            await jobs.purge_documents_once(env.maker, now=utcnow() + timedelta(days=7, minutes=1))
-            == 2
-        )
+        assert await jobs.purge_documents_once(env.maker, now=utcnow() + timedelta(days=7, minutes=1)) == 2
         assert await server_rows(env) == []
         assert env.settings.documents_encryption_key == KEY and documents.enabled(env.settings)
     finally:
@@ -185,13 +169,11 @@ async def test_admin_reject_keeps_the_server_copy_seven_days_then_the_job_purges
 async def test_a_new_upload_after_a_rejection_is_not_purged(tmp_path):
     env = await start(tmp_path, documents_encryption_key=KEY)
     try:
-        env.fake.files.update(
-            {"lic-1": LICENCE, "tp-1": TECHPASS, "lic-2": LICENCE, "tp-2": TECHPASS}
-        )
+        env.fake.files.update({"lic-1": LICENCE, "tp-1": TECHPASS, "lic-2": LICENCE, "tp-2": TECHPASS})
         await send_both(env)
         d = await driver_row(env)
         await env.press(50, f"ad:dr:{d.id}")
-        await send_both(env, "lic-2", "tp-2")  # clearer photos, under review
+        await send_both(env, "lic-2", "tp-2")                                      # clearer photos, under review
         assert all(r.delete_after is None for r in await server_rows(env))
         assert await jobs.purge_documents_once(env.maker, now=utcnow() + timedelta(days=30)) == 0
         assert len(await server_rows(env)) == 2

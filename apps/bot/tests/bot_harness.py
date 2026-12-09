@@ -1,6 +1,5 @@
 """Test harness for the bot: a fake Telegram session (no network, ever), a SQLite database and a tiny "client" that
 feeds updates through the real dispatcher and records everything the bot sends."""
-
 import itertools
 import time
 from datetime import datetime
@@ -42,58 +41,42 @@ class FakeSession(BaseSession):
 
     def __init__(self) -> None:
         super().__init__()
-        self.calls: list[TelegramMethod] = []  # delivered
-        self.failed: list[TelegramMethod] = []  # raised an error
+        self.calls: list[TelegramMethod] = []          # delivered
+        self.failed: list[TelegramMethod] = []         # raised an error
         self.errors: dict[type, Any] = {}
         self._ids = itertools.count(1000)
         self._topics = itertools.count(7000)
-        self.files: dict[str, bytes] = {}  # file_id -> bytes served by getFile + file download
-        self.has_topics = True  # what getMe reports (BotFather: topics in private chats)
+        self.files: dict[str, bytes] = {}              # file_id -> bytes served by getFile + file download
+        self.has_topics = True                         # what getMe reports (BotFather: topics in private chats)
 
     async def close(self) -> None:
         return None
 
     async def stream_content(self, url, *a, **kw):
-        yield self.files[url.rsplit("/", 1)[-1]]  # file_path == file_id in this fake
+        yield self.files[url.rsplit("/", 1)[-1]]                       # file_path == file_id in this fake
 
     async def make_request(self, bot, method, timeout=None):
         err = self.errors.get(type(method))
         if isinstance(err, list):
             err = err.pop(0) if err else None
         if err is not None:
-            self.failed.append(method)  # refused by "Telegram": not delivered
+            self.failed.append(method)                                 # refused by "Telegram": not delivered
             raise err
         self.calls.append(method)
         name = type(method).__name__
         if name.startswith("Send") and hasattr(method, "chat_id"):
-            return Message(
-                message_id=next(self._ids),
-                date=datetime.now(),
-                chat=Chat(id=method.chat_id, type="private"),
-            )
+            return Message(message_id=next(self._ids), date=datetime.now(), chat=Chat(id=method.chat_id, type="private"))
         if name == "GetFile":
             if method.file_id not in self.files:
                 raise TelegramBadRequest(method=method, message="Bad Request: file not found")
-            return File(
-                file_id=method.file_id,
-                file_unique_id=method.file_id + "u",
-                file_path=method.file_id,
-            )
+            return File(file_id=method.file_id, file_unique_id=method.file_id + "u", file_path=method.file_id)
         if name == "GetMe":
             # getMe answers with BotFullInfo; every required flag is off except what a test turns on
-            flags = {
-                n: False
-                for n, f in BotFullInfo.model_fields.items()
-                if f.is_required() and f.annotation is bool
-            }
+            flags = {n: False for n, f in BotFullInfo.model_fields.items() if f.is_required() and f.annotation is bool}
             flags.update(is_bot=True, has_topics_enabled=self.has_topics)
             return BotFullInfo(id=BOT_ID, first_name="TulporGo", username="tulporgobot", **flags)
         if name == "CreateForumTopic":
-            return ForumTopic(
-                message_thread_id=next(self._topics),
-                name=method.name,
-                icon_color=method.icon_color or 0,
-            )
+            return ForumTopic(message_thread_id=next(self._topics), name=method.name, icon_color=method.icon_color or 0)
         if name == "AnswerGuestQuery":
             return SentGuestMessage(inline_message_id="inline-1")
         return True
@@ -124,18 +107,11 @@ def body(method) -> str:
 class Env:
     def __init__(self, tmp_path, **settings_kw) -> None:
         self.url = f"sqlite+aiosqlite:///{(tmp_path / 'bot.db').as_posix()}"
-        self.settings = Settings(
-            database_url=self.url,
-            bot_token="1:TEST",
-            bot_username="tulporgobot",
-            admin_ids=settings_kw.pop("admin_ids", []),
-            **settings_kw,
-        )
+        self.settings = Settings(database_url=self.url, bot_token="1:TEST", bot_username="tulporgobot",
+                                 admin_ids=settings_kw.pop("admin_ids", []), **settings_kw)
         self.bus = InMemoryBus()
         self.fake = FakeSession()
-        self.bot = Bot(
-            "1:TEST", session=self.fake, default=DefaultBotProperties(parse_mode=ParseMode.HTML)
-        )
+        self.bot = Bot("1:TEST", session=self.fake, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
         self._upd = itertools.count(1)
         self._mid = itertools.count(1)
 
@@ -145,13 +121,11 @@ class Env:
             await c.run_sync(Base.metadata.create_all)
         self.maker = make_sessionmaker(self.engine)
         self.dp = build_dispatcher(self.settings, self.maker, self.bus)
-        if probe is not None:  # e.g. a router of another workstream
+        if probe is not None:                                                  # e.g. a router of another workstream
             self.dp.include_router(probe)
         finish_dispatcher(self.dp)
-        self.runtime = await setup(
-            bot=self.bot, maker=self.maker, settings=self.settings, bus=self.bus, jobs=False
-        )
-        delivery.LIMITER.rate = 0.0  # setup() applied the real rate
+        self.runtime = await setup(bot=self.bot, maker=self.maker, settings=self.settings, bus=self.bus, jobs=False)
+        delivery.LIMITER.rate = 0.0                                            # setup() applied the real rate
         return self
 
     async def stop(self):
@@ -163,75 +137,31 @@ class Env:
             reg = Place(kind="region", name_uz="Samarqand viloyati")
             s.add(reg)
             await s.flush()
-            qosh = Place(
-                kind="district",
-                name_uz="Qo'shrabot",
-                name_ru="Кошрабад",
-                parent_id=reg.id,
-                popularity=10,
-                aliases=["koshrabad"],
-            )
-            sam = Place(
-                kind="city",
-                name_uz="Samarqand",
-                name_ru="Самарканд",
-                parent_id=reg.id,
-                popularity=20,
-            )
+            qosh = Place(kind="district", name_uz="Qo'shrabot", name_ru="Кошрабад", parent_id=reg.id, popularity=10,
+                         aliases=["koshrabad"])
+            sam = Place(kind="city", name_uz="Samarqand", name_ru="Самарканд", parent_id=reg.id, popularity=20)
             pas = Place(kind="district", name_uz="Pastdarg'om", parent_id=reg.id, popularity=5)
             s.add_all([qosh, sam, pas])
             await s.flush()
-            for i in range(10):  # 10 mahallas → two pages of 8
-                s.add(
-                    Place(
-                        kind="mahalla",
-                        name_uz=f"Mahalla{i:02d}",
-                        parent_id=qosh.id,
-                        popularity=10 - i,
-                    )
-                )
+            for i in range(10):                                                # 10 mahallas → two pages of 8
+                s.add(Place(kind="mahalla", name_uz=f"Mahalla{i:02d}", parent_id=qosh.id, popularity=10 - i))
             s.add(Place(kind="mahalla", name_uz="Qovunchi", parent_id=sam.id))
             await s.flush()
             self.qosh, self.sam, self.pas = qosh.id, sam.id, pas.id
 
-    async def user(
-        self,
-        uid: int,
-        lang: str = "uz_new",
-        name: str = "Ali",
-        username: str | None = None,
-        phone: str | None = None,
-        admin: bool = False,
-        woman: bool = False,
-        blocked: bool = False,
-    ):
+    async def user(self, uid: int, lang: str = "uz_new", name: str = "Ali", username: str | None = None,
+                   phone: str | None = None, admin: bool = False, woman: bool = False, blocked: bool = False):
         async with session_scope(self.maker) as s:
             u = await users.get_or_create_user(s, uid, username, name)
-            u.lang, u.phone, u.is_admin, u.is_woman, u.is_blocked = (
-                lang,
-                phone,
-                admin,
-                woman,
-                blocked,
-            )
+            u.lang, u.phone, u.is_admin, u.is_woman, u.is_blocked = lang, phone, admin, woman, blocked
         return uid
 
-    async def driver(
-        self,
-        uid: int,
-        plate: str = "30A123BC",
-        lang: str = "uz_new",
-        name: str = "Karim",
-        username: str | None = None,
-        verified: bool = False,
-        docs: bool = False,
-    ):
+    async def driver(self, uid: int, plate: str = "30A123BC", lang: str = "uz_new", name: str = "Karim",
+                     username: str | None = None, verified: bool = False, docs: bool = False):
         await self.user(uid, lang=lang, name=name, username=username, phone="+998903333333")
         async with session_scope(self.maker) as s:
             u = await users.get_or_create_user(s, uid)
-            d = await drivers.register_driver(
-                s, u, self.settings, car_make="Cobalt", car_color="oq", car_plate=plate
-            )
+            d = await drivers.register_driver(s, u, self.settings, car_make="Cobalt", car_color="oq", car_plate=plate)
             if docs or verified:
                 d.license_file_id, d.techpass_file_id = "lic", "tp"
             if verified:
@@ -243,9 +173,7 @@ class Env:
             return await fn(s)
 
     # ---------- feeding updates ----------
-    def _from(
-        self, uid: int, lang: str = "uz", name: str = "Ali", username: str | None = None
-    ) -> dict:
+    def _from(self, uid: int, lang: str = "uz", name: str = "Ali", username: str | None = None) -> dict:
         d = {"id": uid, "is_bot": False, "first_name": name, "language_code": lang}
         if username:
             d["username"] = username
@@ -257,17 +185,9 @@ class Env:
     async def feed(self, **update) -> None:
         await self.dp.feed_raw_update(self.bot, {"update_id": next(self._upd), **update})
 
-    async def say(
-        self, uid: int, text: str | None = None, *, chat: str = "private", **extra
-    ) -> None:
-        msg = {
-            "message_id": next(self._mid),
-            "date": int(time.time()),
-            "chat": self._chat(uid, chat),
-            "from": self._from(
-                uid, name=extra.pop("name", "Ali"), username=extra.pop("username", None)
-            ),
-        }
+    async def say(self, uid: int, text: str | None = None, *, chat: str = "private", **extra) -> None:
+        msg = {"message_id": next(self._mid), "date": int(time.time()), "chat": self._chat(uid, chat),
+               "from": self._from(uid, name=extra.pop("name", "Ali"), username=extra.pop("username", None))}
         if text is not None:
             msg["text"] = text
             if text.startswith("/"):
@@ -277,59 +197,25 @@ class Env:
         await self.feed(message=msg)
 
     async def press(self, uid: int, data: str, name: str = "Ali") -> None:
-        await self.feed(
-            callback_query={
-                "id": str(next(self._upd)),
-                "from": self._from(uid, name=name),
-                "chat_instance": "ci",
-                "data": data,
-                "message": {
-                    "message_id": 500,
-                    "date": int(time.time()),
-                    "chat": self._chat(uid),
-                    "from": {"id": BOT_ID, "is_bot": True, "first_name": "TulporGo"},
-                    "text": "card",
-                },
-            }
-        )
+        await self.feed(callback_query={
+            "id": str(next(self._upd)), "from": self._from(uid, name=name), "chat_instance": "ci", "data": data,
+            "message": {"message_id": 500, "date": int(time.time()), "chat": self._chat(uid),
+                        "from": {"id": BOT_ID, "is_bot": True, "first_name": "TulporGo"}, "text": "card"}})
 
-    async def contact(
-        self, uid: int, phone: str = "+998901234567", owner: int | None = None
-    ) -> None:
-        await self.say(
-            uid, None, contact={"phone_number": phone, "first_name": "Ali", "user_id": owner or uid}
-        )
+    async def contact(self, uid: int, phone: str = "+998901234567", owner: int | None = None) -> None:
+        await self.say(uid, None, contact={"phone_number": phone, "first_name": "Ali", "user_id": owner or uid})
 
     async def photo(self, uid: int, file_id: str = "photo-1") -> None:
-        await self.say(
-            uid,
-            None,
-            photo=[
-                {"file_id": file_id, "file_unique_id": file_id + "u", "width": 90, "height": 90}
-            ],
-        )
+        await self.say(uid, None, photo=[{"file_id": file_id, "file_unique_id": file_id + "u", "width": 90, "height": 90}])
 
     async def guest(self, uid: int, text: str, query_id: str = "gq-1") -> None:
-        await self.feed(
-            guest_message={
-                "message_id": next(self._mid),
-                "date": int(time.time()),
-                "chat": {"id": -1001, "type": "supergroup", "title": "Taksi"},
-                "from": self._from(uid),
-                "text": text,
-                "guest_query_id": query_id,
-            }
-        )
+        await self.feed(guest_message={"message_id": next(self._mid), "date": int(time.time()),
+                                       "chat": {"id": -1001, "type": "supergroup", "title": "Taksi"},
+                                       "from": self._from(uid), "text": text, "guest_query_id": query_id})
 
     # ---------- reading what the bot sent ----------
-    def sent(
-        self, uid: int, kinds=("SendMessage", "SendRichMessage", "EditMessageText", "SendPhoto")
-    ) -> list:
-        return [
-            c
-            for c in self.fake.calls
-            if type(c).__name__ in kinds and getattr(c, "chat_id", None) == uid
-        ]
+    def sent(self, uid: int, kinds=("SendMessage", "SendRichMessage", "EditMessageText", "SendPhoto")) -> list:
+        return [c for c in self.fake.calls if type(c).__name__ in kinds and getattr(c, "chat_id", None) == uid]
 
     def texts(self, uid: int, raw: bool = False) -> list[str]:
         """What the user reads (tags stripped); `raw=True` keeps the HTML (tg-emoji, tg-time...)."""
@@ -362,11 +248,7 @@ class Env:
         return out
 
     def alerts(self) -> list[str]:
-        return [
-            c.text
-            for c in self.fake.calls
-            if type(c).__name__ == "AnswerCallbackQuery" and c.show_alert
-        ]
+        return [c.text for c in self.fake.calls if type(c).__name__ == "AnswerCallbackQuery" and c.show_alert]
 
     def methods(self, name: str) -> list:
         return [c for c in self.fake.calls if type(c).__name__ == name]
@@ -403,21 +285,11 @@ async def new_request(env, uid: int, seats: int = 1, hint: int | None = None, **
 
     async def create(s):
         p = await s.scalar(select(User).where(User.tg_id == uid))
-        r = await rides.create_request(
-            s,
-            p,
-            env.settings,
-            from_text="Qo'shrabot",
-            to_text="Samarqand",
-            from_place_id=env.qosh,
-            to_place_id=env.sam,
-            seats=seats,
-            **kw,
-        )
+        r = await rides.create_request(s, p, env.settings, from_text="Qo'shrabot", to_text="Samarqand",
+                                       from_place_id=env.qosh, to_place_id=env.sam, seats=seats, **kw)
         if hint:
             r.price_hint = hint
         return r.id
-
     rid = await env.db(create)
     await env.bus.publish(RequestCreated(rid))
     return rid
@@ -427,27 +299,19 @@ async def offer_by_ui(env, driver_uid: int, rid: int, amount: str) -> int:
     """The driver taps "Taklif berish" → "Boshqa narx" and types the price. Returns the offer id."""
     from sqlalchemy import select
     from tulporgo_core.models import Offer
-
     await env.press(driver_uid, f"ofp:{rid}")
     await env.press(driver_uid, f"ofc:{rid}")
     await env.say(driver_uid, amount)
-    return await env.db(
-        lambda s: s.scalar(
-            select(Offer.id).where(Offer.request_id == rid).order_by(Offer.id.desc())
-        )
-    )
+    return await env.db(lambda s: s.scalar(select(Offer.id).where(Offer.request_id == rid).order_by(Offer.id.desc())))
 
 
 # ---------- fixtures (imported by every test module: a `conftest.py` here would shadow the core tests' `conftest`) ----------
 
-
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch):
     """No real sleeping and no rate limit in tests; nothing here touches the network."""
-
     async def no_sleep(_):
         return None
-
     monkeypatch.setattr(delivery, "sleep", no_sleep)
     monkeypatch.setattr(delivery.LIMITER, "rate", 0.0)
     delivery.LIMITER._next = 0.0
@@ -468,7 +332,6 @@ async def env(tmp_path):
 @pytest.fixture
 async def free_env(tmp_path):
     from datetime import date, timedelta
-
     e = await Env(tmp_path, free_period_until=date.today() + timedelta(days=30)).start()
     await e.seed_places()
     yield e
