@@ -1,13 +1,14 @@
 from datetime import timedelta
 
 import pytest
-from conftest import make_driver, make_user
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.events import OfferAccepted, RequestCreated
 from tulporgo_core.infrastructure.models import Trip
 from tulporgo_core.services import rides
 from tulporgo_core.shared.enums import OfferStatus, RequestStatus, TripStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
+
+from conftest import make_driver, make_user
 
 
 async def _request(s, settings, places, bus=None, **kw):
