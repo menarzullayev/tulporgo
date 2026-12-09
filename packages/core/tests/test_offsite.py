@@ -4,7 +4,7 @@ import os
 from datetime import datetime, timedelta
 
 import pytest
-from tulporgo_core import offsite
+from tulporgo_core.infrastructure import offsite
 from tulporgo_core.infrastructure.config import Settings
 
 SECRET = b"PG-DUMP passport AA1234567 +998901234567 "

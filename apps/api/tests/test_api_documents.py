@@ -4,8 +4,8 @@ import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import select
 from test_api_driver import JPEG, PNG, files, register
+from tulporgo_core.infrastructure import documents
 from tulporgo_core.infrastructure.models import Driver, DriverDocument
-from tulporgo_core.services import documents
 
 pytest_plugins = ["api_fixtures"]
 

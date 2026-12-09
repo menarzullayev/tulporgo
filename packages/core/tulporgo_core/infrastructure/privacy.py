@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tulporgo_core.infrastructure import documents
 from tulporgo_core.infrastructure.db import rowcount, utcnow
 from tulporgo_core.infrastructure.events import EventBus, UserbotStopped
 from tulporgo_core.infrastructure.models import (
@@ -32,7 +33,6 @@ from tulporgo_core.infrastructure.models import (
     UserbotGroup,
     UserbotPost,
 )
-from tulporgo_core.services import documents
 from tulporgo_core.shared.enums import (
     DriverStatus,
     OfferStatus,

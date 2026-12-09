@@ -15,10 +15,10 @@ from aiogram.types import BufferedInputFile, CallbackQuery, Message
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from tulporgo_core.infrastructure import privacy
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, User, UserbotAccount
-from tulporgo_core.services import privacy
 
 from .common import PRIVATE, btn, kb, show
 

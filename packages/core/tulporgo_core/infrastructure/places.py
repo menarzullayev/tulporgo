@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure.models import Place
 from tulporgo_core.shared.enums import PlaceKind
 
-DATA = Path(__file__).resolve().parent / "data"
+DATA = Path(__file__).resolve().parents[1] / "data"  # the data folder stays at tulporgo_core/data
 APOS = "'‘’ʻʼ`"
 CYR = {
     "а": "a",

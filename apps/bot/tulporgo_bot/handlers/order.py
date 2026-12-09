@@ -17,8 +17,8 @@ from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Place, User
-from tulporgo_core.parser import parse
-from tulporgo_core.places import PlaceIndex
+from tulporgo_core.infrastructure.parser import parse
+from tulporgo_core.infrastructure.places import PlaceIndex
 from tulporgo_core.shared.enums import Lang, RequestSource
 
 from .. import ephemeral

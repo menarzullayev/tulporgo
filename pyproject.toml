@@ -106,7 +106,7 @@ allowed-confusables = ["‘", "’", "ʻ", "ʼ", "´", "–"]
 "**/locales/**" = ["RUF001", "RUF002", "RUF003"]
 # CLI and operator scripts: print is the program output (ruling 0008.22, permanent)
 "packages/core/tulporgo_core/infrastructure/manage.py" = ["T201"]
-"packages/core/tulporgo_core/offsite.py" = ["T201", "N803"]
+"packages/core/tulporgo_core/infrastructure/offsite.py" = ["T201", "N803"]
 "apps/api/tulporgo_api/export_i18n.py" = ["T201"]
 "apps/api/tulporgo_api/export_openapi.py" = ["T201"]
 # shortcut: legacy package and app code (relative imports, exception names N818, asserts, bare datetimes, ambiguous text in docstrings);
@@ -146,12 +146,11 @@ root_packages = ["tulporgo_core", "tulporgo_payments", "tulporgo_api", "tulporgo
 include_external_packages = false
 
 [[tool.importlinter.contracts]]
-name = "shared imports no infrastructure, no services, no app or payments package"
+name = "shared imports no infrastructure, no app or payments package"
 type = "forbidden"
 source_modules = ["tulporgo_core.shared"]
 forbidden_modules = [
     "tulporgo_core.infrastructure",
-    "tulporgo_core.services",
     "tulporgo_payments",
     "tulporgo_api",
     "tulporgo_bot",
@@ -159,18 +158,17 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "infrastructure imports no services and no app package"
+name = "infrastructure imports no app package"
 type = "forbidden"
 source_modules = ["tulporgo_core.infrastructure"]
-forbidden_modules = ["tulporgo_core.services", "tulporgo_api", "tulporgo_bot", "tulporgo_userbot"]
+forbidden_modules = ["tulporgo_api", "tulporgo_bot", "tulporgo_userbot"]
 
 [[tool.importlinter.contracts]]
-name = "domain imports no infrastructure, services, payments or app package"
+name = "domain imports no infrastructure, payments or app package"
 type = "forbidden"
 source_modules = ["tulporgo_core.domain"]
 forbidden_modules = [
     "tulporgo_core.infrastructure",
-    "tulporgo_core.services",
     "tulporgo_payments",
     "tulporgo_api",
     "tulporgo_bot",

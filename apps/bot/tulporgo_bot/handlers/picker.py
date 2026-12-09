@@ -13,7 +13,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure.models import Place
-from tulporgo_core.places import PlaceIndex
+from tulporgo_core.infrastructure.places import PlaceIndex
 from tulporgo_core.shared import i18n
 from tulporgo_core.shared.enums import Lang, PlaceKind
 from tulporgo_core.shared.text.alphabet import convert

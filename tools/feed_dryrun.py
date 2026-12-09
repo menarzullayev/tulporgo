@@ -254,7 +254,7 @@ async def _preflight(bot, maker, to_owner: bool) -> bool:
             try:
                 await bot.get_chat(target)
                 print(f"preflight: driver {d.id} -> chat ...{str(target)[-3:]} OK")
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:
                 ok = False
                 print(
                     f"preflight: driver {d.id} -> chat ...{str(target)[-3:]}: {getattr(e, 'message', e)}\n"
@@ -323,7 +323,7 @@ async def _run(minutes: float, to_owner: bool = False) -> None:
             if msg.chat_id in self._assigned.get(account_id, set()):
                 stats["messages"] += 1
                 current["at"] = msg.sent_at
-                from tulporgo_core.groupscan import detect
+                from tulporgo_core.infrastructure.groupscan import detect
 
                 idx = self._index
                 det = detect(msg.text, idx) if idx else None

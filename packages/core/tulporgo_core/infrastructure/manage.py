@@ -18,7 +18,7 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
-from tulporgo_core import places
+from tulporgo_core.infrastructure import places
 from tulporgo_core.infrastructure.config import get_settings
 from tulporgo_core.infrastructure.db import make_engine, make_sessionmaker, session_scope
 from tulporgo_core.infrastructure.models import Place

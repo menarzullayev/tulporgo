@@ -1,8 +1,8 @@
 """The shipped places data (tulporgo_core/data) loads and resolves what passengers actually type."""
 
 import pytest
-from tulporgo_core.parser import parse
-from tulporgo_core.places import PlaceIndex, seed
+from tulporgo_core.infrastructure.parser import parse
+from tulporgo_core.infrastructure.places import PlaceIndex, seed
 
 
 @pytest.fixture
@@ -55,7 +55,7 @@ async def test_linking_i_needs_a_suffix(idx):
 
 
 async def test_survey_message_with_cyrillic_navoiy(idx):
-    from tulporgo_core.groupscan import detect
+    from tulporgo_core.infrastructure.groupscan import detect
 
     d = detect("Навойига кишлокдан 1киши бор хозирга", idx)
     assert (
@@ -67,7 +67,7 @@ async def test_survey_message_with_cyrillic_navoiy(idx):
 
 
 async def test_generic_village_is_not_a_place(idx):
-    from tulporgo_core.groupscan import detect
+    from tulporgo_core.infrastructure.groupscan import detect
 
     d = detect("Shahardan qishloqga 3 kishi bor hozirga", idx)  # survey message
     assert (
@@ -130,10 +130,10 @@ async def test_approved_landmarks_resolve_to_their_district(idx):
 
 
 async def test_real_corridor_makes_dagbit_on_the_way(idx):
-    from tulporgo_core.groupscan import Detection
+    from tulporgo_core.infrastructure.groupfeed import filter_matches
+    from tulporgo_core.infrastructure.groupscan import Detection
     from tulporgo_core.infrastructure.models import DriverFilter
-    from tulporgo_core.places import corridors
-    from tulporgo_core.services.groupfeed import filter_matches
+    from tulporgo_core.infrastructure.places import corridors
     from tulporgo_core.shared.enums import RequestKind
 
     roads = corridors(idx)
@@ -172,7 +172,7 @@ async def test_real_corridor_makes_dagbit_on_the_way(idx):
     ],
 )
 async def test_survey_routes(idx, text, frm, to):
-    from tulporgo_core.groupscan import detect
+    from tulporgo_core.infrastructure.groupscan import detect
 
     d = detect(text, idx)
     assert d is not None
@@ -182,7 +182,7 @@ async def test_survey_routes(idx, text, frm, to):
 
 
 async def test_suffix_role(idx):
-    from tulporgo_core.parser import suffix_role
+    from tulporgo_core.infrastructure.parser import suffix_role
 
     assert suffix_role("Nurotadan", idx) == "from" and suffix_role("Sebistonda", idx) == "from"
     assert suffix_role("Samarqandga", idx) == "to"
@@ -220,7 +220,7 @@ async def test_kenjebaev_names_have_their_letters_back(idx):
 def test_renames_match_the_mahalla_list():
     import csv
 
-    from tulporgo_core.places import DATA
+    from tulporgo_core.infrastructure.places import DATA
 
     names = {
         (r["district_uz"], r["mahalla_uz"])

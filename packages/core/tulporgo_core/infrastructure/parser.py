@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta, timezone
 
-from tulporgo_core.places import PlaceIndex, PlaceRef, key, strip_suffix, to_latin
+from tulporgo_core.infrastructure.places import PlaceIndex, PlaceRef, key, strip_suffix, to_latin
 
 UZT = timezone(timedelta(hours=5))
 # All word lists are in Latin: the input is transliterated first (to_latin), so Cyrillic/Russian arrive as Latin.
