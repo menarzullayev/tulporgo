@@ -275,15 +275,17 @@ async def test_plan_to_months_to_providers_navigation(env):
 
 async def test_unconfigured_providers_not_offered(tmp_path):
     e, eng = await make_env(tmp_path, click_secret_key="", payme_key="", p2p_card_number="")
-    tg = await e.seed_driver()
-    await e.press(tg, "pay:mo:pro:1")
-    assert [b.callback_data for b in buttons(e.of(EditMessageText)[-1])][:1] == [
-        "pay:go:pro:1:stars"
-    ]
-    await e.press(tg, "pay:tc:pro:1:click")  # forged callback for a hidden provider
-    assert e.last_alert()[1] is True and await e.payments() == []
-    detach_routers()
-    await eng.dispose()
+    try:
+        tg = await e.seed_driver()
+        await e.press(tg, "pay:mo:pro:1")
+        assert [b.callback_data for b in buttons(e.of(EditMessageText)[-1])][:1] == [
+            "pay:go:pro:1:stars"
+        ]
+        await e.press(tg, "pay:tc:pro:1:click")  # forged callback for a hidden provider
+        assert e.last_alert()[1] is True and await e.payments() == []
+    finally:
+        detach_routers()
+        await eng.dispose()
 
 
 async def test_forged_callbacks_are_harmless(env):
@@ -646,13 +648,15 @@ async def test_no_payment_or_invoice_without_terms_confirmation(env, provider):
 
 async def test_terms_screen_shows_stars_price_and_rejects_hidden_provider(tmp_path):
     e, eng = await make_env(tmp_path, click_secret_key="")
-    tg = await e.seed_driver()
-    await e.press(tg, "pay:go:pro:1:stars")
-    assert f"{round(59_000 / 165)} Stars" in e.of(EditMessageText)[-1].text
-    await e.press(tg, "pay:go:pro:1:click")
-    assert e.last_alert()[1] is True and await e.payments() == []
-    detach_routers()
-    await eng.dispose()
+    try:
+        tg = await e.seed_driver()
+        await e.press(tg, "pay:go:pro:1:stars")
+        assert f"{round(59_000 / 165)} Stars" in e.of(EditMessageText)[-1].text
+        await e.press(tg, "pay:go:pro:1:click")
+        assert e.last_alert()[1] is True and await e.payments() == []
+    finally:
+        detach_routers()
+        await eng.dispose()
 
 
 async def test_terms_screen_blocked_during_free_period(free_env):
