@@ -12,17 +12,17 @@ jobs:
   # Standard Python gate (decision 0007.13): uv sync --locked, ruff, mypy, pytest, build, audit, gitleaks.
   # PR1 settings (orchestrator rules): legacy coverage gate off (0008.16), no Fluent or Docker gate yet.
   python:
-    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.9
+    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.10
     with:
       mode: standard
-      coverage-source: "apps packages"
+      coverage-source: "."
       # 0008.16: PR1/PR2 untested legacy lines; PR3 restores 80
       diff-cover-min: 0
       # tier-A files and Fluent keys come in PR3/PR4
       required-files: false
       fluent-check: false
       test-command: "pytest -q"
-      standards-ref: v1.9
+      standards-ref: v1.10
       logging-smoke-required: true
 
   # TypeScript mini app (decision 0007.14). Legacy npm mode until the pnpm move.
@@ -77,7 +77,7 @@ jobs:
         options: >-
           --health-cmd "mysqladmin ping -ptest" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      TULPORGO_TEST_DATABASE_URL: mysql+aiomysql://root:test@127.0.0.1:3306/tulporgo_test
+      TULPORGO_TEST_DATABASE_URL: mysql+asyncmy://root:test@127.0.0.1:3306/tulporgo_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
