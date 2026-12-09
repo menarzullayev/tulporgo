@@ -32,9 +32,10 @@ def log_context[**P, R](func: Callable[P, Awaitable[R]]) -> Callable[P, Awaitabl
         structlog.contextvars.bind_contextvars(
             handler=f"{func.__module__}.{func.__qualname__}", **_event_ids(event)
         )
-        try:
-            return await func(*args, **kwargs)
-        finally:
-            structlog.contextvars.clear_contextvars()
+        result = await func(*args, **kwargs)
+        # On an error the context stays: the framework logs the exception after this frame, and the
+        # next event starts clean.
+        structlog.contextvars.clear_contextvars()
+        return result
 
     return wrapper

@@ -1,14 +1,18 @@
 """Tests of the logging template (decisions 0008.75-0008.79): JSON, masking, context, middlewares."""
 
+import asyncio
 import io
 import json
 import logging
 from collections.abc import MutableMapping
+from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import structlog
+from aiogram import Bot, Dispatcher
+from aiogram.types import Chat, ErrorEvent, Message, Update, User
 
 from tulporgo.observability.context_aiogram import HandlerLogContext, UpdateLogContext
 from tulporgo.observability.context_asgi import RequestLogContext
@@ -207,3 +211,77 @@ async def test_asgi_middleware_binds_request_id() -> None:
     await RequestLogContext(app)(scope, receive, send)
     assert seen["request_id"] != "bad id; drop table"
     assert len(seen["request_id"]) == 32
+
+
+async def test_aiogram_error_handler_still_sees_the_context() -> None:
+    """The framework logs a handler error after the middleware frame: ids must survive until then."""
+    dp = Dispatcher()
+    dp.update.outer_middleware(UpdateLogContext())
+    dp.message.middleware(HandlerLogContext())
+    seen: dict[int, dict[str, Any]] = {}
+
+    async def fails(message: Message) -> None:
+        await asyncio.sleep(0.001 * (message.message_id % 3))
+        raise ValueError("boom")
+
+    async def on_error(event: ErrorEvent) -> bool:
+        seen[event.update.update_id] = dict(structlog.contextvars.get_contextvars())
+        return True
+
+    dp.message.register(fails)
+    dp.errors.register(on_error)
+
+    def update(n: int) -> Update:
+        message = Message(
+            message_id=n,
+            date=datetime.now(UTC),
+            chat=Chat(id=-n, type="private"),
+            from_user=User(id=1000 + n, is_bot=False, first_name="A"),
+            text="t",
+        )
+        return Update(update_id=n, message=message)
+
+    bot = Bot("123456:" + "A" * 35)
+    await asyncio.gather(
+        *(asyncio.create_task(dp.feed_update(bot, update(n))) for n in range(1, 31))
+    )
+    for n in range(1, 31):
+        assert seen[n]["user_id"] == 1000 + n
+        assert seen[n]["chat_id"] == -n
+        assert seen[n]["update_id"] == n
+        assert "fails" in seen[n]["handler"]
+
+
+async def test_telethon_error_outside_the_wrapper_still_has_the_ids() -> None:
+    """The caller logs after the wrapper's frame is gone; the ids must outlive it, then the next event starts clean."""
+
+    @log_context
+    async def fails(event: Any) -> None:
+        raise ValueError("boom")
+
+    @log_context
+    async def ok(event: Any) -> dict[str, Any]:
+        return dict(structlog.contextvars.get_contextvars())
+
+    with pytest.raises(ValueError, match="boom"):
+        await fails(SimpleNamespace(id=3, sender_id=7, chat_id=9))
+    ctx = structlog.contextvars.get_contextvars()
+    assert (ctx["update_id"], ctx["user_id"], ctx["chat_id"]) == (3, 7, 9)
+
+    seen = await ok(SimpleNamespace(id=4, sender_id=8, chat_id=10))
+    assert (seen["update_id"], seen["user_id"], seen["chat_id"]) == (4, 8, 10)
+    assert (
+        "fails" not in seen["handler"]
+    )  # the next event carries its own handler name, not the failed one
+    structlog.contextvars.clear_contextvars()
+
+
+async def test_asgi_error_outside_the_middleware_still_has_the_request_id() -> None:
+    async def app(scope: Any, receive: Any, send: Any) -> None:
+        raise ValueError("boom")
+
+    scope = {"type": "http", "method": "GET", "path": "/x", "headers": [(b"x-request-id", b"r1")]}
+    with pytest.raises(ValueError, match="boom"):
+        await RequestLogContext(app)(scope, cast(Any, None), cast(Any, None))
+    assert structlog.contextvars.get_contextvars()["request_id"] == "r1"
+    structlog.contextvars.clear_contextvars()
