@@ -12,9 +12,9 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import CreateForumTopic, GetMe, SendMessage, SendRichMessage
 from bot_harness import new_request, offer_by_ui, tx
 from sqlalchemy import select
-from tulporgo_bot.infrastructure import delivery
+from tulporgo_bot.infrastructure import delivery, topics
 from tulporgo_bot.infrastructure.config import BotExtra, get_extra
-from tulporgo_bot.presentation import topics, widgets
+from tulporgo_bot.presentation import widgets
 from tulporgo_bot.presentation.handlers import commands
 from tulporgo_bot.presentation.handlers.common import bind
 from tulporgo_bot.presentation.widgets import SendWidget, WidgetError, check_widget

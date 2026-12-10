@@ -4,8 +4,7 @@ from datetime import datetime, timedelta
 
 from bot_harness import new_request, offer_by_ui, tx
 from sqlalchemy import select, update
-from tulporgo_bot.infrastructure import delivery
-from tulporgo_bot.presentation import jobs
+from tulporgo_bot.infrastructure import delivery, jobs
 from tulporgo_bot.presentation.handlers import setup
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.models import Offer, RideRequest, Trip
