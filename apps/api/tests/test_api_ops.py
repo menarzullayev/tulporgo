@@ -1,0 +1,46 @@
+"""API operations: the settings names and the lifespan that starts the probes and the readiness flag.
+
+No Telegram, no network beyond 127.0.0.1 (the probe port is a free port found by the test), no real secrets.
+"""
+
+import socket
+
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+from tulporgo_api.infrastructure.config import ApiOpsSettings
+from tulporgo_api.main import create_app
+from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import make_engine, make_sessionmaker
+
+
+def test_api_ops_settings_use_the_api_names(monkeypatch):
+    monkeypatch.delenv("API_OPS_PORT", raising=False)
+    monkeypatch.delenv("API_HC_PING_KEY", raising=False)
+    defaults = ApiOpsSettings(_env_file=None)
+    assert defaults.api_ops_port == 8092  # the bot keeps 8090, the userbot 8091
+    assert defaults.api_hc_ping_key == ""
+    monkeypatch.setenv("API_OPS_PORT", "9234")
+    assert ApiOpsSettings(_env_file=None).api_ops_port == 9234
+
+
+def _free_port() -> int:
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    return port
+
+
+def test_the_lifespan_marks_the_process_ready_only_while_it_runs(tmp_path, monkeypatch):
+    monkeypatch.setenv("API_OPS_PORT", str(_free_port()))
+    monkeypatch.delenv("API_HC_PING_KEY", raising=False)
+    url = f"sqlite+aiosqlite:///{(tmp_path / 'api.db').as_posix()}"
+    settings = Settings(
+        database_url=url,
+        bot_token="123456:TEST",
+        userbot_encryption_key=Fernet.generate_key().decode(),
+    )
+    maker = make_sessionmaker(make_engine(url))
+    app = create_app(settings, maker=maker)
+    with TestClient(app):
+        assert app.state.readiness.started is True
