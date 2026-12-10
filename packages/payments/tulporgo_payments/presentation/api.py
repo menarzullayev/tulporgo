@@ -17,10 +17,12 @@ from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import User
 
-from . import service
-from .providers import available_providers, click, payme
-from .providers.base import TgCall
-from .providers.stars import http_tg_call
+from ..application import ports, service
+from ..infrastructure.providers import available_providers, click, get_provider, payme
+from ..infrastructure.providers.base import TgCall
+from ..infrastructure.providers.stars import http_tg_call
+
+ports.register_gateways(get_provider)
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 

@@ -5,9 +5,9 @@ from pay_helpers import make_driver, make_settings, make_user
 from tulporgo_core.infrastructure import billing
 from tulporgo_core.shared.enums import PaymentStatus, Plan
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
-from tulporgo_payments import service
-from tulporgo_payments.providers import PROVIDERS, available_providers, get_provider
-from tulporgo_payments.providers.base import GatewayProvider
+from tulporgo_payments.application import service
+from tulporgo_payments.infrastructure.providers import PROVIDERS, available_providers, get_provider
+from tulporgo_payments.infrastructure.providers.base import GatewayProvider
 
 
 async def test_checkout_amount_comes_from_decision_10_prices(s, cfg):

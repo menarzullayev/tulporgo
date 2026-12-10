@@ -8,8 +8,8 @@ import pytest
 from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
 from pay_helpers import CLICK_SECRET, make_driver
 from tulporgo_core.shared.enums import PaymentStatus
-from tulporgo_payments import service
-from tulporgo_payments.providers import click
+from tulporgo_payments.application import service
+from tulporgo_payments.infrastructure.providers import click
 
 
 def md5(*parts) -> str:

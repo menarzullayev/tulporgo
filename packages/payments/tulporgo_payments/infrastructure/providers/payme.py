@@ -24,7 +24,7 @@ from tulporgo_core.infrastructure.models import Payment
 from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_core.shared.errors import Conflict
 
-from .. import service
+from ...application import service
 from .base import GatewayProvider
 
 CHECKOUT = "https://checkout.paycom.uz"

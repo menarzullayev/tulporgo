@@ -8,8 +8,8 @@ from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.models import Payment
 from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
-from tulporgo_payments import service
-from tulporgo_payments.providers import get_provider, stars
+from tulporgo_payments.application import service
+from tulporgo_payments.infrastructure.providers import get_provider, stars
 
 
 async def checkout(s, cfg, months=1, plan="pro"):

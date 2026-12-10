@@ -54,7 +54,7 @@ async def run_reminders(
 ) -> int:
     """Message drivers whose paid/trial period ends within 3 days. Never during the free period (nothing to renew).
     Dedupe is per (driver, expiry) in memory: a restart can repeat a reminder once, never spam it."""
-    from . import bot as botmod
+    from ..presentation import bot as botmod
 
     now = now or utcnow()
     sent = _SENT if sent is None else sent
@@ -99,7 +99,7 @@ def setup_jobs(
     settings: Settings,
     bus: InMemoryBus | None = None,
 ) -> JobsHandle:
-    from . import bot as botmod
+    from ..presentation import bot as botmod
 
     botmod.STATE["maker"] = maker
     tasks: list[asyncio.Task[Any]] = []

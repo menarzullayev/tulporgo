@@ -21,7 +21,7 @@ OPTIONAL_ROUTERS = [
     "tulporgo_api.routes:router",
     "tulporgo_api.legal:router",
     "tulporgo_userbot.api:router",
-    "tulporgo_payments.api:router",
+    "tulporgo_payments.presentation.api:router",
 ]
 
 
