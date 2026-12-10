@@ -3,7 +3,7 @@
 Pure in-memory checks with a fake clock: no network, no Telegram, no secrets.
 """
 
-from tulporgo_api.routes import auth_telegram as at
+from tulporgo_api.presentation import auth_telegram as at
 
 
 class Clock:

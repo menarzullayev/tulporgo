@@ -14,7 +14,14 @@ from tulporgo_core.shared.enums import OfferStatus, RequestSource
 from tulporgo_core.shared.errors import Forbidden, NotFound
 
 from ..deps import current_user, get_bus, get_session, get_settings
-from .common import Outbox, commit_and_publish, get_outbox, offer_view, request_view, to_utc_naive
+from ..presentation.common import (
+    Outbox,
+    commit_and_publish,
+    get_outbox,
+    offer_view,
+    request_view,
+    to_utc_naive,
+)
 from .trips import trip_payload
 
 router = APIRouter(tags=["requests"])

@@ -13,7 +13,7 @@ from tulporgo_core.shared.enums import Lang
 from tulporgo_core.shared.errors import Invalid
 
 from ..deps import current_user, get_session, get_settings
-from .common import driver_card, referral_link
+from ..presentation.common import driver_card, referral_link
 
 router = APIRouter(tags=["me"])
 

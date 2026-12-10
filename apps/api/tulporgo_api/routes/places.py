@@ -12,7 +12,7 @@ from tulporgo_core.infrastructure.places import PlaceIndex
 from tulporgo_core.shared.errors import NotFound
 
 from ..deps import current_user, get_session
-from .common import place_view
+from ..presentation.common import place_view
 
 router = APIRouter(prefix="/places", tags=["places"])
 INDEX_TTL = (

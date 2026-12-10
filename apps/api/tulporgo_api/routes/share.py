@@ -12,7 +12,7 @@ from tulporgo_core.shared.enums import TripStatus
 from tulporgo_core.shared.errors import NotFound
 
 from ..deps import get_session
-from .common import to_local_iso
+from ..presentation.common import to_local_iso
 
 router = APIRouter(prefix="/share", tags=["share"])
 
