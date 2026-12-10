@@ -3,13 +3,19 @@
 No network beyond 127.0.0.1, no database (the ping is a fake), no Telegram. The port tests bind throw-away sockets.
 """
 
+import logging
+import secrets
 import socket
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from sentry_sdk.envelope import Envelope
+from sentry_sdk.transport import Transport
 from tulporgo_userbot.infrastructure.config import UserbotOpsSettings
 
 from tulporgo.observability.probes import Readiness, create_app, serve
+
+from tulporgo.observability.errors import init_error_reporting
 
 
 async def _ping_ok() -> None:
@@ -102,3 +108,33 @@ def test_the_ping_key_is_read_from_the_unprefixed_name_only(monkeypatch):
     assert UserbotOpsSettings(_env_file=None).userbot_hc_ping_key == ""
     monkeypatch.setenv("USERBOT_HC_PING_KEY", "userbot-key-placeholder")
     assert UserbotOpsSettings(_env_file=None).userbot_hc_ping_key == "userbot-key-placeholder"
+
+
+class _FakeTransport(Transport):
+    """Records the envelopes Sentry would send; nothing leaves the process."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.envelopes: list[Envelope] = []
+
+    def capture_envelope(self, envelope: Envelope) -> None:
+        self.envelopes.append(envelope)
+
+
+def _leaky_call(private: str) -> None:
+    raise ValueError("input rejected")  # the error type must reach Sentry; the local value must not
+
+
+def test_a_logged_exception_gives_one_event_without_local_values():
+    transport = _FakeTransport()
+    init_error_reporting("https://public@example.com/1", "test", transport=transport)
+    private = "PRIVATE-" + secrets.token_hex(8)  # a runtime value: never a literal in the source
+    try:
+        _leaky_call(private)
+    except ValueError:
+        logging.getLogger("tulporgo_userbot.test").exception("could not process the request")
+    events = [item for env in transport.envelopes for item in env.items if item.type == "event"]
+    assert len(events) == 1
+    text = b"".join(env.serialize() for env in transport.envelopes).decode("utf-8", "replace")
+    assert "ValueError" in text
+    assert private not in text
