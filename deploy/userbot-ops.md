@@ -18,3 +18,7 @@
 2. `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8091/ready` returns 200 after startup, and 503 while the database is down.
 3. From outside: `curl -s --max-time 5 https://<domain>:8091/health` fails (the port is not published).
 4. Healthchecks shows the check `tulporgo-userbot` as up within one minute (only when `USERBOT_HC_PING_KEY` is set).
+
+## Why there is no get_me loop (decision, orchestrator, 2026-12-11)
+- The userbot makes no Bot API calls. A periodic `get_me` for each driver account would send extra traffic on the drivers' own Telegram accounts, which is a flood risk.
+- Ready = the worker has started and the database answers `SELECT 1` within 3 s. The Healthchecks ping follows that rule and nothing else.
