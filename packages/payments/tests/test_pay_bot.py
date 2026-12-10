@@ -40,8 +40,7 @@ from tulporgo_core.infrastructure.events import InMemoryBus, PaymentConfirmed
 from tulporgo_core.infrastructure.models import Driver, Payment, User
 from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_payments import TERMS_URL
-from tulporgo_payments.infrastructure import jobs
-from tulporgo_payments.presentation import bot as paybot
+from tulporgo_payments.infrastructure import jobs, notify
 
 ADMIN = 900
 _n = itertools.count(1)
@@ -173,7 +172,7 @@ async def make_env(tmp_path, **cfg_kw):
     bot = Bot("123456:TEST", session=session)
     detach_routers()
     dp = build_dispatcher(cfg, maker, bus)
-    paybot.STATE["maker"] = maker
+    notify.STATE["maker"] = maker
     return Env(maker, cfg, bus, bot, dp, session), eng
 
 
@@ -622,7 +621,7 @@ async def test_setup_jobs_notifies_driver_for_payments_confirmed_elsewhere(env):
             break
     handle.cancel()
     assert len([t for t in env.texts(tg) if "Payment received" in t]) == 1
-    await asyncio.gather(*paybot.PENDING, return_exceptions=True)
+    await asyncio.gather(*notify.PENDING, return_exceptions=True)
     assert (
         len([t for t in env.texts(tg) if "Payment received" in t]) == 1
     )  # notified flag prevents repeats

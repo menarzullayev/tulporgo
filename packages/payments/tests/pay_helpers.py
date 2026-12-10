@@ -55,3 +55,11 @@ async def make_payment(s, user, provider, plan=Plan.PRO, months=1, settings=None
     return await billing.create_payment(
         s, user, provider, plan, months, currency=cur, settings=settings
     )
+
+
+def start_checkout(*args, **kwargs):
+    """service.start_checkout with the real gateway registry, as the presentation modules pass it."""
+    from tulporgo_payments.application import service
+    from tulporgo_payments.infrastructure.providers import get_provider
+
+    return service.start_checkout(*args, gateways=get_provider, **kwargs)

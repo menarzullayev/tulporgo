@@ -9,10 +9,8 @@ Handlers receive the W1 context (`session, settings, bus, user, lang, t`). Callb
 Everything works with plain text + plain buttons; styles (Bot API 9.4) are only decoration.
 """
 
-import asyncio
 import logging
 import re
-from datetime import date, datetime
 from typing import Any
 
 from aiogram import Bot, F, Router
@@ -23,7 +21,6 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
     BotSubscriptionUpdated,
     CallbackQuery,
-    InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
     PreCheckoutQuery,
@@ -42,12 +39,18 @@ from tulporgo_core.shared.errors import DomainError
 from tulporgo_core.shared.i18n import lang_of, t
 
 from .. import TERMS_URL
-from ..application import ports, service
+from ..application import service
 from ..infrastructure.jobs import run_reminders, setup_jobs  # noqa: F401  (setup_jobs is called by the bot)
+from ..infrastructure.notify import (
+    STATE,
+    _send,
+    btn,
+    fmt_date,
+    kb,
+    notify_paid,
+    plan_name,
+)
 from ..infrastructure.providers import available_providers, get_provider, p2p, stars
-
-ports.register_gateways(get_provider)
-
 
 log = logging.getLogger(__name__)
 router = Router(name="payments")
@@ -64,24 +67,6 @@ class Receipt(StatesGroup):
 
 def money(n: int) -> str:
     return f"{n:,}".replace(",", " ")
-
-
-def fmt_date(dt: date | datetime | None) -> str:
-    return dt.strftime("%d.%m.%Y") if dt else "—"
-
-
-def plan_name(plan: str, lang: Lang) -> str:
-    return t(f"pay.plan.{plan}", lang)
-
-
-def btn(
-    text: str, *, data: str | None = None, url: str | None = None, style: str | None = None
-) -> InlineKeyboardButton:
-    return InlineKeyboardButton(text=text, callback_data=data, url=url, style=style)
-
-
-def kb(rows: list[list[InlineKeyboardButton]]) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 async def reply(message: Message, text: str, markup: InlineKeyboardMarkup | None = None) -> object:
@@ -334,7 +319,9 @@ async def cb_go(
     except IndexError, ValueError:
         return await cb.answer()
     try:
-        c = await service.start_checkout(session, user, settings, provider, plan_s, months)
+        c = await service.start_checkout(
+            session, user, settings, provider, plan_s, months, gateways=get_provider
+        )
     except DomainError as e:
         key = {
             "free_period": "pay.free_period_no_checkout",
@@ -751,41 +738,3 @@ async def _on_subscription(session: AsyncSession, bot: Bot, update: BotSubscript
 
 
 # ---------------------------------------------------------------- notifications and jobs
-
-STATE: dict[str, Any] = {}
-PENDING: set[asyncio.Task[Any]] = set()  # background notify tasks (kept referenced)
-
-
-async def _send(
-    bot: Bot, chat_id: int, text: str, markup: InlineKeyboardMarkup | None = None
-) -> bool:
-    try:
-        await bot.send_message(chat_id, decorate(text), reply_markup=markup)
-        return True
-    except Exception:
-        log.warning("could not message %s", chat_id, exc_info=True)
-        return False
-
-
-async def notify_paid(
-    bot: Bot, session: AsyncSession, payment: Payment, settings: Settings
-) -> bool:
-    """Tell the driver the payment succeeded — once (flag in payment.payload, so event + direct paths don't repeat)."""
-    if (payment.payload or {}).get("notified"):
-        return False
-    owner = await session.get(User, payment.user_id)
-    driver = await get_driver(session, owner) if owner else None
-    if owner is None or driver is None:
-        return False
-    payment.payload = {**(payment.payload or {}), "notified": True}
-    lg = lang_of(owner.lang)
-    return await _send(
-        bot,
-        owner.tg_id,
-        t(
-            "pay.success",
-            lg,
-            plan=plan_name(payment.plan, lg),
-            date=fmt_date(driver.subscription_until),
-        ),
-    )

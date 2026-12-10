@@ -220,8 +220,8 @@ async def _settle():
     """W4 sends the paid notice from a task that waits until the payment's commit is visible; wait for those tasks."""
     import asyncio
 
-    import tulporgo_payments.presentation.bot as paybot
+    from tulporgo_payments.infrastructure import notify
 
-    pending = list(paybot.PENDING)
+    pending = list(notify.PENDING)
     assert pending, "no paid-notice task was started (PaymentConfirmed not delivered to the bot)"
     await asyncio.wait_for(asyncio.gather(*pending), timeout=15)

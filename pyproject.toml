@@ -208,7 +208,3 @@ name = "payments infrastructure imports no presentation"
 type = "forbidden"
 source_modules = ["tulporgo_payments.infrastructure"]
 forbidden_modules = ["tulporgo_payments.presentation"]
-ignore_imports = [
-    # reminder jobs send the paid notices through the bot module. Remove when notify_paid moves to infrastructure.
-    "tulporgo_payments.infrastructure.jobs -> tulporgo_payments.presentation.bot",
-]

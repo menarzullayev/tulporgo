@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
-from pay_helpers import make_driver, make_user
+from pay_helpers import make_driver, make_user, start_checkout
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.models import Payment
 from tulporgo_core.shared.enums import PaymentStatus
@@ -14,7 +14,7 @@ from tulporgo_payments.infrastructure.providers import get_provider, stars
 
 async def checkout(s, cfg, months=1, plan="pro"):
     d = await make_driver(s, cfg)
-    c = await service.start_checkout(s, d.user, cfg, "stars", plan, months)
+    c = await start_checkout(s, d.user, cfg, "stars", plan, months)
     return d, c
 
 
@@ -46,9 +46,7 @@ async def test_recurring_link_uses_30_day_period(s, cfg):
         calls.append((method, params))
         return "https://t.me/$fakelink"
 
-    c = await service.start_checkout(
-        s, d.user, cfg, "stars", "pro", 1, recurring=True, tg_call=fake
-    )
+    c = await start_checkout(s, d.user, cfg, "stars", "pro", 1, recurring=True, tg_call=fake)
     assert c.start["invoice_link"] == "https://t.me/$fakelink" and c.start["recurring"] is True
     assert calls[0][0] == "createInvoiceLink" and calls[0][1]["subscription_period"] == 2_592_000
 
@@ -86,7 +84,7 @@ async def test_pre_checkout_rejects_every_mismatch(s, cfg):
 
 async def test_pre_checkout_rejects_other_provider_payment(s, cfg):
     d = await make_driver(s, cfg)
-    c = await service.start_checkout(s, d.user, cfg, "click", "pro", 1)
+    c = await start_checkout(s, d.user, cfg, "click", "pro", 1)
     assert (
         await stars.validate_pre_checkout(s, d.user, f"pay:{c.payment.id}", "XTR", c.payment.amount)
         == "wrong_provider"
@@ -222,7 +220,7 @@ async def test_refund_refused_for_unpaid_and_non_stars(s, cfg):
     d, c = await checkout(s, cfg)
     with pytest.raises(Conflict):
         await stars.refund(s, adm, c.payment, tg)  # still pending
-    other = await service.start_checkout(s, d.user, cfg, "click", "pro", 1)
+    other = await start_checkout(s, d.user, cfg, "click", "pro", 1)
     with pytest.raises(Invalid):
         await stars.refund(s, adm, other.payment, tg)
     assert tg.calls == []

@@ -4,7 +4,6 @@ All provider callbacks (Stars, Click, Payme, P2P approval) end in `confirm()`, w
 `billing.mark_paid` — idempotent, so a replayed callback never extends a subscription twice.
 """
 
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -19,7 +18,7 @@ from tulporgo_core.infrastructure.models import Driver, Payment, User
 from tulporgo_core.shared.enums import PaymentStatus, Plan
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid, NotFound
 
-from .ports import gateway_factory
+from .ports import GatewayRegistry, TgCall
 
 
 @dataclass
@@ -48,7 +47,8 @@ async def start_checkout(
     months: int,
     *,
     recurring: bool = False,
-    tg_call: Callable[[str, dict[str, Any]], Awaitable[Any]] | None = None,
+    tg_call: TgCall | None = None,
+    gateways: GatewayRegistry,
 ) -> Checkout:
     """Create (or reuse) a pending Payment for `user` and ask the provider how to pay it.
 
@@ -61,7 +61,7 @@ async def start_checkout(
     if await get_driver(s, user) is None:
         raise Forbidden("driver_required")
     plan_enum = parse_plan(plan)
-    gateway = gateway_factory()(provider, settings, tg_call=tg_call)
+    gateway = gateways(provider, settings, tg_call=tg_call)
     if gateway is None or not gateway.configured():
         raise Invalid("provider_unavailable")
     currency = "XTR" if provider == "stars" else "UZS"

@@ -14,15 +14,15 @@ class FakeBot:
 
 
 async def test_payments_jobs_are_started_and_get_the_sessionmaker():
-    import tulporgo_payments.presentation.bot as paybot
+    from tulporgo_payments.infrastructure import notify
 
     maker = object()
-    paybot.STATE.pop("maker", None)
+    notify.STATE.pop("maker", None)
     handles = main.start_optional_jobs(FakeBot(), maker, Settings(), InMemoryBus())
     try:
         assert len(handles) == 1
         # without this the Stars subscription observer (no context middleware) silently does nothing
-        assert paybot.STATE["maker"] is maker
+        assert notify.STATE["maker"] is maker
     finally:
         for h in handles:
             h.cancel()

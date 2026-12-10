@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
-from pay_helpers import CLICK_SECRET, make_driver
+from pay_helpers import CLICK_SECRET, make_driver, start_checkout
 from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_payments.application import service
 from tulporgo_payments.infrastructure.providers import click
@@ -72,7 +72,7 @@ def complete_req(p, prep_id=None, *, trans="555", amount=None, secret=CLICK_SECR
 
 async def setup(s, cfg):
     d = await make_driver(s, cfg)
-    c = await service.start_checkout(s, d.user, cfg, "click", "pro", 1)
+    c = await start_checkout(s, d.user, cfg, "click", "pro", 1)
     return d, c.payment
 
 
@@ -141,7 +141,7 @@ async def test_unknown_or_foreign_payment(s, cfg):
     assert (await click.handle(s, cfg, prepare_req(ghost)))["error"] == -5
     non_numeric = prepare_req(p, merchant_trans_id="abc")
     assert (await click.handle(s, cfg, non_numeric))["error"] == -5
-    c2 = await service.start_checkout(
+    c2 = await start_checkout(
         s, d.user, cfg, "payme", "pro", 1
     )  # a Payme order cannot be paid via Click
     assert (await click.handle(s, cfg, prepare_req(c2.payment)))["error"] == -5

@@ -6,7 +6,7 @@ import json
 
 import pytest
 from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
-from pay_helpers import PAYME_KEY, make_driver, make_settings
+from pay_helpers import PAYME_KEY, make_driver, make_settings, start_checkout
 from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_payments.application import service
 from tulporgo_payments.infrastructure.providers import payme
@@ -23,7 +23,7 @@ async def rpc(s, cfg, method, params, *, auth=AUTH, now=T0 + 1, bus=None, rid=7)
 
 async def setup(s, cfg):
     d = await make_driver(s, cfg)
-    c = await service.start_checkout(s, d.user, cfg, "payme", "pro", 1)
+    c = await start_checkout(s, d.user, cfg, "payme", "pro", 1)
     return d, c.payment
 
 
@@ -116,7 +116,7 @@ async def test_check_perform_ok_and_failures(s, cfg):
 
 async def test_click_order_cannot_be_paid_via_payme(s, cfg):
     d, _ = await setup(s, cfg)
-    c = await service.start_checkout(s, d.user, cfg, "click", "pro", 1)
+    c = await start_checkout(s, d.user, cfg, "click", "pro", 1)
     assert err(await rpc(s, cfg, "CheckPerformTransaction", acct(c.payment))) == -31050
 
 
@@ -225,7 +225,7 @@ async def test_check_transaction_unknown(s, cfg):
 async def test_get_statement_filters_by_time_window(s, cfg):
     d, p = await setup(s, cfg)
     d2 = await make_driver(s, cfg)
-    p2 = (await service.start_checkout(s, d2.user, cfg, "payme", "basic", 1)).payment
+    p2 = (await start_checkout(s, d2.user, cfg, "payme", "basic", 1)).payment
     await rpc(s, cfg, "CreateTransaction", create(p), now=T0 + 1)
     await rpc(
         s, cfg, "CreateTransaction", {"id": "b" * 24, "time": T0 + 5000, **acct(p2)}, now=T0 + 5001
