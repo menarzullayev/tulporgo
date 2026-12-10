@@ -7,6 +7,7 @@ resolve each entry without any such fallback and fail on a wrong path.
 
 import importlib
 import logging
+from typing import Any
 
 import pytest
 from tulporgo_bot import main
@@ -27,7 +28,11 @@ def _unresolved(entries: list[tuple[str, str]]) -> list[str]:
 
 
 def _router_entries() -> list[tuple[str, str]]:
-    return [tuple(entry.split(":", 1)) for entry in main.OPTIONAL_ROUTERS]  # type: ignore[misc]
+    pairs: list[tuple[str, str]] = []
+    for entry in main.OPTIONAL_ROUTERS:
+        mod, _, attr = entry.partition(":")
+        pairs.append((mod, attr))
+    return pairs
 
 
 def test_every_optional_router_resolves():
@@ -54,6 +59,7 @@ def test_wrong_path_in_real_jobs_list_would_be_silent(monkeypatch, caplog):
     """Shows the trap: with a wrong path, start_optional_jobs only logs an info line and starts nothing."""
     caplog.set_level(logging.INFO, logger="tulporgo_bot.main")
     monkeypatch.setattr(main, "OPTIONAL_JOBS", [("tulporgo_payments.job", "setup_jobs")])
-    handles = main.start_optional_jobs(None, None, None, None)  # type: ignore[arg-type]
+    none: Any = None
+    handles = main.start_optional_jobs(none, none, none, none)
     assert handles == []
     assert "not available" in caplog.text
