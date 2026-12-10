@@ -5,8 +5,9 @@ import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
+import structlog
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.infrastructure.config import Settings, get_settings
@@ -14,7 +15,7 @@ from tulporgo_core.infrastructure.db import make_engine, make_sessionmaker
 from tulporgo_core.infrastructure.events import EventBus, InMemoryBus, RedisBus
 from tulporgo_core.shared.errors import DomainError
 
-from tulporgo.observability.context_asgi import RequestLogContext
+from tulporgo.observability.context_asgi import REQUEST_ID_HEADER, RequestLogContext
 from tulporgo.observability.errors import init_error_reporting
 from tulporgo.observability.heartbeat import start_heartbeat, stop_heartbeat
 from tulporgo.observability.logging import configure_logging
@@ -24,6 +25,7 @@ from tulporgo_api.infrastructure.config import ApiOpsSettings
 
 log = logging.getLogger(__name__)
 HEARTBEAT_SLUG = "tulporgo-api"  # the Healthchecks check of this process (the bot and the userbot have their own)
+slog = structlog.get_logger(__name__)
 OPTIONAL_ROUTERS = [
     "tulporgo_api.presentation.routes:router",
     "tulporgo_api.presentation.legal:router",
@@ -91,6 +93,15 @@ def create_app(
     @app.exception_handler(DomainError)
     async def domain_error(_: Request, e: DomainError) -> object:
         return JSONResponse({"error": e.code, "detail": str(e)}, status_code=e.status)
+
+    @app.exception_handler(Exception)
+    async def unhandled_error(_: Request, e: Exception) -> PlainTextResponse:
+        # Starlette answers unhandled errors in its outermost middleware, outside RequestLogContext, so the
+        # request id is read here from the context that the failing request left bound (it is cleared next request).
+        request_id = structlog.contextvars.get_contextvars().get("request_id")
+        slog.error("unhandled_error", error_type=type(e).__name__)
+        headers = {REQUEST_ID_HEADER: str(request_id)} if request_id else {}
+        return PlainTextResponse("Internal Server Error", status_code=500, headers=headers)
 
     @app.get("/api/health", response_model=None)  # no response_model: keeps app.openapi() unchanged
     async def health() -> object:
