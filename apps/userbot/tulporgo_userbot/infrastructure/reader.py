@@ -33,8 +33,8 @@ from tulporgo_core.infrastructure.models import Driver, FeedCard, User, UserbotA
 from tulporgo_core.infrastructure.places import PlaceIndex, corridors
 from tulporgo_core.shared.i18n import lang_of
 
-from .application.ports import GroupDeletion, GroupMessage, UserbotClient
-from .presentation import cards
+from ..application import cards
+from ..application.ports import GroupDeletion, GroupMessage, UserbotClient
 
 log = logging.getLogger(__name__)
 INDEX_TTL = timedelta(minutes=10)

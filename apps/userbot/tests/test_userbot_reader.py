@@ -7,10 +7,10 @@ import pytest
 from sqlalchemy import select
 from tulporgo_core.infrastructure.models import DriverFilter, FeedCard, Place
 from tulporgo_core.shared.enums import Plan
+from tulporgo_userbot.application import cards
 from tulporgo_userbot.infrastructure.client import GroupDeletion, GroupMessage
-from tulporgo_userbot.presentation import cards
-from tulporgo_userbot.reader import Reader
-from tulporgo_userbot.scheduler import Scheduler
+from tulporgo_userbot.infrastructure.reader import Reader
+from tulporgo_userbot.infrastructure.scheduler import Scheduler
 from userbot_fixtures import *  # noqa: F403
 from userbot_helpers import make_account, make_driver
 

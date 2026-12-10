@@ -6,12 +6,12 @@ import types
 import pytest
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.shared.errors import DomainError
+from tulporgo_userbot.application import template
 from tulporgo_userbot.domain.errors import Invalid, NotConfigured
 from tulporgo_userbot.infrastructure import client as client_mod
 from tulporgo_userbot.infrastructure import crypto
 from tulporgo_userbot.infrastructure.client import TelethonClient, can_write, make_telethon_factory
 from tulporgo_userbot.infrastructure.config import DEVICE_MODEL, TelegramApiSettings
-from tulporgo_userbot.presentation import template
 from userbot_fixtures import *  # noqa: F403 - pytest fixtures
 
 # ------------------------------------------------------------------ crypto

@@ -4,8 +4,8 @@ refusal of links and contact details. Written before the modules move; they must
 import pytest
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.shared.enums import Lang
+from tulporgo_userbot.application import template
 from tulporgo_userbot.domain.errors import Invalid
-from tulporgo_userbot.presentation import template
 
 
 def _settings() -> Settings:
