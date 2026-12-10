@@ -19,6 +19,8 @@ from tulporgo_core.infrastructure.models import Driver, Payment, User
 from tulporgo_core.shared.enums import PaymentStatus, Plan
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid, NotFound
 
+from .ports import gateway_factory
+
 
 @dataclass
 class Checkout:
@@ -58,10 +60,8 @@ async def start_checkout(
         raise Forbidden("blocked")
     if await get_driver(s, user) is None:
         raise Forbidden("driver_required")
-    from ..infrastructure.providers import get_provider  # lazy: providers import this module
-
     plan_enum = parse_plan(plan)
-    gateway = get_provider(provider, settings, tg_call=tg_call)
+    gateway = gateway_factory()(provider, settings, tg_call=tg_call)
     if gateway is None or not gateway.configured():
         raise Invalid("provider_unavailable")
     currency = "XTR" if provider == "stars" else "UZS"

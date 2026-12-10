@@ -16,8 +16,8 @@ from tulporgo_core.infrastructure.db import make_engine, make_sessionmaker, sess
 from tulporgo_core.infrastructure.models import Base
 from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_core.shared.errors import Invalid
-from tulporgo_payments import service
-from tulporgo_payments.providers import stars
+from tulporgo_payments.application import service
+from tulporgo_payments.infrastructure.providers import stars
 
 
 def _token() -> str:

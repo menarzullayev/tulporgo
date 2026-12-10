@@ -42,9 +42,12 @@ from tulporgo_core.shared.errors import DomainError
 from tulporgo_core.shared.i18n import lang_of, t
 
 from .. import TERMS_URL
-from ..application import service
+from ..application import ports, service
 from ..infrastructure.jobs import run_reminders, setup_jobs  # noqa: F401  (setup_jobs is called by the bot)
-from ..infrastructure.providers import available_providers, p2p, stars
+from ..infrastructure.providers import available_providers, get_provider, p2p, stars
+
+ports.register_gateways(get_provider)
+
 
 log = logging.getLogger(__name__)
 router = Router(name="payments")
