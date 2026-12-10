@@ -33,9 +33,10 @@ from tulporgo_core.shared.enums import Lang, UserbotStatus
 from tulporgo_core.shared.errors import DomainError
 from tulporgo_core.shared.i18n import t as i18n_t
 
-from . import feedbot, runtime, service, template
-from .config import ABSOLUTE_MIN_INTERVAL_MINUTES
-from .errors import Invalid, NotConfigured
+from . import feedbot, runtime, service
+from .domain.errors import Invalid, NotConfigured
+from .infrastructure.config import ABSOLUTE_MIN_INTERVAL_MINUTES
+from .presentation import template
 from .sync import refresh_groups
 
 log = logging.getLogger(__name__)

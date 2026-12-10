@@ -27,6 +27,8 @@ NAME_BOT_PRES = next(n for n in CONTRACTS if n.startswith("bot presentation impo
 NAME_BOT_SHARED = next(n for n in CONTRACTS if n.startswith("bot shared imports"))
 NAME_PAY_APP = next(n for n in CONTRACTS if n.startswith("payments application imports"))
 NAME_PAY_INFRA = next(n for n in CONTRACTS if n.startswith("payments infrastructure imports"))
+NAME_UB_DOMAIN = next(n for n in CONTRACTS if n.startswith("userbot domain imports"))
+NAME_UB_INFRA = next(n for n in CONTRACTS if n.startswith("userbot infrastructure imports"))
 
 
 def _source_roots() -> str:
@@ -119,6 +121,12 @@ NEGATIVE_CASES = [
         NAME_PAY_INFRA,
         "tulporgo_payments/infrastructure/bad.py",
         "import tulporgo_payments.presentation\n",
+    ),
+    (NAME_UB_DOMAIN, "tulporgo_userbot/domain/bad.py", "import tulporgo_userbot.infrastructure\n"),
+    (
+        NAME_UB_INFRA,
+        "tulporgo_userbot/infrastructure/bad.py",
+        "import tulporgo_userbot.presentation\n",
     ),
 ]
 

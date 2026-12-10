@@ -15,7 +15,7 @@ from tulporgo_core.shared.enums import UserbotStatus
 from . import service
 from .client import ClientFactory
 from .crypto import decrypt_session
-from .errors import Forbidden, TooMany
+from .domain.errors import Forbidden, TooMany
 
 log = logging.getLogger(__name__)
 DEAD = (

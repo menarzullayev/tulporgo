@@ -26,9 +26,9 @@ from tulporgo_core.infrastructure.models import (
 from tulporgo_core.shared.enums import PostStatus, UserbotStatus
 
 from .client import ClientFactory, GroupInfo
-from .config import ABSOLUTE_MIN_INTERVAL_MINUTES, TASHKENT_UTC_OFFSET_HOURS
 from .crypto import decrypt_session, encrypt_session
-from .errors import Forbidden, Invalid, NotFound
+from .domain.errors import Forbidden, Invalid, NotFound
+from .infrastructure.config import ABSOLUTE_MIN_INTERVAL_MINUTES, TASHKENT_UTC_OFFSET_HOURS
 
 log = logging.getLogger(__name__)
 

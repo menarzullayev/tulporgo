@@ -32,9 +32,10 @@ from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, User, UserbotAccount
 from tulporgo_core.shared.i18n import lang_of
 
-from . import feedapi, runtime, service, template
-from .errors import Invalid, NotConfigured, NotFound
+from . import feedapi, runtime, service
+from .domain.errors import Invalid, NotConfigured, NotFound
 from .login import LoginResult
+from .presentation import template
 from .sync import refresh_groups
 
 router = APIRouter(prefix="/api/userbot", tags=["userbot"])

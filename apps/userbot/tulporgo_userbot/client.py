@@ -13,8 +13,8 @@ from typing import Any, Protocol, cast
 
 from tulporgo.observability.context_telethon import log_context
 
-from .config import APP_VERSION, DEVICE_MODEL, TelegramApiSettings
-from .errors import NotConfigured
+from .domain.errors import NotConfigured
+from .infrastructure.config import APP_VERSION, DEVICE_MODEL, TelegramApiSettings
 
 
 @dataclass(frozen=True)
