@@ -14,7 +14,7 @@ from tulporgo_core.shared.enums import OfferStatus, RequestSource
 from tulporgo_core.shared.errors import Forbidden, NotFound
 
 from ..deps import current_user, get_bus, get_session, get_settings
-from ..presentation.common import (
+from .common import (
     Outbox,
     commit_and_publish,
     get_outbox,
