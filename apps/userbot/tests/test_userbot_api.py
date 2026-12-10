@@ -391,7 +391,7 @@ async def test_business_has_unlimited_groups_and_free_period_counts_as_business(
 async def test_basic_plan_selects_groups_for_reading_only(
     s, paid_settings, make_api, factory, maker, monkeypatch
 ):
-    from tulporgo_userbot import service as ub_service
+    from tulporgo_userbot.application import service as ub_service
 
     monkeypatch.setattr(ub_service, "READ_ONLY_MAX_GROUPS", 2)
     d = await make_driver(s, paid_settings, plan=Plan.PRO)

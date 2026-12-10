@@ -12,9 +12,9 @@ from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import UserbotAccount, UserbotGroup
 from tulporgo_core.shared.enums import UserbotStatus
 
-from .. import service
+from ..application import service
+from ..application.ports import ClientFactory
 from ..domain.errors import Forbidden, TooMany
-from .client import ClientFactory
 from .crypto import decrypt_session
 
 log = logging.getLogger(__name__)

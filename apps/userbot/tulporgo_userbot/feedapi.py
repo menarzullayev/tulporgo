@@ -20,7 +20,7 @@ from tulporgo_api.deps import current_user, get_session
 from tulporgo_core.infrastructure.models import Driver, DriverFilter, Place, User, UserbotGroup
 from tulporgo_core.shared.enums import RequestKind
 
-from . import service
+from .application import service
 from .domain.errors import Invalid, NotFound
 
 router = APIRouter(prefix="/feed", tags=["userbot"])

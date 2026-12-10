@@ -33,10 +33,11 @@ from tulporgo_core.shared.enums import Lang, UserbotStatus
 from tulporgo_core.shared.errors import DomainError
 from tulporgo_core.shared.i18n import t as i18n_t
 
-from . import feedbot, service
+from . import feedbot
+from .application import service
+from .domain.constants import ABSOLUTE_MIN_INTERVAL_MINUTES
 from .domain.errors import Invalid, NotConfigured
-from .infrastructure import runtime
-from .infrastructure.config import ABSOLUTE_MIN_INTERVAL_MINUTES
+from .infrastructure import crypto, runtime
 from .infrastructure.sync import refresh_groups
 from .presentation import template
 
@@ -723,7 +724,9 @@ async def cb_logout(
             except NotConfigured:  # no API credentials: still delete the local session
                 factory = None
         await runtime.cancel_login(account.driver_id)
-        await service.disconnect_account(session, account, settings, factory)
+        await service.disconnect_account(
+            session, account, crypto.FernetSessionCipher(settings), factory
+        )
         await _show(cq, t("userbot.logout.done"))
 
     await _guarded(cq, lang, go())

@@ -36,3 +36,16 @@ def decrypt_session(settings: Settings, token: str) -> str:
         return _fernet(settings).decrypt(token.encode()).decode()
     except InvalidToken as e:  # wrong key or tampered value; never echo the token
         raise SessionUnreadable("session_unreadable") from e
+
+
+class FernetSessionCipher:
+    """The `SessionCipher` port over the Fernet functions above, bound to the settings' key."""
+
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+
+    def seal(self, session_string: str) -> str:
+        return encrypt_session(self.settings, session_string)
+
+    def open(self, token: str) -> str:
+        return decrypt_session(self.settings, token)

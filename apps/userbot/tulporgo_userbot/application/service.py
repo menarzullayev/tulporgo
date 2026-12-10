@@ -25,10 +25,9 @@ from tulporgo_core.infrastructure.models import (
 )
 from tulporgo_core.shared.enums import PostStatus, UserbotStatus
 
-from .domain.errors import Forbidden, Invalid, NotFound
-from .infrastructure.client import ClientFactory, GroupInfo
-from .infrastructure.config import ABSOLUTE_MIN_INTERVAL_MINUTES, TASHKENT_UTC_OFFSET_HOURS
-from .infrastructure.crypto import decrypt_session, encrypt_session
+from ..domain.constants import ABSOLUTE_MIN_INTERVAL_MINUTES, TASHKENT_UTC_OFFSET_HOURS
+from ..domain.errors import Forbidden, Invalid, NotFound
+from .ports import ClientFactory, GroupInfo, SessionCipher
 
 log = logging.getLogger(__name__)
 
@@ -132,13 +131,13 @@ def require_consent(account: UserbotAccount | None) -> UserbotAccount:
 async def finish_login(
     s: AsyncSession,
     account: UserbotAccount,
-    settings: Settings,
+    cipher: SessionCipher,
     session_string: str,
     tg_user_id: int,
 ) -> UserbotAccount:
     """The StringSession leaves this function only as a Fernet token (decision 8)."""
     require_consent(account)
-    account.session_encrypted = encrypt_session(settings, session_string)
+    account.session_encrypted = cipher.seal(session_string)
     account.tg_user_id = tg_user_id
     account.status = UserbotStatus.CONNECTED
     account.stop_reason = None
@@ -360,14 +359,14 @@ async def stop_account(
 
 
 async def disconnect_account(
-    s: AsyncSession, account: UserbotAccount, settings: Settings, factory: ClientFactory | None
+    s: AsyncSession, account: UserbotAccount, cipher: SessionCipher, factory: ClientFactory | None
 ) -> None:
     """ "Hisobni uzish": end the session on Telegram's side (best effort), then delete everything session-related.
     Local deletion never depends on the network call succeeding."""
     if factory is not None and account.session_encrypted:
         client = None
         try:
-            client = factory(decrypt_session(settings, account.session_encrypted))
+            client = factory(cipher.open(account.session_encrypted))
             await client.connect()
             await client.log_out()
         except Exception as e:

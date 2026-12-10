@@ -6,15 +6,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 DEVICE_MODEL = "TulporGo (driver)"
 APP_VERSION = "TulporGo userbot"
 
-# Safety floor: even a driver who acknowledged the risk cannot set the interval below this (decision 48 makes the
-# default safe and the limit adjustable; a floor only protects the driver's own account from a typo).
-ABSOLUTE_MIN_INTERVAL_MINUTES = 5
-
 TICK_SECONDS = 30  # worker loop; at most ONE post per account per tick spreads sends naturally
 LOGIN_TTL_SECONDS = 600  # a pending phone login is dropped after 10 minutes
 LOGIN_START_COOLDOWN_SECONDS = 60  # do not ask Telegram for a new code more often than this
 MAX_LOGIN_ATTEMPTS = 5  # wrong code / password attempts per pending login
-TASHKENT_UTC_OFFSET_HOURS = 5  # "daily cap" counts the driver's local day (Uzbekistan has no DST)
 
 
 class TelegramApiSettings(BaseSettings):

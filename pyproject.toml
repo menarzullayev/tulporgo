@@ -217,6 +217,12 @@ source_modules = ["tulporgo_userbot.domain"]
 forbidden_modules = ["tulporgo_userbot.infrastructure", "tulporgo_userbot.presentation"]
 
 [[tool.importlinter.contracts]]
+name = "userbot application imports no infrastructure or presentation"
+type = "forbidden"
+source_modules = ["tulporgo_userbot.application"]
+forbidden_modules = ["tulporgo_userbot.infrastructure", "tulporgo_userbot.presentation"]
+
+[[tool.importlinter.contracts]]
 name = "userbot infrastructure imports no presentation"
 type = "forbidden"
 source_modules = ["tulporgo_userbot.infrastructure"]

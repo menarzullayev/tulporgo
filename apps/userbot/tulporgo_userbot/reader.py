@@ -33,7 +33,7 @@ from tulporgo_core.infrastructure.models import Driver, FeedCard, User, UserbotA
 from tulporgo_core.infrastructure.places import PlaceIndex, corridors
 from tulporgo_core.shared.i18n import lang_of
 
-from .infrastructure.client import GroupDeletion, GroupMessage, UserbotClient
+from .application.ports import GroupDeletion, GroupMessage, UserbotClient
 from .presentation import cards
 
 log = logging.getLogger(__name__)

@@ -13,8 +13,9 @@ from tulporgo_core.infrastructure import users
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker
 from tulporgo_core.shared.enums import UserbotStatus
-from tulporgo_userbot import service
+from tulporgo_userbot.application import service
 from tulporgo_userbot.domain.errors import Forbidden, NotFound
+from tulporgo_userbot.infrastructure import crypto
 from userbot_helpers import SESSION_PLAIN, FakeFactory, make_account, make_driver
 
 
@@ -88,7 +89,9 @@ async def test_finish_login_refuses_without_consent_and_stores_nothing(s, settin
     )
     account.session_encrypted = None
     with pytest.raises(Forbidden):
-        await service.finish_login(s, account, settings, SESSION_PLAIN, 5)
+        await service.finish_login(
+            s, account, crypto.FernetSessionCipher(settings), SESSION_PLAIN, 5
+        )
     assert account.session_encrypted is None
     _assert_no_secret_logged(caplog, SESSION_PLAIN)
 
@@ -98,7 +101,7 @@ async def test_finish_login_stores_only_the_encrypted_session(s, settings, caplo
     driver = await make_driver(s, settings)
     account = await service.accept_consent(s, driver, settings)
     account.flood_until = None
-    await service.finish_login(s, account, settings, SESSION_PLAIN, 5)
+    await service.finish_login(s, account, crypto.FernetSessionCipher(settings), SESSION_PLAIN, 5)
     assert account.status == UserbotStatus.CONNECTED
     assert account.tg_user_id == 5
     assert account.session_encrypted and SESSION_PLAIN not in account.session_encrypted
@@ -122,7 +125,7 @@ async def test_disconnect_logs_out_remotely_and_deletes_the_local_session(
     caplog.set_level(logging.DEBUG)
     driver = await make_driver(s, settings)
     account = await make_account(s, settings, driver, groups=2)
-    await service.disconnect_account(s, account, settings, factory)
+    await service.disconnect_account(s, account, crypto.FernetSessionCipher(settings), factory)
     assert factory.logged_out_sessions == [SESSION_PLAIN]
     assert account.session_encrypted is None
     assert account.tg_user_id is None
@@ -139,7 +142,7 @@ async def test_disconnect_deletes_locally_even_when_the_remote_logout_fails(
     driver = await make_driver(s, settings)
     account = await make_account(s, settings, driver, groups=1)
     factory.logout_error = ConnectionError("network down")
-    await service.disconnect_account(s, account, settings, factory)
+    await service.disconnect_account(s, account, crypto.FernetSessionCipher(settings), factory)
     assert account.session_encrypted is None
     assert account.status == UserbotStatus.NEEDS_LOGIN
     assert "remote log_out failed (ConnectionError)" in caplog.text

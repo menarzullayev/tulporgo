@@ -163,7 +163,7 @@ async def _login(name: str) -> None:
 
 def uz_phone(raw: str) -> str:
     """'90 123 45 67', '998901234567' and '+998901234567' all become +998901234567 (Telegram wants the country code)."""
-    from tulporgo_userbot.service import normalize_phone
+    from tulporgo_userbot.application.service import normalize_phone
 
     digits = "".join(ch for ch in raw if ch.isdigit())
     if len(digits) == 9:
