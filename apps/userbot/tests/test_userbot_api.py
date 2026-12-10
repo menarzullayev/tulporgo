@@ -17,8 +17,8 @@ from tulporgo_api.main import create_app
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.models import UserbotAccount
 from tulporgo_core.shared.enums import Plan, UserbotStatus
-from tulporgo_userbot import crypto, runtime
-from tulporgo_userbot.client import GroupInfo
+from tulporgo_userbot.infrastructure import crypto, runtime
+from tulporgo_userbot.infrastructure.client import GroupInfo
 from userbot_fixtures import *  # noqa: F403 - pytest fixtures
 from userbot_helpers import SESSION_PLAIN, make_account, make_driver
 

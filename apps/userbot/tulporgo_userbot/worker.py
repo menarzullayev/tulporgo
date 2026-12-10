@@ -28,9 +28,9 @@ from tulporgo_core.infrastructure.events import (
 
 from tulporgo.observability.logging import configure_logging
 
-from .client import ClientFactory, make_telethon_factory
+from .infrastructure.client import ClientFactory, make_telethon_factory
 from .infrastructure.config import TICK_SECONDS
-from .notifier import BotNotifier, Notifier
+from .infrastructure.notifier import BotNotifier, Notifier
 from .reader import BotCardSender, CardSender, Reader
 from .scheduler import Scheduler
 

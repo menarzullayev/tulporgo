@@ -114,8 +114,8 @@ def cmd_init(_a) -> None:
 
 async def _login(name: str) -> None:
     from telethon.errors import SessionPasswordNeededError
-    from tulporgo_userbot.client import make_telethon_factory
-    from tulporgo_userbot.crypto import encrypt_session
+    from tulporgo_userbot.infrastructure.client import make_telethon_factory
+    from tulporgo_userbot.infrastructure.crypto import encrypt_session
 
     st = settings()
     client = make_telethon_factory()(None)
@@ -198,8 +198,8 @@ async def _account(s, name: str) -> UserbotAccount:
 
 
 async def _groups(name: str) -> None:
-    from tulporgo_userbot.client import make_telethon_factory
-    from tulporgo_userbot.crypto import decrypt_session
+    from tulporgo_userbot.infrastructure.client import make_telethon_factory
+    from tulporgo_userbot.infrastructure.crypto import decrypt_session
 
     st = settings()
     maker = make_sessionmaker(make_engine(URL))
@@ -270,8 +270,8 @@ async def _run(minutes: float, to_owner: bool = False) -> None:
     from aiogram.enums import ParseMode
     from telethon import events
     from tulporgo_core.infrastructure.events import InMemoryBus
-    from tulporgo_userbot.client import make_telethon_factory
-    from tulporgo_userbot.notifier import BotNotifier
+    from tulporgo_userbot.infrastructure.client import make_telethon_factory
+    from tulporgo_userbot.infrastructure.notifier import BotNotifier
     from tulporgo_userbot.reader import BotCardSender, Reader
     from tulporgo_userbot.scheduler import Scheduler
 
@@ -388,8 +388,8 @@ def cmd_run(a) -> None:
 
 
 async def _cleanup() -> None:
-    from tulporgo_userbot.client import make_telethon_factory
-    from tulporgo_userbot.crypto import decrypt_session
+    from tulporgo_userbot.infrastructure.client import make_telethon_factory
+    from tulporgo_userbot.infrastructure.crypto import decrypt_session
 
     st = settings()
     maker = make_sessionmaker(make_engine(URL))
