@@ -13,8 +13,8 @@ from tulporgo_bot.infrastructure.context import ContextMiddleware
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.models import UserbotAccount, UserbotGroup
 from tulporgo_core.shared.enums import Plan, UserbotStatus
-from tulporgo_userbot.bot import router
 from tulporgo_userbot.infrastructure import runtime
+from tulporgo_userbot.presentation.bot import router
 from userbot_fixtures import *  # noqa: F403 - pytest fixtures
 from userbot_helpers import SESSION_PLAIN, make_account, make_driver
 
