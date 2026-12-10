@@ -9,7 +9,7 @@ from aiogram.methods import AnswerCallbackQuery, EditMessageText, SendMessage
 from aiogram.types import CallbackQuery, Chat, Message, MessageEntity, Update
 from aiogram.types import User as TgUser
 from sqlalchemy import select
-from tulporgo_bot.context import ContextMiddleware
+from tulporgo_bot.infrastructure.context import ContextMiddleware
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.models import UserbotAccount, UserbotGroup
 from tulporgo_core.shared.enums import Plan, UserbotStatus

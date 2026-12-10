@@ -6,7 +6,7 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, Teleg
 from aiogram.methods import GetMe, SendMessage, SendRichMessage
 from bot_harness import new_request, offer_by_ui, som, tx, walk_to_confirm
 from sqlalchemy import select
-from tulporgo_bot.delivery import strip_tags
+from tulporgo_bot.infrastructure.delivery import strip_tags
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.models import (
     Complaint,

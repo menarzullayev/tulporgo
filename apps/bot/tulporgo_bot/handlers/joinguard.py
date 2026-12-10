@@ -15,7 +15,7 @@ from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.models import Driver, User
 from tulporgo_core.shared.enums import DriverStatus
 
-from ..config import get_extra
+from ..infrastructure.config import get_extra
 
 log = logging.getLogger(__name__)
 router = Router(name="joinguard")

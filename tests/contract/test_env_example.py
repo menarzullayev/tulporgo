@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from tulporgo_bot.config import BotExtra
+from tulporgo_bot.infrastructure.config import BotExtra
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_userbot.config import TelegramApiSettings
 

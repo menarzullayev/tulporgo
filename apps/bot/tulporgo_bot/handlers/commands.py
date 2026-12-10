@@ -12,7 +12,7 @@ from aiogram.types import (
 from tulporgo_core.shared import i18n
 from tulporgo_core.shared.enums import Lang
 
-from ..config import BotExtra
+from ..infrastructure.config import BotExtra
 
 log = logging.getLogger(__name__)
 PASSENGER = ("start", "qatnovlarim", "til", "yordam")
