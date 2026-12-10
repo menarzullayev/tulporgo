@@ -53,8 +53,8 @@ def init_error_reporting(
     transport: Any = None,
     secrets: Iterable[str | None] = (),
 ) -> None:
-    """`secrets`: literal values (keys, passwords) that must never reach Sentry. Empty or shorter than
-    MIN_SECRET_LENGTH values are skipped, so an unset setting never stops the start."""
+    """`secrets`: literal values (keys, passwords) that must never reach Sentry. Empty or
+    shorter than MIN_SECRET_LENGTH values are skipped, so an unset setting never stops the start."""
     if not dsn:
         return
     literal = tuple(s for s in secrets if s and len(s) >= MIN_SECRET_LENGTH)

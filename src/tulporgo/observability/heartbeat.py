@@ -1,11 +1,12 @@
 """Healthchecks.io heartbeat of a process (decision 0008.11c, model TezEmojiBot dd0e1fd).
 
-At startup `/start`. Then at once and every minute: a pulse (`getMe`, which refreshes the Telegram timestamp
-that /ready reads), the readiness check, and one ping: plain while ready, `/fail` when not. Without a ping key
-no HTTP request is sent, but the pulse and the readiness still run, so /ready stays true for a quiet bot.
+At startup `/start`. Then at once and every minute: a pulse (`getMe`, which refreshes the
+Telegram timestamp that /ready reads), the readiness check, and one ping: plain while ready,
+`/fail` when not. Without a ping key no HTTP request is sent, but the pulse and the readiness
+still run, so /ready stays true for a quiet bot.
 
-The URL holds the key: only the slug, the signal and the error type are logged. Nothing ends the loop:
-every failure of one minute is logged and the next minute runs.
+The URL holds the key: only the slug, the signal and the error type are logged. Nothing ends
+the loop: every failure of one minute is logged and the next minute runs.
 """
 
 import asyncio
@@ -51,7 +52,8 @@ async def tick(
     is_ready: Check,
     pulse: Pulse | None = None,
 ) -> bool:
-    """One minute: pulse (if any), readiness, then the ping when there is a sender (a ping key is set)."""
+    """One minute: pulse (if any), readiness, then the ping when there is a sender (a ping key
+    is set)."""
     if pulse is not None:
         try:
             await pulse()
@@ -96,8 +98,9 @@ async def _run(key: str, slug: str, is_ready: Check, pulse: Pulse | None) -> Non
 def start_heartbeat(
     key: str, *, is_ready: Check, pulse: Pulse | None, slug: str
 ) -> asyncio.Task[None] | None:
-    """Start the minute loop. The bot always has a pulse, so the loop runs even without a key (then /ready
-    is true without Healthchecks). Returns None only when there is neither a key nor a pulse."""
+    """Start the minute loop. The bot always has a pulse, so the loop runs even without a key
+    (then /ready is true without Healthchecks). Returns None only when there is neither a key
+    nor a pulse."""
     if not key and pulse is None:
         return None
     return asyncio.create_task(_run(key, slug, is_ready, pulse))
