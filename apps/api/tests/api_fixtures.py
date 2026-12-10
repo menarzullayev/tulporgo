@@ -60,7 +60,7 @@ class FakeUploader:
 
     async def send_document(self, chat_id, filename, content, content_type, caption=""):
         if self.fail:
-            from tulporgo_api.telegram_api import UploadFailed
+            from tulporgo_api.infrastructure.telegram_api import UploadFailed
 
             raise UploadFailed("upload_failed")
         self.calls.append(

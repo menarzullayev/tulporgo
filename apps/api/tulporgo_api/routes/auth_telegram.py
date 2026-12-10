@@ -19,9 +19,9 @@ from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.users import get_or_create_user, set_phone
 from tulporgo_core.shared.errors import DomainError, Invalid, NotFound
 
-from .. import telegram_oidc as oidc
-from .. import web_session
 from ..deps import get_session, get_settings
+from ..infrastructure import telegram_oidc as oidc
+from ..infrastructure import web_session
 
 router = APIRouter(prefix="/auth/telegram", tags=["auth"])
 

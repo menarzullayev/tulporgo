@@ -21,7 +21,7 @@ from tulporgo_core.infrastructure.db import session_scope
 from tulporgo_core.infrastructure.models import User
 from tulporgo_core.infrastructure.users import get_or_create_user
 
-from . import web_session
+from .infrastructure import web_session
 
 MAX_AGE = 24 * 3600
 

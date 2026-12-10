@@ -51,7 +51,8 @@ def fill_owner(text: str, name: str, address: str) -> str:
 
 def legal_dir() -> Path:
     env = os.environ.get("TULPORGO_LEGAL_DIR")
-    return Path(env) if env else Path(__file__).resolve().parents[3] / "docs" / "legal"
+    # parents[4] is the repository root (this file sits in apps/api/tulporgo_api/presentation)
+    return Path(env) if env else Path(__file__).resolve().parents[4] / "docs" / "legal"
 
 
 @lru_cache(maxsize=32)
