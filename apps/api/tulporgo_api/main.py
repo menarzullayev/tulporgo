@@ -19,7 +19,7 @@ from tulporgo.observability.logging import configure_logging
 log = logging.getLogger(__name__)
 OPTIONAL_ROUTERS = [
     "tulporgo_api.routes:router",
-    "tulporgo_api.legal:router",
+    "tulporgo_api.presentation.legal:router",
     "tulporgo_userbot.presentation.api:router",
     "tulporgo_payments.presentation.api:router",
 ]

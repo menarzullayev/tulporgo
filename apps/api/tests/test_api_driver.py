@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from tulporgo_api.telegram_api import TelegramUploader, UploadFailed
+from tulporgo_api.infrastructure.telegram_api import TelegramUploader, UploadFailed
 from tulporgo_core.infrastructure.events import DriverRegistered
 from tulporgo_core.infrastructure.models import Driver
 

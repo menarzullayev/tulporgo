@@ -10,7 +10,7 @@ import jwt
 import pytest
 from api_fixtures import TOKEN, auth
 from cryptography.hazmat.primitives.asymmetric import rsa
-from tulporgo_api import telegram_oidc, web_session
+from tulporgo_api.infrastructure import telegram_oidc, web_session
 from tulporgo_api.routes.auth_telegram import (
     InMemoryLoginStore,
     LoginAttempt,

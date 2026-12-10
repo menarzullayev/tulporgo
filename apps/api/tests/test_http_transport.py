@@ -10,8 +10,8 @@ from urllib.parse import parse_qsl
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from tulporgo_api import telegram_oidc
-from tulporgo_api.telegram_api import TelegramUploader, UploadFailed
+from tulporgo_api.infrastructure import telegram_oidc
+from tulporgo_api.infrastructure.telegram_api import TelegramUploader, UploadFailed
 from tulporgo_core.shared.errors import Invalid
 from tulporgo_payments.infrastructure.providers import stars
 

@@ -16,7 +16,7 @@ from tulporgo_core.infrastructure.users import set_phone
 from tulporgo_core.shared.errors import DomainError, Forbidden, Invalid, NotFound
 
 from ..deps import current_user, get_bus, get_session, get_settings
-from ..telegram_api import TelegramUploader
+from ..infrastructure.telegram_api import TelegramUploader
 from .common import Outbox, commit_and_publish, get_outbox, iso, to_local_iso
 from .me import me_view
 
