@@ -17,12 +17,10 @@ from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import User
 
-from ..application import ports, service
+from ..application import service
 from ..infrastructure.providers import available_providers, click, get_provider, payme
 from ..infrastructure.providers.base import TgCall
 from ..infrastructure.providers.stars import http_tg_call
-
-ports.register_gateways(get_provider)
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 
@@ -67,6 +65,7 @@ async def checkout(
         body.months,
         recurring=body.recurring,
         tg_call=tg_call,
+        gateways=get_provider,
     )
     return {
         "payment_id": c.payment.id,

@@ -1,8 +1,7 @@
 """Ports of the payments application layer: what the use cases need from the outside.
 
-The use cases do not import the gateways (Click, Payme, Stars, P2P, others). The composition registers the factory
-once, when the presentation modules load (`register_gateways(get_provider)`), so the dependency points from the
-outside in: application -> port, infrastructure -> application, presentation -> both.
+The use cases do not import the gateways (Click, Payme, Stars, P2P, others). The caller passes the registry
+(`gateways=get_provider`) to start_checkout: the dependency points from the outside in.
 """
 
 from collections.abc import Awaitable, Callable
@@ -17,19 +16,6 @@ class Gateway(Protocol):
     def start(self, payment: Any, *args: Any, **kwargs: Any) -> Awaitable[dict[str, Any]]: ...
 
 
-GatewayFactory = Callable[..., Gateway | None]
-
-_factory: GatewayFactory | None = None
-
-
-def register_gateways(factory: GatewayFactory) -> None:
-    global _factory
-    _factory = factory
-
-
-def gateway_factory() -> GatewayFactory:
-    if _factory is None:
-        raise RuntimeError(
-            "payment gateways are not registered: import tulporgo_payments.presentation first"
-        )
-    return _factory
+class GatewayRegistry(Protocol):
+    # Returns the infrastructure gateway (or None). Typed as Any: the use case calls only configured() and start().
+    def __call__(self, name: str, settings: Any, tg_call: TgCall | None = None) -> Any: ...

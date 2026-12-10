@@ -7,7 +7,7 @@ stay as they are. They guard the move of the payment code into layers; they do n
 
 import pytest
 from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
-from pay_helpers import make_driver, make_payment, make_user
+from pay_helpers import make_driver, make_payment, make_user, start_checkout
 from test_pay_click import complete_req, prepare_req
 from test_pay_payme import AUTH, T0, TID, create, err, rpc
 from test_pay_payme import setup as payme_setup
@@ -20,7 +20,7 @@ from tulporgo_payments.infrastructure.providers.p2p import reject
 
 async def click_setup(s, cfg):
     d = await make_driver(s, cfg)
-    c = await service.start_checkout(s, d.user, cfg, "click", "pro", 1)
+    c = await start_checkout(s, d.user, cfg, "click", "pro", 1)
     return d, c.payment
 
 
@@ -106,7 +106,7 @@ async def test_stars_payment_of_another_provider_is_wrong_provider(s, cfg, bus):
 
 async def test_stars_payment_that_is_no_longer_open_is_refused(s, cfg, bus):
     d = await make_driver(s, cfg)
-    c = await service.start_checkout(s, d.user, cfg, "stars", "pro", 1)
+    c = await start_checkout(s, d.user, cfg, "stars", "pro", 1)
     c.payment.status = PaymentStatus.CANCELLED
     with pytest.raises(Conflict) as info:
         await stars.process_successful_payment(
@@ -135,7 +135,7 @@ async def test_p2p_reject_of_another_provider_is_refused(s, cfg):
 async def test_p2p_reject_of_a_payment_not_awaiting_review_is_refused(s, cfg):
     d = await make_driver(s, cfg)
     admin = await make_user(s, is_admin=True)
-    c = await service.start_checkout(s, d.user, cfg, "p2p", "pro", 1)
+    c = await start_checkout(s, d.user, cfg, "p2p", "pro", 1)
     with pytest.raises(Conflict) as info:
         await reject(s, admin, c.payment)
     assert info.value.code == "not_reviewable"

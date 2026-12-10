@@ -1,7 +1,7 @@
 # ruff: noqa: F401, F811  (fixtures are imported explicitly, see pay_fixtures.py)
 import pytest
 from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
-from pay_helpers import make_driver, make_user
+from pay_helpers import make_driver, make_user, start_checkout
 from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
 from tulporgo_payments.application import service
@@ -10,7 +10,7 @@ from tulporgo_payments.infrastructure.providers import p2p
 
 async def checkout(s, cfg):
     d = await make_driver(s, cfg)
-    c = await service.start_checkout(s, d.user, cfg, "p2p", "pro", 1)
+    c = await start_checkout(s, d.user, cfg, "p2p", "pro", 1)
     return d, c
 
 
@@ -23,7 +23,7 @@ async def test_start_shows_card_amount_and_unique_reference(s, cfg):
     assert c.start["card"] == cfg.p2p_card_number and c.start["holder"] == "TEST HOLDER"
     assert c.start["amount"] == 59_000 and c.start["reference"] == f"TG{c.payment.id:06d}"
     d2 = await make_driver(s, cfg)
-    c2 = await service.start_checkout(s, d2.user, cfg, "p2p", "pro", 1)
+    c2 = await start_checkout(s, d2.user, cfg, "p2p", "pro", 1)
     assert c2.start["reference"] != c.start["reference"]
 
 
@@ -100,7 +100,7 @@ async def test_receipt_rules(s, cfg):
 
 async def test_other_provider_payment_is_not_p2p(s, cfg):
     d = await make_driver(s, cfg)
-    c = await service.start_checkout(s, d.user, cfg, "click", "pro", 1)
+    c = await start_checkout(s, d.user, cfg, "click", "pro", 1)
     with pytest.raises(Invalid):
         await p2p.attach_receipt(s, d.user, c.payment, "F")
     with pytest.raises(Invalid):

@@ -54,7 +54,7 @@ async def run_reminders(
 ) -> int:
     """Message drivers whose paid/trial period ends within 3 days. Never during the free period (nothing to renew).
     Dedupe is per (driver, expiry) in memory: a restart can repeat a reminder once, never spam it."""
-    from ..presentation import bot as botmod
+    from . import notify
 
     now = now or utcnow()
     sent = _SENT if sent is None else sent
@@ -82,11 +82,11 @@ async def run_reminders(
             if key in sent:
                 continue
             lg = lang_of(d.user.lang)
-            markup = botmod.kb(
-                [[botmod.btn(t("pay.btn.renew", lg), data="pay:home", style="primary")]]
+            markup = notify.kb(
+                [[notify.btn(t("pay.btn.renew", lg), data="pay:home", style="primary")]]
             )
-            if await botmod._send(
-                bot, d.user.tg_id, t("pay.reminder", lg, date=botmod.fmt_date(until)), markup
+            if await notify._send(
+                bot, d.user.tg_id, t("pay.reminder", lg, date=notify.fmt_date(until)), markup
             ):
                 sent.add(key)
                 count += 1
@@ -99,9 +99,9 @@ def setup_jobs(
     settings: Settings,
     bus: InMemoryBus | None = None,
 ) -> JobsHandle:
-    from ..presentation import bot as botmod
+    from . import notify
 
-    botmod.STATE["maker"] = maker
+    notify.STATE["maker"] = maker
     tasks: list[asyncio.Task[Any]] = []
 
     if bus is not None:
@@ -113,7 +113,7 @@ def setup_jobs(
                 async with session_scope(maker) as s:
                     p = await s.get(Payment, payment_id)
                     if p is not None and p.status == PaymentStatus.PAID:
-                        await botmod.notify_paid(bot, s, p, settings)
+                        await notify.notify_paid(bot, s, p, settings)
                         return
 
         async def on_paid(event: Event) -> None:
@@ -122,8 +122,8 @@ def setup_jobs(
             ):  # subscribe() routes by type; this narrows for mypy only
                 return
             task = asyncio.get_running_loop().create_task(notify_when_committed(event.payment_id))
-            botmod.PENDING.add(task)
-            task.add_done_callback(botmod.PENDING.discard)
+            notify.PENDING.add(task)
+            task.add_done_callback(notify.PENDING.discard)
 
         bus.subscribe(PaymentConfirmed, on_paid)
 

@@ -56,6 +56,6 @@ is not published. Any later change gets a new revision date in the first line of
 ## To build before launch (tracked in PROGRESS.md)
 
 - ~~Bot: "Ma'lumotlarim" — export and delete own data (privacy §8).~~ Done: `/malumotlarim`.
-- ~~`/terms` and `/paysupport` commands, terms acceptance before payment (W4).~~ Done (`tulporgo_payments/bot.py`).
+- ~~`/terms` and `/paysupport` commands, terms acceptance before payment (W4).~~ Done (`tulporgo_payments/presentation/bot.py`).
 - ~~Public pages~~ Done: `https://tulporgo.uz/legal/<terms|privacy|userbot-consent>?lang=uz|ru` render these files.
 - ~~Compare §4 of the privacy policy ("who sees what") with the merged bot behaviour.~~ Done (trip card: name, phone, username).
