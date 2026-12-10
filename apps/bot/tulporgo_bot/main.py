@@ -25,6 +25,7 @@ from tulporgo_bot.infrastructure.observability.errors import init_error_reportin
 from tulporgo_bot.infrastructure.observability.health import Readiness, database_ping
 from tulporgo_bot.infrastructure.observability.health import serve as ops_serve
 from tulporgo_bot.infrastructure.observability.heartbeat import start_heartbeat, stop_heartbeat
+from tulporgo_bot.infrastructure.observability.metrics import UpdateMetrics
 
 from .infrastructure.context import ContextMiddleware
 
@@ -72,6 +73,7 @@ def build_dispatcher(
 ) -> Dispatcher:
     dp = Dispatcher(storage=storage or MemoryStorage())
     dp.update.outer_middleware(UpdateLogContext())
+    dp.update.outer_middleware(UpdateMetrics())
     dp.message.middleware(HandlerLogContext())
     dp.callback_query.middleware(HandlerLogContext())
     mw = ContextMiddleware(maker, settings, bus)
@@ -138,7 +140,22 @@ async def run() -> None:
     configure_logging("INFO")
     settings = get_settings()
     extra = get_extra()
-    init_error_reporting(extra.sentry_dsn, extra.environment)
+    init_error_reporting(
+        extra.sentry_dsn,
+        extra.environment,
+        secrets=(
+            settings.database_url,
+            settings.redis_url,
+            settings.bot_token,
+            settings.click_secret_key,
+            settings.payme_key,
+            settings.userbot_encryption_key,
+            settings.documents_encryption_key,
+            settings.backup_encryption_key,
+            settings.login_client_secret,
+            settings.r2_secret_access_key,
+        ),
+    )
     maker = make_sessionmaker(make_engine(settings.database_url))
     readiness = Readiness(ping_database=database_ping(maker))
     bus = make_bus(settings)
