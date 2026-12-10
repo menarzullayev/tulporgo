@@ -1,8 +1,8 @@
 """/health (the process is alive), /ready (it can serve) and /metrics, on 127.0.0.1 only.
 
-Shared by every process. Ready means: the process has started and the database answers `SELECT 1` within a short
-timeout. A process with its own upstream freshness check (the bot's Telegram timestamp) extends `check` in its own
-module.
+Shared by every process. Ready means: the process has started and the database answers
+`SELECT 1` within a short timeout. A process with its own upstream freshness check (the bot's
+Telegram timestamp) extends `check` in its own module.
 
 A busy port is logged and the process goes on without probes (rule 15).
 """
@@ -72,7 +72,8 @@ def create_app(readiness: Readiness) -> web.Application:
 
 @asynccontextmanager
 async def serve(readiness: Readiness, port: int) -> AsyncIterator[bool]:
-    """Serve the probes while the block runs. Yields False when the port is busy: the process still runs."""
+    """Serve the probes while the block runs. Yields False when the port is busy: the process
+    still runs."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         sock.bind((HOST, port))
