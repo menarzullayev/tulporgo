@@ -208,3 +208,16 @@ name = "payments infrastructure imports no presentation"
 type = "forbidden"
 source_modules = ["tulporgo_payments.infrastructure"]
 forbidden_modules = ["tulporgo_payments.presentation"]
+
+# Userbot layer rules (decision 0008.122 applied to apps/userbot). No named exceptions.
+[[tool.importlinter.contracts]]
+name = "userbot domain imports no infrastructure or presentation"
+type = "forbidden"
+source_modules = ["tulporgo_userbot.domain"]
+forbidden_modules = ["tulporgo_userbot.infrastructure", "tulporgo_userbot.presentation"]
+
+[[tool.importlinter.contracts]]
+name = "userbot infrastructure imports no presentation"
+type = "forbidden"
+source_modules = ["tulporgo_userbot.infrastructure"]
+forbidden_modules = ["tulporgo_userbot.presentation"]

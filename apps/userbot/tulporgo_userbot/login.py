@@ -13,8 +13,12 @@ from dataclasses import dataclass, field
 from telethon import errors as tg
 
 from .client import ClientFactory, UserbotClient
-from .config import LOGIN_START_COOLDOWN_SECONDS, LOGIN_TTL_SECONDS, MAX_LOGIN_ATTEMPTS
-from .errors import Forbidden, Invalid, NotFound, TooMany
+from .domain.errors import Forbidden, Invalid, NotFound, TooMany
+from .infrastructure.config import (
+    LOGIN_START_COOLDOWN_SECONDS,
+    LOGIN_TTL_SECONDS,
+    MAX_LOGIN_ATTEMPTS,
+)
 
 log = logging.getLogger(__name__)
 

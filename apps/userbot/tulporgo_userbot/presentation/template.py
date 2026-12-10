@@ -13,7 +13,7 @@ from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.shared.enums import Lang
 from tulporgo_core.shared.i18n import t
 
-from .errors import Invalid
+from ..domain.errors import Invalid
 
 FIELD_MAX = 60
 LINK_LIKE = re.compile(

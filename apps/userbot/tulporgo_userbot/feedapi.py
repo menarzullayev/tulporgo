@@ -21,7 +21,7 @@ from tulporgo_core.infrastructure.models import Driver, DriverFilter, Place, Use
 from tulporgo_core.shared.enums import RequestKind
 
 from . import service
-from .errors import Invalid, NotFound
+from .domain.errors import Invalid, NotFound
 
 router = APIRouter(prefix="/feed", tags=["userbot"])
 MAX_FILTERS = 20
