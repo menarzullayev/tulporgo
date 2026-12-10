@@ -17,7 +17,7 @@ from tulporgo_core.shared.errors import DomainError, Forbidden, Invalid, NotFoun
 
 from ..deps import current_user, get_bus, get_session, get_settings
 from ..infrastructure.telegram_api import TelegramUploader
-from .common import Outbox, commit_and_publish, get_outbox, iso, to_local_iso
+from ..presentation.common import Outbox, commit_and_publish, get_outbox, iso, to_local_iso
 from .me import me_view
 
 log = logging.getLogger(__name__)
