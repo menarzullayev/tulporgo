@@ -28,7 +28,7 @@ PRICE_RE = re.compile(r"^\s*(\d[\d\s.,]*)\s*(?:so'?m|сум|uzs)?\s*$", re.I)
 
 
 async def get_offer(session: AsyncSession, offer_id: int) -> Offer:
-    o = await session.get(Offer, offer_id)
+    o = await rides.get_offer(session, offer_id)
     if o is None:
         raise NotFound("offer_not_found")
     return o

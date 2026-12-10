@@ -27,7 +27,7 @@ router.message.filter(F.chat.type == PRIVATE)
 
 
 async def get_trip(session: AsyncSession, trip_id: int) -> Trip:
-    trip = await session.get(Trip, trip_id)
+    trip = await rides.get_trip(session, trip_id)
     if trip is None:
         raise NotFound("trip_not_found")
     return trip

@@ -2,7 +2,7 @@
 
 import re
 
-from sqlalchemy import select
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tulporgo_core.infrastructure import billing, referral
@@ -107,3 +107,35 @@ async def set_status(s: AsyncSession, admin: User, driver: Driver, status: Drive
         raise Forbidden("admin_only")
     driver.status = status
     return driver
+
+
+def pending_documents_query() -> Select[Driver]:
+    return (
+        select(Driver)
+        .where(
+            Driver.license_file_id.is_not(None),
+            Driver.techpass_file_id.is_not(None),
+            Driver.verified.is_(False),
+        )
+        .order_by(Driver.id)
+    )
+
+
+async def count_pending_documents(s: AsyncSession):
+    return await s.scalar(select(func.count()).select_from(pending_documents_query().subquery()))
+
+
+async def pending_documents(s: AsyncSession, limit: int) -> list[Driver]:
+    return list((await s.execute(pending_documents_query().limit(limit))).scalars())
+
+
+async def get_driver_by_id(s: AsyncSession, driver_id: int) -> Driver | None:
+    return await s.get(Driver, driver_id)
+
+
+async def driver_of_user_id(s: AsyncSession, user_id: int) -> Driver | None:
+    return (await s.execute(select(Driver).where(Driver.user_id == user_id))).scalar_one_or_none()
+
+
+async def all_drivers(s: AsyncSession):
+    return (await s.execute(select(Driver))).scalars()

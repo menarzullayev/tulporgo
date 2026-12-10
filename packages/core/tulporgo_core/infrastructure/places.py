@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tulporgo_core.infrastructure.models import Place
@@ -313,3 +313,26 @@ def corridors(index: PlaceIndex, data_dir: Path = DATA) -> list[list[int]]:
         if refs and all(refs):
             out.append([r.area for r in refs if r])
     return out
+
+
+async def get_place(s: AsyncSession, place_id: int) -> Place | None:
+    return await s.get(Place, place_id)
+
+
+async def place_children_count(s: AsyncSession, place_id: int):
+    return await s.scalar(select(func.count(Place.id)).where(Place.parent_id == place_id))
+
+
+async def place_page_rows(s: AsyncSession, parent_id: int, offset: int, limit: int) -> list[Place]:
+    q = select(Place)
+    if parent_id == 0:
+        q = q.where(Place.kind.in_([PlaceKind.DISTRICT, PlaceKind.CITY]))
+    else:
+        q = q.where(Place.parent_id == parent_id)
+    return list(
+        (
+            await s.execute(
+                q.order_by(Place.popularity.desc(), Place.name_uz).offset(offset).limit(limit)
+            )
+        ).scalars()
+    )

@@ -4,7 +4,7 @@ Each test pins what the bot does today on a stale or unknown id: nothing is sent
 They protect the move of the queries into tulporgo_core.infrastructure; they do not decide business rules.
 """
 
-from bot_harness import new_request, offer_by_ui, tx
+from bot_harness import new_request, offer_by_ui
 from sqlalchemy import func, select, update
 from tulporgo_core.infrastructure.events import (
     DriverVerified,
@@ -44,9 +44,13 @@ async def test_admin_document_for_unknown_driver_sends_nothing(env):
 async def test_admin_block_of_unknown_user_changes_nothing(env):
     await env.user(50, admin=True)
     await env.user(1, name="Pas")
-    before = await env.db(lambda s: s.scalar(select(func.count()).select_from(User).where(User.is_blocked)))
+    before = await env.db(
+        lambda s: s.scalar(select(func.count()).select_from(User).where(User.is_blocked))
+    )
     await env.press(50, "ad:bu:999999")
-    after = await env.db(lambda s: s.scalar(select(func.count()).select_from(User).where(User.is_blocked)))
+    after = await env.db(
+        lambda s: s.scalar(select(func.count()).select_from(User).where(User.is_blocked))
+    )
     assert before == after == 0
 
 
@@ -59,7 +63,9 @@ async def test_request_closed_before_event_sends_no_offers_to_drivers(env):
     rid = await new_request(env, 1)
     sent_before = len(env.sent(2))
     await env.db(
-        lambda s: s.execute(update(RideRequest).where(RideRequest.id == rid).values(status=RequestStatus.CANCELLED))
+        lambda s: s.execute(
+            update(RideRequest).where(RideRequest.id == rid).values(status=RequestStatus.CANCELLED)
+        )
     )
     await env.bus.publish(RequestCreated(rid))
     assert len(env.sent(2)) == sent_before
@@ -67,7 +73,11 @@ async def test_request_closed_before_event_sends_no_offers_to_drivers(env):
 
 async def test_offer_created_for_offer_that_is_no_longer_sent_shows_nothing(env):
     rid, oid = await offer_setup(env)
-    await env.db(lambda s: s.execute(update(Offer).where(Offer.id == oid).values(status=OfferStatus.DECLINED)))
+    await env.db(
+        lambda s: s.execute(
+            update(Offer).where(Offer.id == oid).values(status=OfferStatus.DECLINED)
+        )
+    )
     sent_before = len(env.sent(1))
     await env.bus.publish(OfferCreated(oid, rid))
     assert len(env.sent(1)) == sent_before
@@ -84,7 +94,9 @@ async def test_counter_event_without_counter_price_shows_nothing(env):
     rid, oid = await offer_setup(env)
     await env.db(
         lambda s: s.execute(
-            update(Offer).where(Offer.id == oid).values(status=OfferStatus.COUNTERED, counter_price=None)
+            update(Offer)
+            .where(Offer.id == oid)
+            .values(status=OfferStatus.COUNTERED, counter_price=None)
         )
     )
     sent_before = len(env.sent(1))

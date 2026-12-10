@@ -9,10 +9,10 @@ from collections.abc import Callable
 from aiogram import Bot, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import ChatJoinRequest
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.infrastructure import drivers
 from tulporgo_core.infrastructure.config import Settings
-from tulporgo_core.infrastructure.models import Driver, User
+from tulporgo_core.infrastructure.models import User
 from tulporgo_core.shared.enums import DriverStatus
 
 from ...infrastructure.config import get_extra
@@ -33,9 +33,7 @@ async def on_join_request(
     group_id = get_extra().drivers_group_id
     if not group_id or req.chat.id != group_id:
         return
-    d = (
-        await session.execute(select(Driver).where(Driver.user_id == user.id))
-    ).scalar_one_or_none()
+    d = await drivers.driver_of_user_id(session, user.id)
     if d is not None and d.status == DriverStatus.ACTIVE:
         await req.approve()
         return

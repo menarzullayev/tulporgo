@@ -6,13 +6,12 @@ from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure import drivers, rides
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
-from tulporgo_core.infrastructure.models import Offer, RideRequest, Trip, User
-from tulporgo_core.shared.enums import OfferStatus, RequestStatus, TripStatus
+from tulporgo_core.infrastructure.models import RideRequest, Trip, User
+from tulporgo_core.shared.enums import OfferStatus, TripStatus
 from tulporgo_core.shared.errors import Forbidden
 
 from . import notify
@@ -36,18 +35,7 @@ async def my_trips(
     await state.clear()
     lines, rows = [f"<b>{t('bot.my.title')}</b>"], []
 
-    reqs = list(
-        (
-            await session.execute(
-                select(RideRequest)
-                .where(
-                    RideRequest.passenger_id == user.id, RideRequest.status == RequestStatus.OPEN
-                )
-                .order_by(RideRequest.id.desc())
-                .limit(LIMIT)
-            )
-        ).scalars()
-    )
+    reqs = await rides.open_requests_of_passenger(session, user.id, LIMIT)
     if reqs:
         lines.append(f"\n<b>{t('bot.my.open_requests')}</b>")
     for r in reqs:
@@ -62,15 +50,7 @@ async def my_trips(
             ]
         )
 
-    own = (
-        await session.execute(
-            select(Trip, RideRequest)
-            .join(RideRequest, RideRequest.id == Trip.request_id)
-            .where(Trip.passenger_id == user.id)
-            .order_by(Trip.id.desc())
-            .limit(LIMIT)
-        )
-    ).all()
+    own = await rides.trips_of_passenger(session, user.id, LIMIT)
     if own:
         lines.append(f"\n<b>{t('bot.my.trips')}</b>")
     for trip, r in own:
@@ -80,18 +60,9 @@ async def my_trips(
 
     d = await drivers.get_driver(session, user)
     if d is not None:
-        offers = (
-            await session.execute(
-                select(Offer, RideRequest)
-                .join(RideRequest, RideRequest.id == Offer.request_id)
-                .where(
-                    Offer.driver_id == d.id,
-                    Offer.status.in_([OfferStatus.SENT, OfferStatus.COUNTERED]),
-                )
-                .order_by(Offer.id.desc())
-                .limit(LIMIT)
-            )
-        ).all()
+        offers = await rides.offers_of_driver(
+            session, d.id, [OfferStatus.SENT, OfferStatus.COUNTERED], LIMIT
+        )
         if offers:
             lines.append(f"\n<b>{t('bot.my.offers')}</b>")
         for o, r in offers:
@@ -99,15 +70,7 @@ async def my_trips(
                 f"• {esc(r.from_text)} → {esc(r.to_text)} · {price(o.price, t)} · {t('bot.status.' + o.status)}"
             )
             rows.append([btn(f"↩ {t('bot.btn.withdraw')}: {price(o.price, t)}"[:60], f"ow:{o.id}")])
-        drv = (
-            await session.execute(
-                select(Trip, RideRequest)
-                .join(RideRequest, RideRequest.id == Trip.request_id)
-                .where(Trip.driver_id == d.id)
-                .order_by(Trip.id.desc())
-                .limit(LIMIT)
-            )
-        ).all()
+        drv = await rides.trips_of_driver(session, d.id, LIMIT)
         if drv:
             lines.append(f"\n<b>{t('bot.my.drive_trips')}</b>")
         for trip, r in drv:

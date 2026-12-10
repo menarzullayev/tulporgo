@@ -9,13 +9,11 @@ from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.methods import SendDocument, SendPhoto
 from aiogram.types import BufferedInputFile, CallbackQuery, Message
-from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure import documents, drivers, feedback, kpi, users
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
-from tulporgo_core.infrastructure.models import Complaint, Driver, User
-from tulporgo_core.shared.enums import ComplaintStatus
+from tulporgo_core.infrastructure.models import Driver, User
 from tulporgo_core.shared.errors import Forbidden, NotFound
 from tulporgo_core.shared.text.alphabet import convert
 
@@ -45,30 +43,11 @@ def need_admin(user: User, settings: Settings) -> None:
         raise Forbidden("admin_only")
 
 
-def pending_docs_query() -> Select[Driver]:
-    return (
-        select(Driver)
-        .where(
-            Driver.license_file_id.is_not(None),
-            Driver.techpass_file_id.is_not(None),
-            Driver.verified.is_(False),
-        )
-        .order_by(Driver.id)
-    )
-
-
 async def panel(
     event: CallbackQuery | Message, session: AsyncSession, t: Callable[..., str]
 ) -> None:
-    docs = (
-        await session.scalar(select(func.count()).select_from(pending_docs_query().subquery())) or 0
-    )
-    cps = (
-        await session.scalar(
-            select(func.count(Complaint.id)).where(Complaint.status == ComplaintStatus.OPEN)
-        )
-        or 0
-    )
+    docs = (await drivers.count_pending_documents(session)) or 0
+    cps = (await feedback.count_open_complaints(session)) or 0
     await show(
         event,
         f"<b>{t('bot.admin.panel')}</b>",
@@ -130,7 +109,7 @@ async def docs_list(
 ) -> None:
     need_admin(user, settings)
     await cb.answer()
-    rows = list((await session.execute(pending_docs_query().limit(5))).scalars())
+    rows = await drivers.pending_documents(session, 5)
     if not rows:
         await show(cb, t("bot.admin.none"), kb([btn(f"↩ {t('common.back')}", "ad:menu")]))
         return
@@ -203,7 +182,7 @@ async def server_copy(
 async def _driver(session: AsyncSession, cb: CallbackQuery) -> Driver:
     parts = parse_cb(cb.data, 3)
     did = int_arg(parts[2]) if parts else None
-    d = await session.get(Driver, did) if did else None
+    d = await drivers.get_driver_by_id(session, did) if did else None
     if d is None:
         raise NotFound("driver_not_found")
     return d
@@ -273,22 +252,13 @@ async def complaints(
 ) -> None:
     need_admin(user, settings)
     await cb.answer()
-    rows = list(
-        (
-            await session.execute(
-                select(Complaint)
-                .where(Complaint.status == ComplaintStatus.OPEN)
-                .order_by(Complaint.id)
-                .limit(5)
-            )
-        ).scalars()
-    )
+    rows = await feedback.open_complaints(session, 5)
     if not rows:
         await show(cb, t("bot.admin.none"), kb([btn(f"↩ {t('common.back')}", "ad:menu")]))
         return
     for c in rows:
         author = await get_required(session, User, c.from_user_id)
-        against = await session.get(User, c.against_user_id) if c.against_user_id else None
+        against = await users.get_user(session, c.against_user_id) if c.against_user_id else None
         text = (
             f"📝 #{c.id} · {person(author)}"
             + (f" → {person(against)}" if against else "")
@@ -325,7 +295,7 @@ async def resolve(
     need_admin(user, settings)
     parts = parse_cb(cb.data, 4)
     cid, flag = (int_arg(parts[2]), parts[3]) if parts else (None, "")
-    c = await session.get(Complaint, cid) if cid else None
+    c = await feedback.get_complaint(session, cid) if cid else None
     if c is None or flag not in ("0", "1"):
         raise NotFound("complaint_not_found")
     accepted = flag == "1"
@@ -370,15 +340,9 @@ async def block_find(
     need_admin(user, settings)
     q = (msg.text or "").strip()
     if q.lstrip("@").isdigit() and not q.startswith("@"):
-        found = (
-            await session.execute(select(User).where(User.tg_id == int(q)))
-        ).scalar_one_or_none()
+        found = await users.find_user_by_tg_id(session, int(q))
     else:
-        found = (
-            await session.execute(
-                select(User).where(func.lower(User.username) == q.lstrip("@").lower())
-            )
-        ).scalar_one_or_none()
+        found = await users.find_user_by_username(session, q.lstrip("@").lower())
     if found is None:
         await show(msg, t("bot.admin.user_none"))
         return
@@ -407,7 +371,7 @@ async def _set_blocked(
     need_admin(admin, settings)
     parts = parse_cb(cb.data, 3)
     uid = int_arg(parts[2]) if parts else None
-    target = await session.get(User, uid) if uid else None
+    target = await users.get_user(session, uid) if uid else None
     if target is None:
         raise NotFound("user_not_found")
     await users.set_blocked(session, admin, target, blocked)

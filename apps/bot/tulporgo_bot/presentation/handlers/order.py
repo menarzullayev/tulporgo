@@ -12,7 +12,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import default_state
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
-from tulporgo_core.infrastructure import pricing, rides
+from tulporgo_core.infrastructure import places, pricing, rides
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.events import EventBus
@@ -413,7 +413,10 @@ async def start_from_guest(
     from_id, to_id, seats, minutes = (int_arg(p) for p in parts[1:])
     if from_id is None or to_id is None or seats is None or minutes is None:
         return False
-    a, b = (await session.get(Place, from_id), await session.get(Place, to_id))
+    a, b = (
+        await places.get_place(session, from_id),
+        await places.get_place(session, to_id),
+    )
     if a is None or b is None or a.id == b.id or not 1 <= seats <= 8:
         return False
     try:
