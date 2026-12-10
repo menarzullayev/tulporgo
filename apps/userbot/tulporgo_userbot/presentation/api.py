@@ -32,13 +32,12 @@ from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, User, UserbotAccount
 from tulporgo_core.shared.i18n import lang_of
 
-from . import feedapi
-from .application import service
-from .domain.errors import Invalid, NotConfigured, NotFound
-from .infrastructure import crypto, runtime
-from .infrastructure.login import LoginResult
-from .infrastructure.sync import refresh_groups
-from .presentation import template
+from ..application import service
+from ..domain.errors import Invalid, NotConfigured, NotFound
+from ..infrastructure import crypto, runtime
+from ..infrastructure.login import LoginResult
+from ..infrastructure.sync import refresh_groups
+from . import feedapi, template
 
 router = APIRouter(prefix="/api/userbot", tags=["userbot"])
 

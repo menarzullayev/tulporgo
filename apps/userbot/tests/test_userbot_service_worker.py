@@ -180,7 +180,7 @@ def test_api_app_mounts_the_userbot_router(maker, bus, settings):
 
 
 def test_bot_and_api_integration_points_resolve():
-    """The bot includes `tulporgo_userbot.bot:router` (aiogram Router); the API includes `tulporgo_userbot.api:router`;
+    """The bot includes `tulporgo_userbot.bot:router` (aiogram Router); the API includes `tulporgo_userbot.presentation.api:router`;
     the worker runs as `python -m tulporgo_userbot`."""
     import importlib
 
@@ -191,10 +191,12 @@ def test_bot_and_api_integration_points_resolve():
 
     assert (
         "tulporgo_userbot.bot:router" in BOT_ROUTERS
-        and "tulporgo_userbot.api:router" in API_ROUTERS
+        and "tulporgo_userbot.presentation.api:router" in API_ROUTERS
     )
     assert isinstance(importlib.import_module("tulporgo_userbot.bot").router, Router)
-    assert isinstance(importlib.import_module("tulporgo_userbot.api").router, APIRouter)
+    assert isinstance(
+        importlib.import_module("tulporgo_userbot.presentation.api").router, APIRouter
+    )
     assert importlib.util.find_spec("tulporgo_userbot.__main__") is not None
 
 

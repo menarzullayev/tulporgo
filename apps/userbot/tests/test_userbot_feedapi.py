@@ -84,7 +84,7 @@ async def test_someone_elses_filter_is_not_found(s, settings, make_api, factory,
 
 
 async def test_filter_limit(s, settings, make_api, factory, places, monkeypatch):  # noqa: F811
-    from tulporgo_userbot import feedapi
+    from tulporgo_userbot.presentation import feedapi
 
     monkeypatch.setattr(feedapi, "MAX_FILTERS", 2)
     _, api = await driver_api(s, settings, make_api)
