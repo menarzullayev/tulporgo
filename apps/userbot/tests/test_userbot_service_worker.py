@@ -130,7 +130,7 @@ async def test_finish_login_clears_an_old_stop(s, settings):
 
 
 async def test_sync_keeps_enabled_flags_and_adds_new_groups_off(s, settings):
-    from tulporgo_userbot.client import GroupInfo
+    from tulporgo_userbot.infrastructure.client import GroupInfo
 
     d = await make_driver(s, settings)
     a = await make_account(s, settings, d, groups=1, enabled=True)

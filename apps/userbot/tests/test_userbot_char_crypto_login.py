@@ -10,14 +10,14 @@ import logging
 import pytest
 from cryptography.fernet import Fernet
 from tulporgo_core.infrastructure.config import Settings
-from tulporgo_userbot import crypto
 from tulporgo_userbot.domain.errors import Invalid, NotConfigured, NotFound, TooMany
+from tulporgo_userbot.infrastructure import crypto
 from tulporgo_userbot.infrastructure.config import (
     LOGIN_START_COOLDOWN_SECONDS,
     LOGIN_TTL_SECONDS,
     MAX_LOGIN_ATTEMPTS,
 )
-from tulporgo_userbot.login import LoginRegistry
+from tulporgo_userbot.infrastructure.login import LoginRegistry
 from userbot_helpers import SESSION_PLAIN, FakeFactory
 
 PHONE = "+998000000000"  # placeholder number

@@ -7,8 +7,8 @@ from tulporgo_core.infrastructure import drivers, users
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.models import UserbotAccount, UserbotGroup
 from tulporgo_core.shared.enums import Plan, UserbotStatus
-from tulporgo_userbot import crypto
-from tulporgo_userbot.client import GroupInfo
+from tulporgo_userbot.infrastructure import crypto
+from tulporgo_userbot.infrastructure.client import GroupInfo
 from tulporgo_userbot.presentation import template
 
 SESSION_PLAIN = "1ApWapzMBu-FAKE-SESSION-STRING-DO-NOT-LEAK"
