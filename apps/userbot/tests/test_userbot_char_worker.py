@@ -9,7 +9,7 @@ from cryptography.fernet import Fernet
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import make_engine, make_sessionmaker
 from tulporgo_core.infrastructure.events import InMemoryBus
-from tulporgo_userbot import worker as worker_mod
+from tulporgo_userbot.composition import worker as worker_mod
 from userbot_helpers import FakeFactory, FakeNotifier
 
 

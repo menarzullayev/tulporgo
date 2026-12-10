@@ -28,12 +28,12 @@ from tulporgo_core.infrastructure.events import (
 
 from tulporgo.observability.logging import configure_logging
 
-from .application.ports import ClientFactory
-from .infrastructure.client import make_telethon_factory
-from .infrastructure.config import TICK_SECONDS
-from .infrastructure.notifier import BotNotifier, Notifier
-from .infrastructure.reader import BotCardSender, CardSender, Reader
-from .infrastructure.scheduler import Scheduler
+from ..application.ports import ClientFactory
+from ..infrastructure.client import make_telethon_factory
+from ..infrastructure.config import TICK_SECONDS
+from ..infrastructure.notifier import BotNotifier, Notifier
+from ..infrastructure.reader import BotCardSender, CardSender, Reader
+from ..infrastructure.scheduler import Scheduler
 
 log = logging.getLogger(__name__)
 

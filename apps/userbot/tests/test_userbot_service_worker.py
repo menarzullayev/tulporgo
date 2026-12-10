@@ -11,9 +11,9 @@ from tulporgo_core.infrastructure.models import UserbotAccount, UserbotGroup, Us
 from tulporgo_core.shared.enums import UserbotStatus
 from tulporgo_core.shared.errors import DomainError
 from tulporgo_userbot.application import service
+from tulporgo_userbot.composition.worker import Worker
 from tulporgo_userbot.infrastructure import crypto
 from tulporgo_userbot.infrastructure.scheduler import Scheduler
-from tulporgo_userbot.worker import Worker
 from userbot_fixtures import *  # noqa: F403 - pytest fixtures
 from userbot_helpers import make_account, make_driver
 
