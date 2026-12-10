@@ -23,6 +23,7 @@ NAME_SHARED = next(n for n in CONTRACTS if n.startswith("shared imports"))
 NAME_INFRA = next(n for n in CONTRACTS if n.startswith("infrastructure imports"))
 NAME_DOMAIN = next(n for n in CONTRACTS if n.startswith("domain imports"))
 NAME_BOT_INFRA = next(n for n in CONTRACTS if n.startswith("bot infrastructure imports"))
+NAME_BOT_PRES = next(n for n in CONTRACTS if n.startswith("bot presentation imports"))
 
 
 def _source_roots() -> str:
@@ -75,6 +76,9 @@ def _project_modules() -> set[str]:
     for contract in REAL["contracts"]:
         names.update(contract.get("source_modules", []))
         names.update(contract.get("forbidden_modules", []))
+        # import-linter fails on an ignored import whose modules do not exist, so they must exist here too
+        for ignored in contract.get("ignore_imports", []):
+            names.update(part.strip() for part in ignored.split("->"))
     return {n for n in names if n.startswith("tulporgo")}
 
 
@@ -96,6 +100,7 @@ NEGATIVE_CASES = [
     ),
     (NAME_BOT_INFRA, "tulporgo_bot/infrastructure/bad.py", "import tulporgo_bot.presentation\n"),
     (NAME_BOT_INFRA, "tulporgo_bot/infrastructure/bad.py", "import tulporgo_bot.main\n"),
+    (NAME_BOT_PRES, "tulporgo_bot/presentation/bad.py", "import tulporgo_bot.main\n"),
 ]
 
 
@@ -109,10 +114,24 @@ def test_each_real_contract_breaks_on_a_bad_import(
     tmp_path: Path, contract: str, module: str, bad_import: str
 ):
     # the packages the real table names, empty, plus the planted bad import
+    # an ignored import only counts when the import exists, so each named pair is written as a real import
+    ignored_pairs = {}
+    for entry in REAL["contracts"]:
+        for pair in entry.get("ignore_imports", []):
+            importer, imported = (part.strip() for part in pair.split("->"))
+            ignored_pairs.setdefault(importer, []).append(imported)
     for dotted in _project_modules():
-        package = tmp_path.joinpath(*dotted.split("."))
-        package.mkdir(parents=True, exist_ok=True)
-        (package / "__init__.py").write_text("", encoding="utf-8")
+        parts = dotted.split(".")
+        # every ancestor is a package too: import-linter does not see a module below a namespace folder
+        for depth in range(1, len(parts) + 1):
+            package = tmp_path.joinpath(*parts[:depth])
+            package.mkdir(parents=True, exist_ok=True)
+            body = (
+                "".join(f"import {imported}\n" for imported in ignored_pairs.get(dotted, []))
+                if depth == len(parts)
+                else ""
+            )
+            (package / "__init__.py").write_text(body, encoding="utf-8")
     (tmp_path / module).write_text(bad_import, encoding="utf-8")
     (tmp_path / "pyproject.toml").write_text(_toml_importlinter_table(), encoding="utf-8")
 

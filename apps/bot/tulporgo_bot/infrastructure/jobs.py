@@ -17,8 +17,8 @@ from tulporgo_core.infrastructure.events import EventBus, RequestClosed
 from tulporgo_core.infrastructure.models import RideRequest, User
 from tulporgo_core.shared.text.alphabet import convert
 
-from ..infrastructure import delivery
-from .handlers.common import esc, get_required, local_to_utc, to_local, user_t
+from ..presentation.handlers.common import esc, get_required, local_to_utc, to_local, user_t
+from . import delivery
 
 log = logging.getLogger(__name__)
 

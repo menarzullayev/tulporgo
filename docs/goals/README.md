@@ -15,7 +15,7 @@ python tools/secret_scan.py   # also runs as a git pre-commit hook
 ## Ownership (no edits outside your folders)
 | WS | Owns | Integration point it fills |
 |---|---|---|
-| W1 bot | `apps/bot/`, `packages/core/tulporgo_core/shared/locales/bot.py` | `tulporgo_bot.handlers:router`, `setup()` |
+| W1 bot | `apps/bot/`, `packages/core/tulporgo_core/shared/locales/bot.py` | `tulporgo_bot.presentation.handlers:router`, `setup()` |
 | W2 userbot | `apps/userbot/`, `locales/userbot.py` | `tulporgo_userbot.bot:router`, `tulporgo_userbot.api:router`, `python -m tulporgo_userbot` |
 | W3 API + Mini App | `apps/api/tulporgo_api/routes*`, `apps/miniapp/`, `locales/api.py` | `tulporgo_api.routes:router`, Mini App build |
 | W4 payments | `packages/payments/`, `locales/payments.py` | `tulporgo_payments.bot:router`, `tulporgo_payments.api:router` |

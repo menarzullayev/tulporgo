@@ -175,8 +175,22 @@ forbidden_modules = [
     "tulporgo_userbot",
 ]
 
+# Bot layer rule (decision 0008.122 applied to apps/bot). Named exceptions carry a reason and are removed later.
 [[tool.importlinter.contracts]]
 name = "bot infrastructure imports no presentation"
 type = "forbidden"
 source_modules = ["tulporgo_bot.infrastructure"]
 forbidden_modules = ["tulporgo_bot.presentation", "tulporgo_bot.main"]
+ignore_imports = [
+    # jobs: scheduled reports and reminders build their texts with the handler helpers (esc, user_t, to_local).
+    # Remove when the helpers move to a presentation module that the jobs do not import directly.
+    "tulporgo_bot.infrastructure.jobs -> tulporgo_bot.presentation.handlers.common",
+    # topics: forum topic names use the same helpers. Remove with the same change as jobs.
+    "tulporgo_bot.infrastructure.topics -> tulporgo_bot.presentation.handlers.common",
+]
+
+[[tool.importlinter.contracts]]
+name = "bot presentation imports no main"
+type = "forbidden"
+source_modules = ["tulporgo_bot.presentation"]
+forbidden_modules = ["tulporgo_bot.main"]

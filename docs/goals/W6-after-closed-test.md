@@ -23,7 +23,7 @@ has no easy way to find the right car, and a request lives only minutes. The pro
 2. **Regular route subscription (decision 76)** — a passenger saves "every weekday 07:30 Qovunchi → Samarqand"; each
    evening the bot sends tomorrow's matching cars from the board. Plain text + buttons fallback for old apps.
 3. **Reaching passengers (decision 77)** — Guest Mode reply gets a "Ketayotgan mashinalar" button (Guest Mode itself is
-   built: `apps/bot/tulporgo_bot/handlers/guest.py`); channel and mahalla-group announcements only after the owner
+   built: `apps/bot/tulporgo_bot/presentation/handlers/guest.py`); channel and mahalla-group announcements only after the owner
    approves each post; a TulporGo link at the end of a driver's auto-post — **opt-in, off by default**, with a risk
    warning, blocked-account count tracked; a shareable "my trips" link per driver.
 4. **"N drivers contacted" on feed cards (decision 78)** — the "Olindi" tap increments a counter shown on every card
