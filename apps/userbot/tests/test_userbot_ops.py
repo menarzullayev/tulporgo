@@ -88,3 +88,16 @@ def test_the_bot_names_do_not_reach_the_userbot(monkeypatch, name):
         "TULPORGO_USERBOT_OPS_PORT", "9999"
     )  # a prefixed name is not read: aliases are exact
     assert UserbotOpsSettings(_env_file=None).userbot_ops_port == 8091
+
+
+def test_the_ping_key_is_read_from_the_unprefixed_name_only(monkeypatch):
+    monkeypatch.delenv("USERBOT_HC_PING_KEY", raising=False)
+    monkeypatch.setenv(
+        "HC_PING_KEY", "bot-key-placeholder"
+    )  # the bot's key must not reach the userbot
+    monkeypatch.setenv(
+        "TULPORGO_USERBOT_HC_PING_KEY", "prefixed-placeholder"
+    )  # a prefixed name is not read
+    assert UserbotOpsSettings(_env_file=None).userbot_hc_ping_key == ""
+    monkeypatch.setenv("USERBOT_HC_PING_KEY", "userbot-key-placeholder")
+    assert UserbotOpsSettings(_env_file=None).userbot_hc_ping_key == "userbot-key-placeholder"
