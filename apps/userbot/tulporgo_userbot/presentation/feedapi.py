@@ -1,4 +1,4 @@
-"""Mini App API for the group feed (decision 73), mounted under /api/userbot/feed by `tulporgo_userbot.api`.
+"""Mini App API for the group feed (decision 73), mounted under /api/userbot/feed by `tulporgo_userbot.presentation.api`.
 
     GET    /api/userbot/feed                    state: paused, delivery channel, consent, taxi groups, filters
     POST   /api/userbot/feed/filters            create a filter
@@ -20,8 +20,8 @@ from tulporgo_api.deps import current_user, get_session
 from tulporgo_core.infrastructure.models import Driver, DriverFilter, Place, User, UserbotGroup
 from tulporgo_core.shared.enums import RequestKind
 
-from .application import service
-from .domain.errors import Invalid, NotFound
+from ..application import service
+from ..domain.errors import Invalid, NotFound
 
 router = APIRouter(prefix="/feed", tags=["userbot"])
 MAX_FILTERS = 20
