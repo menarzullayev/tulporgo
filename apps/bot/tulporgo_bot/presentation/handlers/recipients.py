@@ -8,7 +8,7 @@ from tulporgo_core.infrastructure import users
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.shared.i18n import lang_of
 
-from .common import bind
+from ...shared.text import bind
 
 
 async def admin_targets(

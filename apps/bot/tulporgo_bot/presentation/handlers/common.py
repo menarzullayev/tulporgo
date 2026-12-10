@@ -1,10 +1,8 @@
 """Helpers shared by all handlers: HTML escaping, time/price formatting, keyboards, error texts, `show`."""
 
-import html as _html
 import logging
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta, timezone
-from functools import partial
+from datetime import UTC, datetime
 from typing import Any
 
 from aiogram.enums import ParseMode
@@ -25,25 +23,13 @@ from tulporgo_core.infrastructure.models import Driver, User
 from tulporgo_core.shared import emoji, i18n
 from tulporgo_core.shared.enums import Lang
 
+from ...shared.text import esc, to_local
+
 log = logging.getLogger(__name__)
-UZT = timezone(timedelta(hours=5))  # Asia/Tashkent, no DST
 PRIVATE = "private"
 
 
 ReplyMarkup = InlineKeyboardMarkup | ReplyKeyboardMarkup | ReplyKeyboardRemove | ForceReply
-
-
-def bind(lang: Lang | str) -> partial[str]:
-    """i18n function bound to someone else's language (notifications go to people who are not chatting right now)."""
-    return partial(i18n.t, lang=lang)
-
-
-def user_t(user: User) -> partial[str]:
-    return bind(i18n.lang_of(user.lang))
-
-
-def esc(value: object) -> str:
-    return _html.escape("" if value is None else str(value), quote=False)
 
 
 def money(n: int) -> str:
@@ -52,10 +38,6 @@ def money(n: int) -> str:
 
 def price(n: int, t: Callable[..., str]) -> str:
     return t("common.price", price=money(n))
-
-
-def to_local(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=UTC).astimezone(UZT)
 
 
 def unix(dt: datetime) -> int:
@@ -72,10 +54,6 @@ def time_html(dt: datetime | None, t: Callable[..., str]) -> str:
     if dt is None:
         return t("bot.when_now")
     return f'<tg-time unix="{unix(dt)}" format="dt">{time_plain(dt, t)}</tg-time>'
-
-
-def local_to_utc(local: datetime) -> datetime:
-    return local.astimezone(UTC).replace(tzinfo=None)
 
 
 def rating_text(d: Driver, t: Callable[..., str]) -> str:

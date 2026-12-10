@@ -8,10 +8,10 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.methods import CreateForumTopic
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tulporgo_core.infrastructure.db import session_scope
+from tulporgo_core.infrastructure.db import get_required, session_scope
 from tulporgo_core.infrastructure.models import Driver, RideRequest, Trip, User
 
-from ..presentation.handlers.common import get_required, to_local, user_t
+from ..shared.text import to_local, user_t
 from . import delivery
 from .config import BotExtra
 

@@ -2,7 +2,7 @@ from datetime import datetime, time, timedelta
 
 from bot_harness import tx, walk_to_confirm
 from sqlalchemy import select
-from tulporgo_bot.presentation.handlers.common import UZT, local_to_utc, to_local
+from tulporgo_bot.shared.text import UZT, local_to_utc, to_local
 from tulporgo_core.infrastructure import rides
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.models import RideRequest, Trip

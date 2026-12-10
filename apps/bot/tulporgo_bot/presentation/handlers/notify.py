@@ -13,7 +13,7 @@ from aiogram.methods import SetChatMemberTag
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.infrastructure import drivers, rides, users
 from tulporgo_core.infrastructure.config import Settings
-from tulporgo_core.infrastructure.db import session_scope
+from tulporgo_core.infrastructure.db import get_required, session_scope
 from tulporgo_core.infrastructure.events import (
     DriverVerified,
     Event,
@@ -31,6 +31,7 @@ from tulporgo_core.shared.enums import OfferStatus, RequestStatus, TripStatus
 
 from ...infrastructure import delivery, topics
 from ...infrastructure.config import BotExtra, get_extra
+from ...shared.text import esc, user_t
 from .. import widgets
 from .cards import (
     counter_keyboard,
@@ -43,7 +44,7 @@ from .cards import (
     trip_keyboard,
     trip_rich,
 )
-from .common import esc, get_required, person, price, user_t
+from .common import person, price
 
 log = logging.getLogger(__name__)
 TERMINAL_OFFER = (

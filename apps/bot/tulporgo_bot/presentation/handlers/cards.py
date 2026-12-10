@@ -9,19 +9,8 @@ from aiogram.types import InlineKeyboardMarkup
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, Trip, User
 
-from .common import (
-    btn,
-    contact_html,
-    esc,
-    kb,
-    person,
-    price,
-    rating_text,
-    time_html,
-    time_plain,
-    to_local,
-    unix,
-)
+from ...shared.text import esc, to_local
+from .common import btn, contact_html, kb, person, price, rating_text, time_html, time_plain, unix
 
 
 def route(from_text: str, to_text: str) -> str:

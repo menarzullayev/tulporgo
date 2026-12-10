@@ -14,8 +14,9 @@ from tulporgo_core.infrastructure.models import RideRequest, Trip, User
 from tulporgo_core.shared.enums import OfferStatus, TripStatus
 from tulporgo_core.shared.errors import Forbidden
 
+from ...shared.text import esc
 from . import notify
-from .common import PRIVATE, btn, esc, int_arg, kb, parse_cb, price, show, time_plain
+from .common import PRIVATE, btn, int_arg, kb, parse_cb, price, show, time_plain
 from .trips import get_trip, parties
 
 router = Router(name="mytrips")

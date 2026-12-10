@@ -12,26 +12,16 @@ from aiogram.types import BufferedInputFile, CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure import documents, drivers, feedback, kpi, users
 from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import get_required
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, User
 from tulporgo_core.shared.errors import Forbidden, NotFound
 from tulporgo_core.shared.text.alphabet import convert
 
 from ...infrastructure import delivery
+from ...shared.text import esc, user_t
 from . import states
-from .common import (
-    PRIVATE,
-    btn,
-    esc,
-    get_required,
-    int_arg,
-    is_admin,
-    kb,
-    parse_cb,
-    person,
-    show,
-    user_t,
-)
+from .common import PRIVATE, btn, int_arg, is_admin, kb, parse_cb, person, show
 from .recipients import admin_targets
 
 router = Router(name="admin")

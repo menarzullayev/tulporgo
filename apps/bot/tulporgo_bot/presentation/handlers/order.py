@@ -23,20 +23,10 @@ from tulporgo_core.shared.enums import Lang, RequestSource
 
 from ...infrastructure import ephemeral
 from ...infrastructure.config import get_extra
+from ...shared.text import UZT, local_to_utc, to_local
 from . import picker
 from .cards import order_preview
-from .common import (
-    PRIVATE,
-    UZT,
-    btn,
-    deep_link,
-    int_arg,
-    kb,
-    local_to_utc,
-    parse_cb,
-    show,
-    to_local,
-)
+from .common import PRIVATE, btn, deep_link, int_arg, kb, parse_cb, show
 from .states import Order
 
 router = Router(name="order")
