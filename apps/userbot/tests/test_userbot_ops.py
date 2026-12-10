@@ -8,7 +8,8 @@ import socket
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from tulporgo_userbot.infrastructure.config import UserbotOpsSettings
-from tulporgo_userbot.infrastructure.observability.health import Readiness, create_app, serve
+
+from tulporgo.observability.probes import Readiness, create_app, serve
 
 
 async def _ping_ok() -> None:

@@ -44,3 +44,18 @@ def test_the_lifespan_marks_the_process_ready_only_while_it_runs(tmp_path, monke
     app = create_app(settings, maker=maker)
     with TestClient(app):
         assert app.state.readiness.started is True
+
+
+def test_the_api_ping_key_and_port_come_from_the_unprefixed_names(monkeypatch):
+    monkeypatch.delenv("API_HC_PING_KEY", raising=False)
+    monkeypatch.delenv("API_OPS_PORT", raising=False)
+    monkeypatch.setenv("HC_PING_KEY", "bot-key-placeholder")  # the bot's key must not reach the API
+    monkeypatch.setenv("TULPORGO_API_OPS_PORT", "9999")  # a prefixed name is not read
+    defaults = ApiOpsSettings(_env_file=None)
+    assert defaults.api_hc_ping_key == ""
+    assert defaults.api_ops_port == 8092
+    monkeypatch.setenv("API_HC_PING_KEY", "api-key-placeholder")
+    monkeypatch.setenv("API_OPS_PORT", "9111")
+    set_ = ApiOpsSettings(_env_file=None)
+    assert set_.api_hc_ping_key == "api-key-placeholder"
+    assert set_.api_ops_port == 9111

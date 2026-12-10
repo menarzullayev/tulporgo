@@ -29,13 +29,13 @@ from tulporgo_core.infrastructure.events import (
 from tulporgo.observability.errors import init_error_reporting
 from tulporgo.observability.heartbeat import start_heartbeat, stop_heartbeat
 from tulporgo.observability.logging import configure_logging
+from tulporgo.observability.probes import Readiness, database_ping
+from tulporgo.observability.probes import serve as ops_serve
 
 from ..application.ports import ClientFactory
 from ..infrastructure.client import make_telethon_factory
 from ..infrastructure.config import TICK_SECONDS, TelegramApiSettings, UserbotOpsSettings
 from ..infrastructure.notifier import BotNotifier, Notifier
-from ..infrastructure.observability.health import Readiness, database_ping
-from ..infrastructure.observability.health import serve as ops_serve
 from ..infrastructure.reader import BotCardSender, CardSender, Reader
 from ..infrastructure.scheduler import Scheduler
 
