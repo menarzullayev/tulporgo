@@ -227,3 +227,7 @@ name = "userbot infrastructure imports no presentation"
 type = "forbidden"
 source_modules = ["tulporgo_userbot.infrastructure"]
 forbidden_modules = ["tulporgo_userbot.presentation"]
+
+[tool.coverage.report]
+# Project floor: the measured total line coverage of the CI command (apps and packages), rounded down (96.81 -> 96).
+fail_under = 96
