@@ -4,8 +4,8 @@ from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
 from pay_helpers import make_driver, make_user
 from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
-from tulporgo_payments import service
-from tulporgo_payments.providers import p2p
+from tulporgo_payments.application import service
+from tulporgo_payments.infrastructure.providers import p2p
 
 
 async def checkout(s, cfg):

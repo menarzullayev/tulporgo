@@ -195,3 +195,25 @@ name = "bot presentation imports no main"
 type = "forbidden"
 source_modules = ["tulporgo_bot.presentation"]
 forbidden_modules = ["tulporgo_bot.main"]
+
+# Payments layer rules (decision 0008.122 applied to packages/payments). Named exceptions carry a reason.
+[[tool.importlinter.contracts]]
+name = "payments application imports no infrastructure or presentation"
+type = "forbidden"
+source_modules = ["tulporgo_payments.application"]
+forbidden_modules = ["tulporgo_payments.infrastructure", "tulporgo_payments.presentation"]
+ignore_imports = [
+    # service.start_checkout picks the gateway by name (lazy import: providers import service). Remove when the
+    # gateway is passed in by the caller.
+    "tulporgo_payments.application.service -> tulporgo_payments.infrastructure.providers",
+]
+
+[[tool.importlinter.contracts]]
+name = "payments infrastructure imports no presentation"
+type = "forbidden"
+source_modules = ["tulporgo_payments.infrastructure"]
+forbidden_modules = ["tulporgo_payments.presentation"]
+ignore_imports = [
+    # reminder jobs send the paid notices through the bot module. Remove when notify_paid moves to infrastructure.
+    "tulporgo_payments.infrastructure.jobs -> tulporgo_payments.presentation.bot",
+]

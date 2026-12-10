@@ -13,9 +13,9 @@ from test_pay_payme import AUTH, T0, TID, create, err, rpc
 from test_pay_payme import setup as payme_setup
 from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_core.shared.errors import Conflict, Invalid, NotFound
-from tulporgo_payments import service
-from tulporgo_payments.providers import click, payme, stars
-from tulporgo_payments.providers.p2p import reject
+from tulporgo_payments.application import service
+from tulporgo_payments.infrastructure.providers import click, payme, stars
+from tulporgo_payments.infrastructure.providers.p2p import reject
 
 
 async def click_setup(s, cfg):

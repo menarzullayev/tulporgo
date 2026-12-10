@@ -8,8 +8,8 @@ import pytest
 from pay_fixtures import bus, cfg, engine, free_cfg, maker, s
 from pay_helpers import PAYME_KEY, make_driver, make_settings
 from tulporgo_core.shared.enums import PaymentStatus
-from tulporgo_payments import service
-from tulporgo_payments.providers import payme
+from tulporgo_payments.application import service
+from tulporgo_payments.infrastructure.providers import payme
 
 AUTH = "Basic " + base64.b64encode(f"Paycom:{PAYME_KEY}".encode()).decode()
 T0 = 1_700_000_000_000

@@ -39,8 +39,9 @@ from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker
 from tulporgo_core.infrastructure.events import InMemoryBus, PaymentConfirmed
 from tulporgo_core.infrastructure.models import Driver, Payment, User
 from tulporgo_core.shared.enums import PaymentStatus
-from tulporgo_payments import TERMS_URL, jobs
-from tulporgo_payments import bot as paybot
+from tulporgo_payments import TERMS_URL
+from tulporgo_payments.infrastructure import jobs
+from tulporgo_payments.presentation import bot as paybot
 
 ADMIN = 900
 _n = itertools.count(1)
@@ -610,7 +611,7 @@ async def test_setup_jobs_notifies_driver_for_payments_confirmed_elsewhere(env):
     await handle  # usable with or without await
     await asyncio.sleep(0.05)  # let the first reminder pass finish
     async with env.maker() as s:  # simulate the API process confirming the payment
-        from tulporgo_payments import service
+        from tulporgo_payments.application import service
 
         pay = await s.get(Payment, pid)
         await service.confirm(s, pay, bus=env.bus, external_id="c1")

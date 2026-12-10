@@ -14,7 +14,7 @@ class FakeBot:
 
 
 async def test_payments_jobs_are_started_and_get_the_sessionmaker():
-    import tulporgo_payments.bot as paybot
+    import tulporgo_payments.presentation.bot as paybot
 
     maker = object()
     paybot.STATE.pop("maker", None)
@@ -38,7 +38,7 @@ async def test_broken_import_inside_a_jobs_module_is_not_hidden(monkeypatch):
     real = importlib.import_module
 
     def fake(name, *a, **kw):
-        if name == "tulporgo_payments.jobs":
+        if name == "tulporgo_payments.infrastructure.jobs":
             raise ModuleNotFoundError("No module named 'some_dependency'", name="some_dependency")
         return real(name, *a, **kw)
 

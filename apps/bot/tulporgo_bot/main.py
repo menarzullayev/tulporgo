@@ -33,7 +33,7 @@ log = logging.getLogger(__name__)
 # Routers owned by other workstreams; included when present so the bot runs at every stage of the build.
 OPTIONAL_ROUTERS = [
     "tulporgo_bot.presentation.handlers:router",
-    "tulporgo_payments.bot:router",
+    "tulporgo_payments.presentation.bot:router",
     "tulporgo_userbot.bot:router",
 ]
 
@@ -101,7 +101,7 @@ def build_dispatcher(
 
 # Background jobs owned by other workstreams: (module, function). Each returns a handle with `.cancel()`.
 OPTIONAL_JOBS = [
-    ("tulporgo_payments.jobs", "setup_jobs")
+    ("tulporgo_payments.infrastructure.jobs", "setup_jobs")
 ]  # W4: expiry reminders, paid notices, Stars subscriptions
 
 

@@ -12,7 +12,7 @@ from tulporgo_core.infrastructure.models import Payment, User
 from tulporgo_core.shared.enums import PaymentStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, Invalid
 
-from .. import service
+from ...application import service
 from .base import GatewayProvider
 
 

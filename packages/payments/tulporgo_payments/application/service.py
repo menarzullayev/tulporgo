@@ -58,7 +58,7 @@ async def start_checkout(
         raise Forbidden("blocked")
     if await get_driver(s, user) is None:
         raise Forbidden("driver_required")
-    from .providers import get_provider  # lazy: providers import this module
+    from ..infrastructure.providers import get_provider  # lazy: providers import this module
 
     plan_enum = parse_plan(plan)
     gateway = get_provider(provider, settings, tg_call=tg_call)

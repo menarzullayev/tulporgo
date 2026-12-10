@@ -55,7 +55,7 @@ def test_raw_html_in_markdown_is_escaped(client, tmp_path, monkeypatch):
 
 
 def test_the_bot_terms_link_lands_here():
-    from tulporgo_payments.bot import TERMS_URL
+    from tulporgo_payments.presentation.bot import TERMS_URL
 
     assert urlsplit(TERMS_URL).path == "/legal/terms"
 

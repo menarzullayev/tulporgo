@@ -41,9 +41,10 @@ from tulporgo_core.shared.enums import Lang, Plan
 from tulporgo_core.shared.errors import DomainError
 from tulporgo_core.shared.i18n import lang_of, t
 
-from . import TERMS_URL, service
-from .jobs import run_reminders, setup_jobs  # noqa: F401  (setup_jobs is called by the bot)
-from .providers import available_providers, p2p, stars
+from .. import TERMS_URL
+from ..application import service
+from ..infrastructure.jobs import run_reminders, setup_jobs  # noqa: F401  (setup_jobs is called by the bot)
+from ..infrastructure.providers import available_providers, p2p, stars
 
 log = logging.getLogger(__name__)
 router = Router(name="payments")
