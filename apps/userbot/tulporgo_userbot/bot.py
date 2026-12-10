@@ -34,12 +34,11 @@ from tulporgo_core.shared.errors import DomainError
 from tulporgo_core.shared.i18n import t as i18n_t
 
 from . import feedbot
-from .application import service
+from .application import service, template
 from .domain.constants import ABSOLUTE_MIN_INTERVAL_MINUTES
 from .domain.errors import Invalid, NotConfigured
 from .infrastructure import crypto, runtime
 from .infrastructure.sync import refresh_groups
-from .presentation import template
 
 log = logging.getLogger(__name__)
 router = Router(name="userbot")

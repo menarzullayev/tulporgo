@@ -12,7 +12,7 @@ from tulporgo_core.infrastructure.models import UserbotAccount, UserbotPost
 from tulporgo_core.shared.enums import Plan, PostStatus, UserbotStatus
 from tulporgo_userbot.application import service
 from tulporgo_userbot.infrastructure import crypto
-from tulporgo_userbot.scheduler import Scheduler
+from tulporgo_userbot.infrastructure.scheduler import Scheduler
 from userbot_fixtures import *  # noqa: F403 - pytest fixtures
 from userbot_helpers import SESSION_PLAIN, make_account, make_driver
 

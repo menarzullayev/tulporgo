@@ -272,8 +272,8 @@ async def _run(minutes: float, to_owner: bool = False) -> None:
     from tulporgo_core.infrastructure.events import InMemoryBus
     from tulporgo_userbot.infrastructure.client import make_telethon_factory
     from tulporgo_userbot.infrastructure.notifier import BotNotifier
-    from tulporgo_userbot.reader import BotCardSender, Reader
-    from tulporgo_userbot.scheduler import Scheduler
+    from tulporgo_userbot.infrastructure.reader import BotCardSender, Reader
+    from tulporgo_userbot.infrastructure.scheduler import Scheduler
 
     st = settings()
     maker = make_sessionmaker(make_engine(URL))

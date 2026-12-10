@@ -32,8 +32,8 @@ from .application.ports import ClientFactory
 from .infrastructure.client import make_telethon_factory
 from .infrastructure.config import TICK_SECONDS
 from .infrastructure.notifier import BotNotifier, Notifier
-from .reader import BotCardSender, CardSender, Reader
-from .scheduler import Scheduler
+from .infrastructure.reader import BotCardSender, CardSender, Reader
+from .infrastructure.scheduler import Scheduler
 
 log = logging.getLogger(__name__)
 
