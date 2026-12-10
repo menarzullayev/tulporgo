@@ -1,5 +1,6 @@
 """Bot-only settings (kept out of tulporgo_core.infrastructure.config so the shared core stays untouched)."""
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +27,13 @@ class BotExtra(BaseSettings):
         True  # group commands + stale group buttons answered ephemerally (Bot API 10.2)
     )
     widgets: bool = True  # trip-status HTML widget in private chats (Bot API 10.4; raw sendWidget)
+
+    # operations (0008.11c, 0008.22): Healthchecks ping key (empty = no pings), Sentry DSN (empty = off), probes port
+    # the names are shared by every repository (standard 0008.11b): no TULPORGO_ prefix
+    hc_ping_key: str = Field(default="", validation_alias="HC_PING_KEY")
+    sentry_dsn: str = Field(default="", validation_alias="SENTRY_DSN")
+    environment: str = "production"
+    ops_port: int = 8090  # /health, /ready, /metrics on 127.0.0.1 only
 
 
 def get_extra() -> BotExtra:

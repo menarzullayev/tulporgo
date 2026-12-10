@@ -11,6 +11,7 @@ from aiogram.types import CallbackQuery, Message, TelegramObject
 from tulporgo_core.shared.errors import DomainError
 from tulporgo_core.shared.i18n import t as i18n_t
 
+from ...infrastructure.observability.metrics import mark_failed
 from .common import err_text
 
 log = logging.getLogger(__name__)
@@ -32,9 +33,11 @@ class ErrorMiddleware(BaseMiddleware):
         except TelegramBadRequest as e:
             if "not modified" in str(e).lower():  # same card pressed twice: nothing to do
                 return None
+            mark_failed()  # the outer metrics count this update as an error
             log.exception("telegram rejected a request")
             await self._report(event, data, lambda t: t("common.error"))
         except Exception:
+            mark_failed()  # the outer metrics count this update as an error
             log.exception("unhandled error in a handler")
             await self._report(event, data, lambda t: t("common.error"))
         return None
