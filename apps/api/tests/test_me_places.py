@@ -102,7 +102,7 @@ def test_search_no_match_and_overlong_query(env, H):
 
 
 def test_place_index_is_cached_on_app_state_and_rebuildable(env, H):
-    from tulporgo_api.routes.places import invalidate_place_index
+    from tulporgo_api.presentation.places import invalidate_place_index
 
     env.client.get("/api/places", params={"q": "samarqand"}, headers=H(10))
     app = env.client.app
