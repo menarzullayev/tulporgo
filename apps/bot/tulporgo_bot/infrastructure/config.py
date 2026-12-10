@@ -27,6 +27,12 @@ class BotExtra(BaseSettings):
     )
     widgets: bool = True  # trip-status HTML widget in private chats (Bot API 10.4; raw sendWidget)
 
+    # operations (0008.11c, 0008.22): Healthchecks ping key (empty = no pings), Sentry DSN (empty = off), probes port
+    hc_ping_key: str = ""
+    sentry_dsn: str = ""
+    environment: str = "production"
+    ops_port: int = 8090  # /health, /ready, /metrics on 127.0.0.1 only
+
 
 def get_extra() -> BotExtra:
     return BotExtra()

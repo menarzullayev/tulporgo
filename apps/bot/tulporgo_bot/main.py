@@ -4,6 +4,7 @@ import asyncio
 import importlib
 import logging
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from aiogram import Bot, Dispatcher, Router
@@ -19,6 +20,11 @@ from tulporgo_core.infrastructure.events import EventBus, InMemoryBus, RedisBus
 
 from tulporgo.observability.context_aiogram import HandlerLogContext, UpdateLogContext
 from tulporgo.observability.logging import configure_logging
+from tulporgo_bot.infrastructure.config import get_extra
+from tulporgo_bot.infrastructure.observability.errors import init_error_reporting
+from tulporgo_bot.infrastructure.observability.health import Readiness, database_ping
+from tulporgo_bot.infrastructure.observability.health import serve as ops_serve
+from tulporgo_bot.infrastructure.observability.heartbeat import start_heartbeat, stop_heartbeat
 
 from .infrastructure.context import ContextMiddleware
 
@@ -122,10 +128,19 @@ def finish_dispatcher(dp: Dispatcher) -> Dispatcher:
     return dp
 
 
+async def pulse(bot: Bot, readiness: Readiness) -> None:
+    """The heartbeat's minute call: getMe with a short timeout; success refreshes the Telegram timestamp."""
+    await bot.get_me(request_timeout=10)
+    readiness.telegram_succeeded()
+
+
 async def run() -> None:
     configure_logging("INFO")
     settings = get_settings()
+    extra = get_extra()
+    init_error_reporting(extra.sentry_dsn, extra.environment)
     maker = make_sessionmaker(make_engine(settings.database_url))
+    readiness = Readiness(ping_database=database_ping(maker))
     bus = make_bus(settings)
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = finish_dispatcher(build_dispatcher(settings, maker, bus, make_storage(settings)))
@@ -135,15 +150,21 @@ async def run() -> None:
         runtime = await setup(bot=bot, maker=maker, settings=settings, bus=bus)
     extra_jobs = start_optional_jobs(bot, maker, settings, bus)
     listener = asyncio.create_task(bus.listen()) if isinstance(bus, RedisBus) else None
-    try:
-        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
-    finally:
-        if listener:
-            listener.cancel()
-        for handle in extra_jobs:
-            handle.cancel()
-        if runtime is not None:
-            await runtime.stop()
+    async with ops_serve(readiness, extra.ops_port):
+        heartbeat = start_heartbeat(
+            extra.hc_ping_key, is_ready=readiness.check, pulse=partial(pulse, bot, readiness)
+        )
+        readiness.started = True
+        try:
+            await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+        finally:
+            await stop_heartbeat(heartbeat)
+            if listener:
+                listener.cancel()
+            for handle in extra_jobs:
+                handle.cancel()
+            if runtime is not None:
+                await runtime.stop()
 
 
 if __name__ == "__main__":
