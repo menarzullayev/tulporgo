@@ -26,16 +26,21 @@ from tulporgo_core.infrastructure.events import (
     UserbotStopped,
 )
 
+from tulporgo.observability.errors import init_error_reporting
+from tulporgo.observability.heartbeat import start_heartbeat, stop_heartbeat
 from tulporgo.observability.logging import configure_logging
 
 from ..application.ports import ClientFactory
 from ..infrastructure.client import make_telethon_factory
-from ..infrastructure.config import TICK_SECONDS
+from ..infrastructure.config import TICK_SECONDS, TelegramApiSettings, UserbotOpsSettings
 from ..infrastructure.notifier import BotNotifier, Notifier
+from ..infrastructure.observability.health import Readiness, database_ping
+from ..infrastructure.observability.health import serve as ops_serve
 from ..infrastructure.reader import BotCardSender, CardSender, Reader
 from ..infrastructure.scheduler import Scheduler
 
 log = logging.getLogger(__name__)
+HEARTBEAT_SLUG = "tulporgo-userbot"  # the Healthchecks check of this process (the bot has its own)
 
 
 class Worker:
@@ -116,7 +121,21 @@ def build_worker(
 async def run() -> None:
     configure_logging("INFO")
     settings = get_settings()
+    ops = UserbotOpsSettings()
+    api = TelegramApiSettings()
+    init_error_reporting(
+        ops.sentry_dsn or None,
+        ops.environment,
+        secrets=(
+            settings.database_url,
+            settings.redis_url,
+            settings.bot_token,
+            settings.userbot_encryption_key,
+            api.telegram_api_hash,
+        ),
+    )
     maker = make_sessionmaker(make_engine(settings.database_url))
+    readiness = Readiness(ping_database=database_ping(maker))
     bus: InMemoryBus  # RedisBus is a subclass
     if settings.redis_url:
         import redis.asyncio as redis
@@ -138,10 +157,19 @@ async def run() -> None:
         ):  # Windows: Ctrl+C raises KeyboardInterrupt instead
             loop.add_signal_handler(sig, worker.stop.set)
     listener = asyncio.create_task(bus.listen(worker.stop)) if isinstance(bus, RedisBus) else None
-    try:
-        await worker.run()
-    finally:
-        worker.stop.set()
-        if listener:
-            await listener
-        await bot.session.close()
+    async with ops_serve(readiness, ops.userbot_ops_port):
+        heartbeat = start_heartbeat(
+            ops.userbot_hc_ping_key,
+            is_ready=readiness.check,
+            pulse=None,
+            slug=HEARTBEAT_SLUG,
+        )
+        readiness.started = True
+        try:
+            await worker.run()
+        finally:
+            await stop_heartbeat(heartbeat)
+            worker.stop.set()
+            if listener:
+                await listener
+            await bot.session.close()
