@@ -6,8 +6,7 @@ only `/api/share/{token}` and `/api/auth/telegram/*` are public.
 
 from fastapi import APIRouter
 
-from ..presentation import auth_telegram, driver, me, requests, trips
-from . import places, share
+from . import auth_telegram, driver, me, places, requests, share, trips
 
 router = APIRouter(prefix="/api")
 for _m in (me, places, requests, trips, share, driver, auth_telegram):
