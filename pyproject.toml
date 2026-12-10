@@ -84,12 +84,15 @@ filterwarnings = [
     # a background thread failing after a test (e.g. a DB connection outliving its event loop) must fail the run
     "error::pytest.PytestUnhandledThreadExceptionWarning",
 ]
-testpaths = ["packages/core/tests", "packages/payments/tests", "apps/bot/tests", "apps/userbot/tests", "apps/api/tests", "tests/e2e", "tests/contract", "tests/observability", "tests/resilience"]
+testpaths = ["bot", "packages/core/tests", "packages/payments/tests", "apps/bot/tests", "apps/userbot/tests", "apps/api/tests", "tests/e2e", "tests/contract", "tests/observability", "tests/resilience"]
 
 [tool.ruff]
 # decision 0007.5: strict set, line length 100, target py314
 line-length = 100
 target-version = "py314"
+# bot/**: the interim Telegram stub (bot/coming_soon.py) runs on Windows autostart until apps/bot is deployed.
+# Its own tests (bot/test_coming_soon.py) run in CI through testpaths. Not linted on purpose: the code runs unchanged
+# until the deploy; the whole folder is deleted with install_autostart.ps1 when apps/bot goes live (deploy/bot-ops.md).
 extend-exclude = ["brand/**", "content/**", "naming/**", "bot/**", "tools/**", "apps/miniapp/**"]
 
 [tool.ruff.lint]
