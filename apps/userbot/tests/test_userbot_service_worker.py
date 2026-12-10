@@ -10,7 +10,8 @@ from tulporgo_core.infrastructure.events import PaymentConfirmed, UserbotStopped
 from tulporgo_core.infrastructure.models import UserbotAccount, UserbotGroup, UserbotPost
 from tulporgo_core.shared.enums import UserbotStatus
 from tulporgo_core.shared.errors import DomainError
-from tulporgo_userbot import service
+from tulporgo_userbot.application import service
+from tulporgo_userbot.infrastructure import crypto
 from tulporgo_userbot.scheduler import Scheduler
 from tulporgo_userbot.worker import Worker
 from userbot_fixtures import *  # noqa: F403 - pytest fixtures
@@ -111,9 +112,9 @@ async def test_finish_login_requires_consent_and_encrypts(s, settings):
     d = await make_driver(s, settings)
     a = await make_account(s, settings, d, consent=False)
     with pytest.raises(DomainError):
-        await service.finish_login(s, a, settings, "SESSION", 5)
+        await service.finish_login(s, a, crypto.FernetSessionCipher(settings), "SESSION", 5)
     a.consent_at = utcnow()
-    await service.finish_login(s, a, settings, "SESSION", 5)
+    await service.finish_login(s, a, crypto.FernetSessionCipher(settings), "SESSION", 5)
     assert (
         a.session_encrypted != "SESSION"
         and "SESSION" not in a.session_encrypted
@@ -125,7 +126,7 @@ async def test_finish_login_clears_an_old_stop(s, settings):
     d = await make_driver(s, settings)
     a = await make_account(s, settings, d, status=UserbotStatus.STOPPED)
     a.stop_reason = "peer_flood"
-    await service.finish_login(s, a, settings, "NEW", 9)
+    await service.finish_login(s, a, crypto.FernetSessionCipher(settings), "NEW", 9)
     assert a.status == UserbotStatus.CONNECTED and a.stop_reason is None
 
 
@@ -153,7 +154,7 @@ async def test_disconnect_deletes_posts_groups_and_session(s, maker, settings, f
     a = await make_account(s, settings, d, groups=2)
     s.add(UserbotPost(group_id=a.groups[0].id, status="sent"))
     await s.commit()
-    await service.disconnect_account(s, a, settings, factory)
+    await service.disconnect_account(s, a, crypto.FernetSessionCipher(settings), factory)
     await s.commit()
     async with maker() as s2:
         assert (await s2.execute(select(UserbotPost))).first() is None

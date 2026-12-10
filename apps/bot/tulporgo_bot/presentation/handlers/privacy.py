@@ -91,8 +91,8 @@ async def delete(
 async def _logout_userbot(session: AsyncSession, settings: Settings, user: User) -> None:
     """End a connected userbot session on Telegram's side (W2's "Hisobni uzish"); best effort, local data goes anyway."""
     try:
-        from tulporgo_userbot import service
-        from tulporgo_userbot.infrastructure import runtime
+        from tulporgo_userbot.application import service
+        from tulporgo_userbot.infrastructure import crypto, runtime
     except ModuleNotFoundError:  # userbot workstream not installed
         return
     acc = await privacy.userbot_account_of_user(session, user.id)
@@ -103,4 +103,4 @@ async def _logout_userbot(session: AsyncSession, settings: Settings, user: User)
     except Exception:
         factory = None
     await runtime.cancel_login(acc.driver_id)
-    await service.disconnect_account(session, acc, settings, factory)
+    await service.disconnect_account(session, acc, crypto.FernetSessionCipher(settings), factory)

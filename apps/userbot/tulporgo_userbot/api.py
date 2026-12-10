@@ -32,9 +32,10 @@ from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, User, UserbotAccount
 from tulporgo_core.shared.i18n import lang_of
 
-from . import feedapi, service
+from . import feedapi
+from .application import service
 from .domain.errors import Invalid, NotConfigured, NotFound
-from .infrastructure import runtime
+from .infrastructure import crypto, runtime
 from .infrastructure.login import LoginResult
 from .infrastructure.sync import refresh_groups
 from .presentation import template
@@ -154,7 +155,9 @@ async def login_code(
     if result.status == "password_required":
         return {"status": "password_required"}
     session_string, tg_user_id = _login_result(result)
-    await service.finish_login(s, account, settings, session_string, tg_user_id)
+    await service.finish_login(
+        s, account, crypto.FernetSessionCipher(settings), session_string, tg_user_id
+    )
     return await _view(s, driver, settings)
 
 
@@ -168,7 +171,9 @@ async def login_password(
     account = service.require_consent(await service.get_account(s, driver))
     result = await runtime.logins().submit_password(driver.id, await _secret(request, "password"))
     session_string, tg_user_id = _login_result(result)
-    await service.finish_login(s, account, settings, session_string, tg_user_id)
+    await service.finish_login(
+        s, account, crypto.FernetSessionCipher(settings), session_string, tg_user_id
+    )
     return await _view(s, driver, settings)
 
 
@@ -310,7 +315,7 @@ async def logout(
             factory = runtime.get_factory()
         except NotConfigured:  # no API credentials: still delete the local session
             factory = None
-    await service.disconnect_account(s, account, settings, factory)
+    await service.disconnect_account(s, account, crypto.FernetSessionCipher(settings), factory)
     return await _view(s, driver, settings)
 
 

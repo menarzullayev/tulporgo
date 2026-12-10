@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.models import Driver, DriverFilter, FeedCard, User
 
-from . import service
+from .application import service
 
 log = logging.getLogger(__name__)
 router = Router(name="userbot_feed")

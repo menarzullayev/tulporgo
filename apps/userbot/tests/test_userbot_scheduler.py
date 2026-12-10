@@ -10,7 +10,7 @@ from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.events import UserbotStopped
 from tulporgo_core.infrastructure.models import UserbotAccount, UserbotPost
 from tulporgo_core.shared.enums import Plan, PostStatus, UserbotStatus
-from tulporgo_userbot import service
+from tulporgo_userbot.application import service
 from tulporgo_userbot.infrastructure import crypto
 from tulporgo_userbot.scheduler import Scheduler
 from userbot_fixtures import *  # noqa: F403 - pytest fixtures

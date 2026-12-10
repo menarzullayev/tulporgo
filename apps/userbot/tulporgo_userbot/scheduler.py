@@ -35,9 +35,9 @@ from tulporgo_core.infrastructure.models import (
 from tulporgo_core.shared.enums import Lang, PostStatus, UserbotStatus
 from tulporgo_core.shared.i18n import lang_of, t
 
-from . import service
-from .infrastructure.client import ClientFactory, UserbotClient
-from .infrastructure.config import TASHKENT_UTC_OFFSET_HOURS
+from .application import service
+from .application.ports import ClientFactory, UserbotClient
+from .domain.constants import TASHKENT_UTC_OFFSET_HOURS
 from .infrastructure.crypto import SessionUnreadable, decrypt_session
 from .infrastructure.notifier import Notifier
 from .presentation import template

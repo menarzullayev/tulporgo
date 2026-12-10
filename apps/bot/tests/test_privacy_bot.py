@@ -63,7 +63,7 @@ async def test_delete_refused_during_a_trip_and_userbot_untouched(env, monkeypat
 
     await env.db(setup)
 
-    import tulporgo_userbot.service as ub_service
+    import tulporgo_userbot.application.service as ub_service
 
     called = []
 
@@ -83,14 +83,14 @@ async def test_delete_refused_during_a_trip_and_userbot_untouched(env, monkeypat
 async def test_driver_delete_logs_the_userbot_out_first(env, monkeypatch):
     driver_id = await env.driver(2)
     await env.db(lambda s: _add_account(s, driver_id))
-    import tulporgo_userbot.service as ub_service
+    import tulporgo_userbot.application.service as ub_service
 
     called = []
     real = ub_service.disconnect_account
 
-    async def spy(s, account, settings, factory):
+    async def spy(s, account, cipher, factory):
         called.append(account.id)
-        await real(s, account, settings, None)  # no network in tests
+        await real(s, account, cipher, None)  # no network in tests
 
     monkeypatch.setattr(ub_service, "disconnect_account", spy)
 

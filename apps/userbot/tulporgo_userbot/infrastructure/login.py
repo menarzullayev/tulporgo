@@ -12,8 +12,8 @@ from dataclasses import dataclass, field
 
 from telethon import errors as tg
 
+from ..application.ports import ClientFactory, UserbotClient
 from ..domain.errors import Forbidden, Invalid, NotFound, TooMany
-from .client import ClientFactory, UserbotClient
 from .config import (
     LOGIN_START_COOLDOWN_SECONDS,
     LOGIN_TTL_SECONDS,

@@ -1,7 +1,8 @@
 """Process-wide runtime objects shared by the API router and the bot router: the Telethon client factory and the
 pending-login registry. Tests install a fake factory with `set_factory()` — no real login ever happens."""
 
-from .client import ClientFactory, make_telethon_factory
+from ..application.ports import ClientFactory
+from .client import make_telethon_factory
 from .login import LoginRegistry
 
 _factory: ClientFactory | None = None
