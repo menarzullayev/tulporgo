@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 OPTIONAL_ROUTERS = [
     "tulporgo_bot.presentation.handlers:router",
     "tulporgo_payments.presentation.bot:router",
-    "tulporgo_userbot.bot:router",
+    "tulporgo_userbot.presentation.bot:router",
 ]
 
 

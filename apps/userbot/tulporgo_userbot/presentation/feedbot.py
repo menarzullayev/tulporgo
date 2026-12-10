@@ -1,7 +1,7 @@
 """Bot side of the group feed (decision 73): the "Yo'lovchi qidirish" screen in /elon (filters on/off, pause all,
 Mini App link), the card buttons ("Olindi", "Pauza") and linking the driver's own channel — the driver adds
 @tulporgobot as an admin there and the bot remembers it (removing the bot unlinks it).
-Included by `tulporgo_userbot.bot.router`; handlers get the shared context (session, settings, user, t)."""
+Included by `tulporgo_userbot.presentation.bot.router`; handlers get the shared context (session, settings, user, t)."""
 
 import logging
 from collections.abc import Callable
@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.models import Driver, DriverFilter, FeedCard, User
 
-from .application import service
+from ..application import service
 
 log = logging.getLogger(__name__)
 router = Router(name="userbot_feed")
