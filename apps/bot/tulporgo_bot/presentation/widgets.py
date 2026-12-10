@@ -14,8 +14,8 @@ from aiogram.methods.base import TelegramMethod
 from aiogram.types import InlineKeyboardMarkup, Message
 from tulporgo_core.infrastructure.models import Driver, RideRequest, Trip
 
-from .infrastructure import delivery
-from .presentation.handlers.common import esc, price, time_plain
+from ..infrastructure import delivery
+from .handlers.common import esc, price, time_plain
 
 log = logging.getLogger(__name__)
 

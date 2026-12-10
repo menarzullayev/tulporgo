@@ -174,3 +174,9 @@ forbidden_modules = [
     "tulporgo_bot",
     "tulporgo_userbot",
 ]
+
+[[tool.importlinter.contracts]]
+name = "bot infrastructure imports no presentation"
+type = "forbidden"
+source_modules = ["tulporgo_bot.infrastructure"]
+forbidden_modules = ["tulporgo_bot.presentation", "tulporgo_bot.main"]

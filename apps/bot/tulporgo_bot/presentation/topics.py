@@ -11,9 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.infrastructure.db import session_scope
 from tulporgo_core.infrastructure.models import Driver, RideRequest, Trip, User
 
-from .infrastructure import delivery
-from .infrastructure.config import BotExtra
-from .presentation.handlers.common import get_required, to_local, user_t
+from ..infrastructure import delivery
+from ..infrastructure.config import BotExtra
+from .handlers.common import get_required, to_local, user_t
 
 log = logging.getLogger(__name__)
 ICON = {"passenger": 9367192, "driver": 16766590}  # green / yellow (colours Telegram allows)

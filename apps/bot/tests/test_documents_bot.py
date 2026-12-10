@@ -5,7 +5,7 @@ from datetime import timedelta
 from bot_harness import Env, tx
 from cryptography.fernet import Fernet
 from sqlalchemy import select
-from tulporgo_bot import jobs
+from tulporgo_bot.presentation import jobs
 from tulporgo_core.infrastructure import documents
 from tulporgo_core.infrastructure.db import utcnow
 from tulporgo_core.infrastructure.models import Driver, DriverDocument, User

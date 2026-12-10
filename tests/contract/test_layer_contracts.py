@@ -22,6 +22,7 @@ CONTRACTS = {c["name"]: c for c in REAL["contracts"]}
 NAME_SHARED = next(n for n in CONTRACTS if n.startswith("shared imports"))
 NAME_INFRA = next(n for n in CONTRACTS if n.startswith("infrastructure imports"))
 NAME_DOMAIN = next(n for n in CONTRACTS if n.startswith("domain imports"))
+NAME_BOT_INFRA = next(n for n in CONTRACTS if n.startswith("bot infrastructure imports"))
 
 
 def _source_roots() -> str:
@@ -93,6 +94,8 @@ NEGATIVE_CASES = [
         "tulporgo_core/domain/bad.py",
         "from tulporgo_core.infrastructure import db\n",
     ),
+    (NAME_BOT_INFRA, "tulporgo_bot/infrastructure/bad.py", "import tulporgo_bot.presentation\n"),
+    (NAME_BOT_INFRA, "tulporgo_bot/infrastructure/bad.py", "import tulporgo_bot.main\n"),
 ]
 
 
