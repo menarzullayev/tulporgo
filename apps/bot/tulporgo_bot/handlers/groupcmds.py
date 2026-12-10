@@ -9,8 +9,8 @@ from aiogram.filters import Command
 from aiogram.types import Message
 from tulporgo_core.infrastructure.config import Settings
 
-from .. import ephemeral
-from ..config import get_extra
+from ..infrastructure import ephemeral
+from ..infrastructure.config import get_extra
 from .common import btn, deep_link, kb
 
 router = Router(name="groupcmds")

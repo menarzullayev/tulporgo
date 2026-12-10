@@ -20,7 +20,7 @@ from tulporgo_core.infrastructure.events import EventBus, InMemoryBus, RedisBus
 from tulporgo.observability.context_aiogram import HandlerLogContext, UpdateLogContext
 from tulporgo.observability.logging import configure_logging
 
-from .context import ContextMiddleware
+from .infrastructure.context import ContextMiddleware
 
 log = logging.getLogger(__name__)
 # Routers owned by other workstreams; included when present so the bot runs at every stage of the build.

@@ -14,7 +14,7 @@ from tulporgo_core.shared import i18n
 from tulporgo_core.shared.enums import Lang
 from tulporgo_core.shared.errors import Invalid
 
-from ..config import get_extra
+from ..infrastructure.config import get_extra
 from . import commands, order
 from . import driver as driver_flow
 from .cards import trip_status

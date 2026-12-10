@@ -21,8 +21,8 @@ from tulporgo_core.infrastructure.parser import parse
 from tulporgo_core.infrastructure.places import PlaceIndex
 from tulporgo_core.shared.enums import Lang, RequestSource
 
-from .. import ephemeral
-from ..config import get_extra
+from ..infrastructure import ephemeral
+from ..infrastructure.config import get_extra
 from . import picker
 from .cards import order_preview
 from .common import (
