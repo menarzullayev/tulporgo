@@ -26,7 +26,7 @@ your final report. New DB fields need an Alembic migration in `packages/core/mig
 `00NN_<ws>_<what>.py` with `down_revision` = the current head (`0001`); the lead renumbers on merge.
 
 ## Contracts you rely on
-- Bot handlers get `session, settings, bus, user, lang, t` (see `apps/bot/tulporgo_bot/context.py`).
+- Bot handlers get `session, settings, bus, user, lang, t` (see `apps/bot/tulporgo_bot/infrastructure/context.py`).
 - API routes use `tulporgo_api.deps`: `get_session`, `get_settings`, `get_bus`, `current_user` (Mini App
   `Authorization: tma <initData>`, HMAC-verified).
 - Domain errors (`tulporgo_core.shared.errors`) carry a stable `code`; the API maps them to JSON `{error, detail}`.

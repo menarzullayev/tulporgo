@@ -15,8 +15,8 @@ from tulporgo_core.infrastructure.models import Driver, Trip, User
 from tulporgo_core.shared.enums import RequestStatus
 from tulporgo_core.shared.errors import Forbidden, NotFound
 
-from ..infrastructure import delivery
 from .. import topics
+from ..infrastructure import delivery
 from ..infrastructure.config import get_extra
 from . import states
 from .cards import trip_keyboard

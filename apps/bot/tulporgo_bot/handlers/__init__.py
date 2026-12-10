@@ -78,8 +78,8 @@ async def setup(
     jobs: bool = True,
 ) -> Runtime:
     """Subscribe the notifier to the event bus, publish the command menus, start the background jobs."""
-    from ..infrastructure import delivery
     from .. import jobs as job_mod
+    from ..infrastructure import delivery
     from ..infrastructure.config import get_extra
     from . import commands
 
