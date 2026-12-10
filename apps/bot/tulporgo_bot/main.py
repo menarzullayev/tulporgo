@@ -25,7 +25,7 @@ from .infrastructure.context import ContextMiddleware
 log = logging.getLogger(__name__)
 # Routers owned by other workstreams; included when present so the bot runs at every stage of the build.
 OPTIONAL_ROUTERS = [
-    "tulporgo_bot.handlers:router",
+    "tulporgo_bot.presentation.handlers:router",
     "tulporgo_payments.bot:router",
     "tulporgo_userbot.bot:router",
 ]
@@ -116,7 +116,7 @@ def start_optional_jobs(
 def finish_dispatcher(dp: Dispatcher) -> Dispatcher:
     """Free-text orders and the stale-button catch-all must come after every other handler, so they are attached last
     (after any router a test or another workstream adds on top of build_dispatcher)."""
-    from tulporgo_bot.handlers import fallback
+    from tulporgo_bot.presentation.handlers import fallback
 
     dp.include_router(detached(fallback))
     return dp
@@ -129,7 +129,7 @@ async def run() -> None:
     bus = make_bus(settings)
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = finish_dispatcher(build_dispatcher(settings, maker, bus, make_storage(settings)))
-    setup = getattr(importlib.import_module("tulporgo_bot.handlers"), "setup", None)
+    setup = getattr(importlib.import_module("tulporgo_bot.presentation.handlers"), "setup", None)
     runtime = None
     if setup:  # W1 wires event subscribers / schedulers here
         runtime = await setup(bot=bot, maker=maker, settings=settings, bus=bus)

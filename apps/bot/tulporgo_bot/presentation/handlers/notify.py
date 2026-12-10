@@ -30,9 +30,9 @@ from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, Trip
 from tulporgo_core.shared import i18n
 from tulporgo_core.shared.enums import OfferStatus, RequestStatus, TripStatus
 
-from .. import topics, widgets
-from ..infrastructure import delivery
-from ..infrastructure.config import BotExtra, get_extra
+from ... import topics, widgets
+from ...infrastructure import delivery
+from ...infrastructure.config import BotExtra, get_extra
 from .cards import (
     counter_keyboard,
     offer_card,

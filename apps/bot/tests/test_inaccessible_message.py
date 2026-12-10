@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 import pytest
 from aiogram.types import Chat, Contact, Message
 from bot_harness import tx
-from tulporgo_bot.handlers.driver import got_contact
+from tulporgo_bot.presentation.handlers.driver import got_contact
 
 
 async def press_without_message(env, uid, data, inaccessible):

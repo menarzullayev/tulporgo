@@ -19,7 +19,7 @@ from tulporgo_core.shared.enums import ComplaintStatus
 from tulporgo_core.shared.errors import Forbidden, NotFound
 from tulporgo_core.shared.text.alphabet import convert
 
-from ..infrastructure import delivery
+from ...infrastructure import delivery
 from . import states
 from .common import (
     PRIVATE,

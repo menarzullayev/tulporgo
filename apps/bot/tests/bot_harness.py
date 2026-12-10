@@ -14,7 +14,7 @@ from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import TelegramMethod
 from aiogram.types import BotFullInfo, Chat, File, ForumTopic, Message, SentGuestMessage
-from tulporgo_bot.handlers import setup
+from tulporgo_bot.presentation.handlers import setup
 from tulporgo_bot.infrastructure import delivery
 from tulporgo_bot.infrastructure.delivery import strip_tags
 from tulporgo_bot.main import build_dispatcher, finish_dispatcher

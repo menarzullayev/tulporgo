@@ -17,7 +17,7 @@ from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, User
 from tulporgo_core.shared.enums import OfferStatus, RequestStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, NotFound
 
-from ..infrastructure import delivery
+from ...infrastructure import delivery
 from . import states
 from .cards import offer_card, offer_keyboard, price_keyboard, request_card
 from .common import PRIVATE, btn, get_required, int_arg, kb, parse_cb, price, show, user_t
