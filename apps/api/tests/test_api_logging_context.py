@@ -53,3 +53,22 @@ def test_a_successful_response_echoes_the_request_id():
     client = TestClient(_app())
     res = client.get("/ok", headers={"X-Request-ID": "req-echo-789"})
     assert res.headers["x-request-id"] == "req-echo-789"
+
+
+def test_a_stdlib_error_line_in_a_route_carries_the_request_id(capsys):
+    import logging
+
+    app = FastAPI()
+    app.add_middleware(RequestLogContext)
+
+    @app.get("/stdlib-fail")
+    async def stdlib_fail() -> None:
+        logging.getLogger("tulporgo_api.test").error("handler_failed_stdlib")
+        raise RuntimeError("boom")
+
+    configure_logging("INFO")
+    TestClient(app, raise_server_exceptions=False).get(
+        "/stdlib-fail", headers={"X-Request-ID": "req-std-321"}
+    )
+    lines = _lines(capsys.readouterr().out, "handler_failed_stdlib")
+    assert lines and all(line["request_id"] == "req-std-321" for line in lines)
