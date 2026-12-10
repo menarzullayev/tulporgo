@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 import pytest
 from fastapi.testclient import TestClient
 from tulporgo_api.main import create_app
-from tulporgo_api.routes.driver import get_uploader
+from tulporgo_api.presentation.driver import get_uploader
 from tulporgo_core.infrastructure import drivers, users
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.db import Base, make_engine, make_sessionmaker
