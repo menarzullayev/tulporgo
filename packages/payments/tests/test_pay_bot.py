@@ -772,3 +772,29 @@ async def test_refund_of_unpaid_or_non_stars_or_unknown_refused(env):
         await env.say(ADMIN, f"/refund {arg}".strip())
     assert env.of(RefundStarPayment) == []
     assert all(x.status != PaymentStatus.REFUNDED for x in await env.payments())
+
+
+# ------------------------------------------------------------------ P2P receipt states (characterization)
+
+
+async def test_receipt_button_after_submission_alerts_and_keeps_the_receipt(env):
+    tg = await p2p_start(env)
+    await env.say(tg, photo=[PhotoSize(file_id="PH1", file_unique_id="u1", width=10, height=10)])
+    (p,) = await env.payments()
+    await env.press(tg, f"pay:rc:{p.id}")  # already awaiting review: refused, nothing changes
+    assert env.last_alert()[1] is True
+    assert (await env.payments())[0].status == PaymentStatus.AWAITING_REVIEW
+    assert (await env.payments())[0].receipt_file_id == "PH1"
+
+
+async def test_receipt_button_on_a_closed_payment_alerts_and_does_not_wait_for_a_photo(env):
+    tg = await p2p_start(env)
+    (p,) = await env.payments()
+    async with env.maker() as s:
+        row = await s.get(Payment, p.id)
+        row.status = PaymentStatus.CANCELLED
+        await s.commit()
+    await env.press(tg, f"pay:rc:{p.id}")
+    assert env.last_alert()[1] is True
+    await env.say(tg, photo=[PhotoSize(file_id="PH2", file_unique_id="u2", width=10, height=10)])
+    assert (await env.payments())[0].receipt_file_id is None
