@@ -12,15 +12,17 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure import drivers, rides
 from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import get_required
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, User
 from tulporgo_core.shared.enums import OfferStatus, RequestStatus
 from tulporgo_core.shared.errors import Conflict, Forbidden, NotFound
 
 from ...infrastructure import delivery
+from ...shared.text import user_t
 from . import states
 from .cards import offer_card, offer_keyboard, price_keyboard, request_card
-from .common import PRIVATE, btn, get_required, int_arg, kb, parse_cb, price, show, user_t
+from .common import PRIVATE, btn, int_arg, kb, parse_cb, price, show
 
 router = Router(name="offers")
 router.message.filter(F.chat.type == PRIVATE)
@@ -28,7 +30,7 @@ PRICE_RE = re.compile(r"^\s*(\d[\d\s.,]*)\s*(?:so'?m|сум|uzs)?\s*$", re.I)
 
 
 async def get_offer(session: AsyncSession, offer_id: int) -> Offer:
-    o = await session.get(Offer, offer_id)
+    o = await rides.get_offer(session, offer_id)
     if o is None:
         raise NotFound("offer_not_found")
     return o

@@ -10,6 +10,7 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure import feedback, rides
 from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import get_required
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import Driver, Trip, User
 from tulporgo_core.shared.enums import RequestStatus
@@ -17,9 +18,10 @@ from tulporgo_core.shared.errors import Forbidden, NotFound
 
 from ...infrastructure import delivery, topics
 from ...infrastructure.config import get_extra
+from ...shared.text import esc, user_t
 from . import states
 from .cards import trip_keyboard
-from .common import PRIVATE, btn, esc, get_required, int_arg, kb, parse_cb, person, show, user_t
+from .common import PRIVATE, btn, int_arg, kb, parse_cb, person, show
 from .recipients import admin_targets
 
 router = Router(name="trips")
@@ -27,7 +29,7 @@ router.message.filter(F.chat.type == PRIVATE)
 
 
 async def get_trip(session: AsyncSession, trip_id: int) -> Trip:
-    trip = await session.get(Trip, trip_id)
+    trip = await rides.get_trip(session, trip_id)
     if trip is None:
         raise NotFound("trip_not_found")
     return trip

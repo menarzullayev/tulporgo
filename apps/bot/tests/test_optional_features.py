@@ -16,8 +16,8 @@ from tulporgo_bot.infrastructure import delivery, topics
 from tulporgo_bot.infrastructure.config import BotExtra, get_extra
 from tulporgo_bot.presentation import widgets
 from tulporgo_bot.presentation.handlers import commands
-from tulporgo_bot.presentation.handlers.common import bind
 from tulporgo_bot.presentation.widgets import SendWidget, WidgetError, check_widget
+from tulporgo_bot.shared.text import bind
 from tulporgo_core.infrastructure.models import Trip
 
 PHONE_P, PHONE_D = "+998901234567", "+998902222222"

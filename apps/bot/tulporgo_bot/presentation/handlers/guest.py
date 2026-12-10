@@ -15,7 +15,8 @@ from tulporgo_core.infrastructure.parser import ParsedRoute, parse
 from tulporgo_core.infrastructure.places import PlaceIndex
 from tulporgo_core.shared import emoji
 
-from .common import btn, deep_link, esc, kb, time_html, unix
+from ...shared.text import esc
+from .common import btn, deep_link, kb, time_html, unix
 
 log = logging.getLogger(__name__)
 router = Router(name="guest")

@@ -1,7 +1,9 @@
 import re
 import secrets
+from collections.abc import Collection, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.engine import Row, ScalarResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tulporgo_core.infrastructure.db import utcnow
@@ -61,3 +63,30 @@ async def set_blocked(s: AsyncSession, admin: User, user: User, blocked: bool) -
         raise Invalid("cannot_block_self")
     user.is_blocked = blocked
     return user
+
+
+async def get_user(s: AsyncSession, user_id: int) -> User | None:
+    return await s.get(User, user_id)
+
+
+async def find_user_by_tg_id(s: AsyncSession, tg_id: int) -> User | None:
+    return (await s.execute(select(User).where(User.tg_id == tg_id))).scalar_one_or_none()
+
+
+async def find_user_by_username(s: AsyncSession, username: str) -> User | None:
+    return (
+        await s.execute(select(User).where(func.lower(User.username) == username))
+    ).scalar_one_or_none()
+
+
+async def admin_tg_ids(s: AsyncSession) -> ScalarResult[int]:
+    """Telegram ids of the admins who are not blocked (the scalars of the query, not yet listed)."""
+    return (
+        await s.execute(
+            select(User.tg_id).where(User.is_admin.is_(True), User.is_blocked.is_(False))
+        )
+    ).scalars()
+
+
+async def langs_of_tg_ids(s: AsyncSession, ids: Collection[int]) -> Sequence[Row[int, str | None]]:
+    return (await s.execute(select(User.tg_id, User.lang).where(User.tg_id.in_(ids)))).all()

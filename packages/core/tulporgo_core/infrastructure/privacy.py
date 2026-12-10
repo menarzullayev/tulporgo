@@ -16,6 +16,7 @@ from typing import Any
 
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from tulporgo_core.infrastructure import documents
 from tulporgo_core.infrastructure.db import rowcount, utcnow
@@ -271,3 +272,14 @@ async def delete_user_data(
 
 
 __all__ = ["DeletionReport", "delete_user_data", "ensure_deletable", "export_user_data", "utcnow"]
+
+
+async def userbot_account_of_user(s: AsyncSession, user_id: int) -> UserbotAccount | None:
+    return (
+        await s.execute(
+            select(UserbotAccount)
+            .join(Driver, Driver.id == UserbotAccount.driver_id)
+            .where(Driver.user_id == user_id)
+            .options(selectinload(UserbotAccount.groups))
+        )
+    ).scalar_one_or_none()

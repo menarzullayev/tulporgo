@@ -1,6 +1,6 @@
 """Ratings and complaints (decision 13)."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tulporgo_core.infrastructure.models import Complaint, Driver, Rating, Trip, User
@@ -71,3 +71,26 @@ async def resolve(
     c.status = ComplaintStatus.RESOLVED if accepted else ComplaintStatus.REJECTED
     c.resolved_by_id, c.resolution = admin.id, (resolution or "")[:512]
     return c
+
+
+async def count_open_complaints(s: AsyncSession) -> int | None:
+    return await s.scalar(
+        select(func.count(Complaint.id)).where(Complaint.status == ComplaintStatus.OPEN)
+    )
+
+
+async def open_complaints(s: AsyncSession, limit: int) -> list[Complaint]:
+    return list(
+        (
+            await s.execute(
+                select(Complaint)
+                .where(Complaint.status == ComplaintStatus.OPEN)
+                .order_by(Complaint.id)
+                .limit(limit)
+            )
+        ).scalars()
+    )
+
+
+async def get_complaint(s: AsyncSession, complaint_id: int) -> Complaint | None:
+    return await s.get(Complaint, complaint_id)

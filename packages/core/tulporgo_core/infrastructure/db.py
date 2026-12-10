@@ -61,3 +61,12 @@ async def session_scope(maker: async_sessionmaker[AsyncSession]) -> AsyncIterato
 def rowcount(result: object) -> int:
     """Rows matched by an UPDATE/DELETE. `AsyncSession.execute()` is typed as `Result`; DML returns a `CursorResult`."""
     return cast(CursorResult[Any], result).rowcount
+
+
+async def get_required[T](s: AsyncSession, model: type[T], pk: int) -> T:
+    """Load a row that a NOT NULL foreign key points at. A miss means corrupt data, so fail loudly (LookupError)
+    instead of passing None on to code that would crash later with an opaque AttributeError."""
+    obj = await s.get(model, pk)
+    if obj is None:
+        raise LookupError(f"{model.__name__} #{pk} referenced by a foreign key does not exist")
+    return obj

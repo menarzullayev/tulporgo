@@ -10,11 +10,10 @@ from typing import cast
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.methods import SetChatMemberTag
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tulporgo_core.infrastructure import rides
+from tulporgo_core.infrastructure import drivers, rides, users
 from tulporgo_core.infrastructure.config import Settings
-from tulporgo_core.infrastructure.db import session_scope
+from tulporgo_core.infrastructure.db import get_required, session_scope
 from tulporgo_core.infrastructure.events import (
     DriverVerified,
     Event,
@@ -26,12 +25,13 @@ from tulporgo_core.infrastructure.events import (
     RequestCreated,
     TripCompleted,
 )
-from tulporgo_core.infrastructure.models import Driver, Offer, RideRequest, Trip, User
+from tulporgo_core.infrastructure.models import Driver, RideRequest, Trip, User
 from tulporgo_core.shared import i18n
 from tulporgo_core.shared.enums import OfferStatus, RequestStatus, TripStatus
 
 from ...infrastructure import delivery, topics
 from ...infrastructure.config import BotExtra, get_extra
+from ...shared.text import esc, user_t
 from .. import widgets
 from .cards import (
     counter_keyboard,
@@ -44,7 +44,7 @@ from .cards import (
     trip_keyboard,
     trip_rich,
 )
-from .common import esc, get_required, person, price, user_t
+from .common import person, price
 
 log = logging.getLogger(__name__)
 TERMINAL_OFFER = (
@@ -117,15 +117,7 @@ class Notifier:
             r = await rides.get_request(s, ev.request_id)
             if r.status != RequestStatus.OPEN:
                 return
-            closed = set(
-                (
-                    await s.execute(
-                        select(Offer.driver_id).where(
-                            Offer.request_id == r.id, Offer.status.in_(TERMINAL_OFFER)
-                        )
-                    )
-                ).scalars()
-            )
+            closed = set(await rides.closed_offer_driver_ids(s, r.id, TERMINAL_OFFER))
             targets = [
                 (d.user.tg_id, user_t(d.user))
                 for d in await rides.matching_drivers(s, r, self.settings)
@@ -138,8 +130,8 @@ class Notifier:
     # ----- driver offer → passenger -----
     async def on_offer_created(self, ev: OfferCreated) -> None:
         async with session_scope(self.maker) as s:
-            o = await s.get(Offer, ev.offer_id)
-            r = await s.get(RideRequest, ev.request_id)
+            o = await rides.get_offer(s, ev.offer_id)
+            r = await rides.find_request(s, ev.request_id)
             if (
                 o is None
                 or r is None
@@ -156,7 +148,7 @@ class Notifier:
     # ----- passenger counter → driver -----
     async def on_offer_countered(self, ev: OfferCountered) -> None:
         async with session_scope(self.maker) as s:
-            o = await s.get(Offer, ev.offer_id)
+            o = await rides.get_offer(s, ev.offer_id)
             if o is None or o.status != OfferStatus.COUNTERED:
                 return
             if o.counter_price is None:  # COUNTERED always carries the passenger's price
@@ -175,23 +167,20 @@ class Notifier:
     # ----- accepted → trip cards, losers informed -----
     async def on_offer_accepted(self, ev: OfferAccepted) -> None:
         async with session_scope(self.maker) as s:
-            trip = await s.get(Trip, ev.trip_id)
+            trip = await rides.get_trip(s, ev.trip_id)
             if trip is None:
                 return
             r = await get_required(s, RideRequest, trip.request_id)
             d = await get_required(s, Driver, trip.driver_id)
             passenger = await get_required(s, User, trip.passenger_id)
             losers = list(
-                (
-                    await s.execute(
-                        select(Offer).where(
-                            Offer.request_id == r.id,
-                            Offer.id != ev.offer_id,
-                            Offer.status == OfferStatus.DECLINED,
-                            Offer.updated_at >= trip.created_at.replace(microsecond=0),
-                        )
-                    )
-                ).scalars()
+                await rides.declined_offers_after(
+                    s,
+                    r.id,
+                    ev.offer_id,
+                    OfferStatus.DECLINED,
+                    trip.created_at.replace(microsecond=0),
+                )
             )
             lose_msgs = []
             for lo in losers:
@@ -221,7 +210,7 @@ class Notifier:
     # ----- completed → ask both for a 1–5 rating -----
     async def on_trip_completed(self, ev: TripCompleted) -> None:
         async with session_scope(self.maker) as s:
-            trip = await s.get(Trip, ev.trip_id)
+            trip = await rides.get_trip(s, ev.trip_id)
             if trip is None or trip.status != TripStatus.COMPLETED:
                 return
             d = await get_required(s, Driver, trip.driver_id)
@@ -246,7 +235,7 @@ class Notifier:
     # ----- verification / referral → thank the people, refresh member tags -----
     async def on_driver_verified(self, ev: DriverVerified) -> None:
         async with session_scope(self.maker) as s:
-            d = await s.get(Driver, ev.driver_id)
+            d = await drivers.get_driver_by_id(s, ev.driver_id)
             if d is None:
                 return
             tg_id, t = d.user.tg_id, user_t(d.user)
@@ -257,7 +246,10 @@ class Notifier:
 
     async def on_referral_granted(self, ev: ReferralGranted) -> None:
         async with session_scope(self.maker) as s:
-            people = [await s.get(User, ev.referrer_id), await s.get(User, ev.referred_id)]
+            people = [
+                await users.get_user(s, ev.referrer_id),
+                await users.get_user(s, ev.referred_id),
+            ]
             msgs = [
                 (u.tg_id, user_t(u)("bot.ref.granted", days=ev.days))
                 for u in people
@@ -289,9 +281,7 @@ class TagSync:
         if not self.extra.drivers_group_id or not self.available:
             return 0
         async with session_scope(self.maker) as s:
-            wanted = [
-                (d.user.tg_id, self.tag_for(d)) for d in (await s.execute(select(Driver))).scalars()
-            ]
+            wanted = [(d.user.tg_id, self.tag_for(d)) for d in await drivers.all_drivers(s)]
         done = 0
         for tg_id, tag in wanted:
             if tag is None or self.applied.get(tg_id) == tag:

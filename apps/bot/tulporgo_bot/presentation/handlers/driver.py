@@ -26,20 +26,9 @@ from tulporgo_core.shared import i18n
 from tulporgo_core.shared.enums import Lang
 from tulporgo_core.shared.errors import DomainError, Forbidden
 
+from ...shared.text import esc, to_local
 from . import admin, commands, picker
-from .common import (
-    PRIVATE,
-    btn,
-    esc,
-    int_arg,
-    kb,
-    parse_cb,
-    rating_text,
-    referral_link,
-    say,
-    show,
-    to_local,
-)
+from .common import PRIVATE, btn, int_arg, kb, parse_cb, rating_text, referral_link, say, show
 from .states import Docs, Reg
 
 log = logging.getLogger(__name__)

@@ -10,12 +10,12 @@ from aiogram import F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from tulporgo_core.infrastructure import places
 from tulporgo_core.infrastructure.models import Place
 from tulporgo_core.infrastructure.places import PlaceIndex
 from tulporgo_core.shared import i18n
-from tulporgo_core.shared.enums import Lang, PlaceKind
+from tulporgo_core.shared.enums import Lang
 from tulporgo_core.shared.text.alphabet import convert
 
 from .common import PRIVATE, btn, int_arg, kb, parse_cb, show
@@ -48,27 +48,12 @@ def place_label(p: Place, lang: Lang) -> str:
 
 
 async def place_page(session: AsyncSession, parent_id: int, page: int) -> tuple[list[Place], bool]:
-    q = select(Place)
-    if parent_id == 0:
-        q = q.where(Place.kind.in_([PlaceKind.DISTRICT, PlaceKind.CITY]))
-    else:
-        q = q.where(Place.parent_id == parent_id)
-    rows = list(
-        (
-            await session.execute(
-                q.order_by(Place.popularity.desc(), Place.name_uz)
-                .offset(page * PAGE)
-                .limit(PAGE + 1)
-            )
-        ).scalars()
-    )
+    rows = await places.place_page_rows(session, parent_id, page * PAGE, PAGE + 1)
     return rows[:PAGE], len(rows) > PAGE
 
 
 async def has_children(session: AsyncSession, place_id: int) -> bool:
-    return bool(
-        await session.scalar(select(func.count(Place.id)).where(Place.parent_id == place_id))
-    )
+    return bool(await places.place_children_count(session, place_id))
 
 
 def keyboard(
@@ -121,7 +106,7 @@ async def ask_place(
     await state.set_state(Reg.home if role == "h" else Order.place)
     await state.update_data(role=role)
     rows, has_next = await place_page(session, parent, page)
-    parent_place = await session.get(Place, parent) if parent else None
+    parent_place = await places.get_place(session, parent) if parent else None
     head = t(f"bot.place.ask_{role}")
     if parent_place is not None:
         head += f"\n<b>{place_label(parent_place, lang)}</b>"
@@ -177,7 +162,7 @@ async def descend(
 ) -> None:
     parts = _parsed(cb, 3)
     pid = int_arg(parts[2]) if parts else None
-    place = await session.get(Place, pid) if pid else None
+    place = await places.get_place(session, pid) if pid else None
     if parts is None or place is None:
         await cb.answer()
         return
@@ -201,7 +186,7 @@ async def choose(
 ) -> None:
     parts = _parsed(cb, 3)
     pid = int_arg(parts[2]) if parts else None
-    place = await session.get(Place, pid) if pid else None
+    place = await places.get_place(session, pid) if pid else None
     if parts is None or place is None:
         await cb.answer()
         return

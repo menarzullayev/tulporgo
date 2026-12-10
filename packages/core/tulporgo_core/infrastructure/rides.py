@@ -1,10 +1,12 @@
 """Passenger request → driver offers → (counter) → accept → trip (decisions 6, 7, 13)."""
 
 import secrets
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Literal, overload
 
 from sqlalchemy import or_, select, update
+from sqlalchemy.engine import Row, ScalarResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -382,3 +384,102 @@ async def _close_offers(s: AsyncSession, request_id: int) -> None:
         )
         .values(status=OfferStatus.DECLINED)
     )
+
+
+async def get_offer(s: AsyncSession, offer_id: int) -> Offer | None:
+    return await s.get(Offer, offer_id)
+
+
+async def get_trip(s: AsyncSession, trip_id: int) -> Trip | None:
+    return await s.get(Trip, trip_id)
+
+
+async def open_requests_of_passenger(
+    s: AsyncSession, passenger_id: int, limit: int
+) -> list[RideRequest]:
+    return list(
+        (
+            await s.execute(
+                select(RideRequest)
+                .where(
+                    RideRequest.passenger_id == passenger_id,
+                    RideRequest.status == RequestStatus.OPEN,
+                )
+                .order_by(RideRequest.id.desc())
+                .limit(limit)
+            )
+        ).scalars()
+    )
+
+
+async def trips_of_passenger(
+    s: AsyncSession, passenger_id: int, limit: int
+) -> Sequence[Row[Trip, RideRequest]]:
+    return (
+        await s.execute(
+            select(Trip, RideRequest)
+            .join(RideRequest, RideRequest.id == Trip.request_id)
+            .where(Trip.passenger_id == passenger_id)
+            .order_by(Trip.id.desc())
+            .limit(limit)
+        )
+    ).all()
+
+
+async def offers_of_driver(
+    s: AsyncSession, driver_id: int, statuses: Collection[OfferStatus], limit: int
+) -> Sequence[Row[Offer, RideRequest]]:
+    return (
+        await s.execute(
+            select(Offer, RideRequest)
+            .join(RideRequest, RideRequest.id == Offer.request_id)
+            .where(Offer.driver_id == driver_id, Offer.status.in_(statuses))
+            .order_by(Offer.id.desc())
+            .limit(limit)
+        )
+    ).all()
+
+
+async def trips_of_driver(
+    s: AsyncSession, driver_id: int, limit: int
+) -> Sequence[Row[Trip, RideRequest]]:
+    return (
+        await s.execute(
+            select(Trip, RideRequest)
+            .join(RideRequest, RideRequest.id == Trip.request_id)
+            .where(Trip.driver_id == driver_id)
+            .order_by(Trip.id.desc())
+            .limit(limit)
+        )
+    ).all()
+
+
+async def closed_offer_driver_ids(
+    s: AsyncSession, request_id: int, statuses: Collection[OfferStatus]
+) -> ScalarResult[int]:
+    return (
+        await s.execute(
+            select(Offer.driver_id).where(
+                Offer.request_id == request_id, Offer.status.in_(statuses)
+            )
+        )
+    ).scalars()
+
+
+async def declined_offers_after(
+    s: AsyncSession, request_id: int, except_offer_id: int, status: OfferStatus, since: datetime
+) -> ScalarResult[Offer]:
+    return (
+        await s.execute(
+            select(Offer).where(
+                Offer.request_id == request_id,
+                Offer.id != except_offer_id,
+                Offer.status == status,
+                Offer.updated_at >= since,
+            )
+        )
+    ).scalars()
+
+
+async def find_request(s: AsyncSession, request_id: int) -> RideRequest | None:
+    return await s.get(RideRequest, request_id)

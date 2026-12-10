@@ -9,16 +9,18 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure import drivers, referral, rides
 from tulporgo_core.infrastructure.config import Settings
+from tulporgo_core.infrastructure.db import get_required
 from tulporgo_core.infrastructure.models import Driver, User
 from tulporgo_core.shared import i18n
 from tulporgo_core.shared.enums import Lang
 from tulporgo_core.shared.errors import Invalid
 
 from ...infrastructure.config import get_extra
+from ...shared.text import bind
 from . import commands, order
 from . import driver as driver_flow
 from .cards import trip_status
-from .common import PRIVATE, bind, btn, get_required, kb, lang_name, parse_cb, show
+from .common import PRIVATE, btn, kb, lang_name, parse_cb, show
 
 router = Router(name="start")
 router.message.filter(F.chat.type == PRIVATE)
