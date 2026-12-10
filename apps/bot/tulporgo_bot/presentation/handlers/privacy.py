@@ -14,7 +14,6 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import BufferedInputFile, CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.infrastructure import privacy
-from tulporgo_core.infrastructure import privacy as core_privacy
 from tulporgo_core.infrastructure.config import Settings
 from tulporgo_core.infrastructure.events import EventBus
 from tulporgo_core.infrastructure.models import User
@@ -95,7 +94,7 @@ async def _logout_userbot(session: AsyncSession, settings: Settings, user: User)
         from tulporgo_userbot import runtime, service
     except ModuleNotFoundError:  # userbot workstream not installed
         return
-    acc = await core_privacy.userbot_account_of_user(session, user.id)
+    acc = await privacy.userbot_account_of_user(session, user.id)
     if acc is None or not acc.session_encrypted:
         return
     try:

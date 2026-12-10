@@ -1,7 +1,9 @@
 import re
 import secrets
+from collections.abc import Collection, Sequence
 
 from sqlalchemy import func, select
+from sqlalchemy.engine import Row, ScalarResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tulporgo_core.infrastructure.db import utcnow
@@ -77,7 +79,7 @@ async def find_user_by_username(s: AsyncSession, username: str) -> User | None:
     ).scalar_one_or_none()
 
 
-async def admin_tg_ids(s: AsyncSession):
+async def admin_tg_ids(s: AsyncSession) -> ScalarResult[int]:
     """Telegram ids of the admins who are not blocked (the scalars of the query, not yet listed)."""
     return (
         await s.execute(
@@ -86,5 +88,5 @@ async def admin_tg_ids(s: AsyncSession):
     ).scalars()
 
 
-async def langs_of_tg_ids(s: AsyncSession, ids: list[int]):
+async def langs_of_tg_ids(s: AsyncSession, ids: Collection[int]) -> Sequence[Row[int, str | None]]:
     return (await s.execute(select(User.tg_id, User.lang).where(User.tg_id.in_(ids)))).all()

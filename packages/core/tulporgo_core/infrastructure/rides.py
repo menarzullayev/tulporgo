@@ -1,10 +1,12 @@
 """Passenger request → driver offers → (counter) → accept → trip (decisions 6, 7, 13)."""
 
 import secrets
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Literal, overload
 
 from sqlalchemy import or_, select, update
+from sqlalchemy.engine import Row, ScalarResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -410,7 +412,9 @@ async def open_requests_of_passenger(
     )
 
 
-async def trips_of_passenger(s: AsyncSession, passenger_id: int, limit: int):
+async def trips_of_passenger(
+    s: AsyncSession, passenger_id: int, limit: int
+) -> Sequence[Row[Trip, RideRequest]]:
     return (
         await s.execute(
             select(Trip, RideRequest)
@@ -422,7 +426,9 @@ async def trips_of_passenger(s: AsyncSession, passenger_id: int, limit: int):
     ).all()
 
 
-async def offers_of_driver(s: AsyncSession, driver_id: int, statuses: list, limit: int):
+async def offers_of_driver(
+    s: AsyncSession, driver_id: int, statuses: Collection[OfferStatus], limit: int
+) -> Sequence[Row[Offer, RideRequest]]:
     return (
         await s.execute(
             select(Offer, RideRequest)
@@ -434,7 +440,9 @@ async def offers_of_driver(s: AsyncSession, driver_id: int, statuses: list, limi
     ).all()
 
 
-async def trips_of_driver(s: AsyncSession, driver_id: int, limit: int):
+async def trips_of_driver(
+    s: AsyncSession, driver_id: int, limit: int
+) -> Sequence[Row[Trip, RideRequest]]:
     return (
         await s.execute(
             select(Trip, RideRequest)
@@ -446,7 +454,9 @@ async def trips_of_driver(s: AsyncSession, driver_id: int, limit: int):
     ).all()
 
 
-async def closed_offer_driver_ids(s: AsyncSession, request_id: int, statuses: list):
+async def closed_offer_driver_ids(
+    s: AsyncSession, request_id: int, statuses: Collection[OfferStatus]
+) -> ScalarResult[int]:
     return (
         await s.execute(
             select(Offer.driver_id).where(
@@ -457,8 +467,8 @@ async def closed_offer_driver_ids(s: AsyncSession, request_id: int, statuses: li
 
 
 async def declined_offers_after(
-    s: AsyncSession, request_id: int, except_offer_id: int, status, since
-):
+    s: AsyncSession, request_id: int, except_offer_id: int, status: OfferStatus, since: datetime
+) -> ScalarResult[Offer]:
     return (
         await s.execute(
             select(Offer).where(

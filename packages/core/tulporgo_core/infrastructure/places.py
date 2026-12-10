@@ -319,7 +319,7 @@ async def get_place(s: AsyncSession, place_id: int) -> Place | None:
     return await s.get(Place, place_id)
 
 
-async def place_children_count(s: AsyncSession, place_id: int):
+async def place_children_count(s: AsyncSession, place_id: int) -> int | None:
     return await s.scalar(select(func.count(Place.id)).where(Place.parent_id == place_id))
 
 

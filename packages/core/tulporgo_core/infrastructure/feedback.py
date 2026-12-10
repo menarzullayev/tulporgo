@@ -73,7 +73,7 @@ async def resolve(
     return c
 
 
-async def count_open_complaints(s: AsyncSession):
+async def count_open_complaints(s: AsyncSession) -> int | None:
     return await s.scalar(
         select(func.count(Complaint.id)).where(Complaint.status == ComplaintStatus.OPEN)
     )

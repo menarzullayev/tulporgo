@@ -3,6 +3,7 @@
 import re
 
 from sqlalchemy import Select, func, select
+from sqlalchemy.engine import ScalarResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tulporgo_core.infrastructure import billing, referral
@@ -121,7 +122,7 @@ def pending_documents_query() -> Select[Driver]:
     )
 
 
-async def count_pending_documents(s: AsyncSession):
+async def count_pending_documents(s: AsyncSession) -> int | None:
     return await s.scalar(select(func.count()).select_from(pending_documents_query().subquery()))
 
 
@@ -137,5 +138,5 @@ async def driver_of_user_id(s: AsyncSession, user_id: int) -> Driver | None:
     return (await s.execute(select(Driver).where(Driver.user_id == user_id))).scalar_one_or_none()
 
 
-async def all_drivers(s: AsyncSession):
+async def all_drivers(s: AsyncSession) -> ScalarResult[Driver]:
     return (await s.execute(select(Driver))).scalars()
