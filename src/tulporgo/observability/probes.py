@@ -1,9 +1,10 @@
 """/health (the process is alive), /ready (it can serve) and /metrics, on 127.0.0.1 only.
 
-Ready means: the worker has started and the database answers `SELECT 1` within a short timeout. The userbot makes
-no Bot API calls, so there is no Telegram timestamp to check (the bot's /ready has one).
+Shared by every process. Ready means: the process has started and the database answers
+`SELECT 1` within a short timeout. A process with its own upstream freshness check (the bot's
+Telegram timestamp) extends `check` in its own module.
 
-A busy port is logged and the process goes on without probes (rule 15), the same as the bot.
+A busy port is logged and the process goes on without probes (rule 15).
 """
 
 import asyncio
@@ -24,7 +25,10 @@ HOST = "127.0.0.1"
 
 
 class Readiness:
-    def __init__(self, ping_database: Callable[[], Awaitable[None]]) -> None:
+    def __init__(
+        self,
+        ping_database: Callable[[], Awaitable[None]],
+    ) -> None:
         self._ping_database = ping_database
         self.started = False
 
@@ -68,7 +72,8 @@ def create_app(readiness: Readiness) -> web.Application:
 
 @asynccontextmanager
 async def serve(readiness: Readiness, port: int) -> AsyncIterator[bool]:
-    """Serve the probes while the block runs. Yields False when the port is busy: the process still runs."""
+    """Serve the probes while the block runs. Yields False when the port is busy: the process
+    still runs."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         sock.bind((HOST, port))

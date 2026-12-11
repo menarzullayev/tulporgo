@@ -2,7 +2,8 @@
 
 import importlib
 import logging
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -14,15 +15,36 @@ from tulporgo_core.infrastructure.events import EventBus, InMemoryBus, RedisBus
 from tulporgo_core.shared.errors import DomainError
 
 from tulporgo.observability.context_asgi import RequestLogContext
+from tulporgo.observability.errors import init_error_reporting
+from tulporgo.observability.heartbeat import start_heartbeat, stop_heartbeat
 from tulporgo.observability.logging import configure_logging
+from tulporgo.observability.probes import Readiness, database_ping
+from tulporgo.observability.probes import serve as ops_serve
+from tulporgo_api.infrastructure.config import ApiOpsSettings
 
 log = logging.getLogger(__name__)
+HEARTBEAT_SLUG = "tulporgo-api"  # the Healthchecks check of this process (the bot and the userbot have their own)
 OPTIONAL_ROUTERS = [
     "tulporgo_api.presentation.routes:router",
     "tulporgo_api.presentation.legal:router",
     "tulporgo_userbot.presentation.api:router",
     "tulporgo_payments.presentation.api:router",
 ]
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    ops = ApiOpsSettings()
+    readiness: Readiness = app.state.readiness
+    async with ops_serve(readiness, ops.api_ops_port):
+        heartbeat = start_heartbeat(
+            ops.api_hc_ping_key, is_ready=readiness.check, pulse=None, slug=HEARTBEAT_SLUG
+        )
+        readiness.started = True
+        try:
+            yield
+        finally:
+            await stop_heartbeat(heartbeat)
 
 
 def create_app(
@@ -32,10 +54,28 @@ def create_app(
 ) -> FastAPI:
     configure_logging("INFO")
     settings = settings or get_settings()
-    app = FastAPI(title="TulporGo API", version="0.1.0")
+    ops = ApiOpsSettings()
+    init_error_reporting(
+        ops.sentry_dsn or None,
+        ops.environment,
+        secrets=(
+            settings.database_url,
+            settings.redis_url,
+            settings.bot_token,
+            settings.click_secret_key,
+            settings.payme_key,
+            settings.userbot_encryption_key,
+            settings.documents_encryption_key,
+            settings.backup_encryption_key,
+            settings.login_client_secret,
+            settings.r2_secret_access_key,
+        ),
+    )
+    app = FastAPI(title="TulporGo API", version="0.1.0", lifespan=_lifespan)
     app.add_middleware(RequestLogContext)
     app.state.settings = settings
     app.state.maker = maker or make_sessionmaker(make_engine(settings.database_url))
+    app.state.readiness = Readiness(ping_database=database_ping(app.state.maker))
     if bus is None:
         if settings.redis_url:
             import redis.asyncio as redis
