@@ -59,7 +59,7 @@ jobs:
       TULPORGO_TEST_DATABASE_URL: postgresql+asyncpg://postgres:test@localhost:5432/tulporgo_test
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --group dev --python 3.14
       - run: uv run pytest -q packages/core/tests
 
@@ -80,7 +80,7 @@ jobs:
       TULPORGO_TEST_DATABASE_URL: mysql+asyncmy://root:test@127.0.0.1:3306/tulporgo_test
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --group dev --extra mysql --python 3.14
       - run: uv run pytest -q packages/core/tests
 
@@ -89,7 +89,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --group dev --group brand --python 3.14
       - name: ffmpeg
         run: choco install ffmpeg -y --no-progress
