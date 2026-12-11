@@ -16,3 +16,7 @@
 1. `curl -s http://127.0.0.1:8090/health` returns `{"status": "ok"}` on the server.
 2. `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8090/ready` returns 200 after startup.
 3. Healthchecks shows the check as up within one minute.
+
+## Delete the interim stub after the bot deploy
+- `bot/` (the coming-soon stub: `coming_soon.py`, `test_coming_soon.py`, `install_autostart.ps1`) runs on Windows autostart until `apps/bot` is deployed. After that deploy, delete the folder together with its Task Scheduler entry ("TulporGo coming-soon bot"), and remove `bot/**` from `extend-exclude` and `bot` from `testpaths` in `pyproject.toml` in the same PR.
+- Do not edit the stub before the deploy: it runs unchanged on a machine that has no deploy of its own.
