@@ -22,8 +22,8 @@ from sqlalchemy.orm import selectinload
 from telethon import errors as tg
 from tulporgo_core.config import Settings
 from tulporgo_core.db import session_scope, utcnow
-from tulporgo_core.enums import PostStatus, UserbotStatus
-from tulporgo_core.events import UserbotStopped
+from tulporgo_core.enums import Lang, PostStatus, UserbotStatus
+from tulporgo_core.events import InMemoryBus, UserbotStopped
 from tulporgo_core.i18n import lang_of, t
 from tulporgo_core.models import Driver, User, UserbotAccount, UserbotGroup, UserbotPost
 from tulporgo_core.services import billing
@@ -68,7 +68,7 @@ class Scheduler:
         self,
         maker: async_sessionmaker[AsyncSession],
         settings: Settings,
-        bus,
+        bus: InMemoryBus | None,
         factory: ClientFactory,
         notifier: Notifier,
         *,
@@ -241,7 +241,7 @@ class Scheduler:
         account: UserbotAccount,
         group: UserbotGroup,
         user: User,
-        lang,
+        lang: Lang,
         text: str,
         now: datetime,
         out: _Outbox,
@@ -317,7 +317,7 @@ class Scheduler:
         account: UserbotAccount,
         reason: str,
         user: User,
-        lang,
+        lang: Lang,
         out: _Outbox,
         *,
         drop_session: bool = False,

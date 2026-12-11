@@ -1,4 +1,6 @@
 """Refresh the stored group list from Telegram (used by the Mini App API and the bot). A short-lived client is built
+from tulporgo_core.events import InMemoryBus
+from tulporgo_core.events import InMemoryBus
 from the decrypted session, used once and disconnected — the session never leaves memory."""
 
 import logging
@@ -32,7 +34,7 @@ async def refresh_groups(
     account: UserbotAccount,
     settings: Settings,
     factory: ClientFactory,
-    bus=None,
+    bus: InMemoryBus | None = None,
     now: datetime | None = None,
 ) -> list[UserbotGroup]:
     now = now or utcnow()

@@ -62,7 +62,7 @@ async def create_request(
     settings: Settings = Depends(get_settings),
     bus=Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     await _check_place(s, body.from_place_id)
     await _check_place(s, body.to_place_id)
     r = await rides.create_request(
@@ -84,7 +84,9 @@ async def create_request(
 
 
 @router.get("/requests/mine")
-async def my_requests(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+async def my_requests(
+    user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
+) -> object:
     rows = (
         (
             await s.execute(
@@ -120,7 +122,7 @@ async def cancel_request(
     s: AsyncSession = Depends(get_session),
     bus=Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     r = await rides.get_request(s, request_id)
     await rides.cancel_request(s, user, r, out)
     await commit_and_publish(s, out, bus)
@@ -130,7 +132,7 @@ async def cancel_request(
 @router.get("/requests/{request_id}/offers")
 async def request_offers(
     request_id: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
-):
+) -> object:
     r = await rides.get_request(s, request_id)
     if r.passenger_id != user.id:
         raise Forbidden("not_your_request")
@@ -155,6 +157,7 @@ async def request_offers(
         "offers": [offer_view(o) for o in offers],
         "trip_id": trip_id,
     }
+    return None
 
 
 async def _offer(s: AsyncSession, offer_id: int) -> Offer:
@@ -172,7 +175,7 @@ async def accept_offer(
     settings: Settings = Depends(get_settings),
     bus=Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     o = await _offer(s, offer_id)
     t = await rides.accept_offer(s, user, o, out)
     await commit_and_publish(s, out, bus)
@@ -187,7 +190,7 @@ async def counter_offer(
     s: AsyncSession = Depends(get_session),
     bus=Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     o = await _offer(s, offer_id)
     await rides.counter_offer(s, user, o, body.price, out)
     await commit_and_publish(s, out, bus)

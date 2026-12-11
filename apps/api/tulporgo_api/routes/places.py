@@ -52,7 +52,7 @@ async def search(
     q: str = Query(default="", max_length=64),
     _: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
-):
+) -> object:
     q = q.strip()
     if not q:  # no query: the most used places first
         rows = (
@@ -79,7 +79,7 @@ async def search(
 
 
 @router.get("/roots")
-async def roots(_: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+async def roots(_: User = Depends(current_user), s: AsyncSession = Depends(get_session)) -> object:
     rows = (
         (await s.execute(select(Place).where(Place.parent_id.is_(None)).order_by(Place.name_uz)))
         .scalars()
@@ -103,7 +103,7 @@ async def nearest(
     lon: float = Query(ge=-180, le=180),
     _: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
-):
+) -> object:
     """Snap a map tap to the closest known place that has coordinates (no external geocoder)."""
     rows = (
         (
@@ -130,7 +130,7 @@ async def nearest(
 @router.get("/{place_id}/children")
 async def children(
     place_id: int, _: User = Depends(current_user), s: AsyncSession = Depends(get_session)
-):
+) -> object:
     if await s.get(Place, place_id) is None:
         raise NotFound("place_not_found")
     rows = (

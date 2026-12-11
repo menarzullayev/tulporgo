@@ -47,7 +47,7 @@ async def get_me(
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-):
+) -> object:
     return await me_view(s, user, settings)
 
 
@@ -57,7 +57,7 @@ async def patch_me(
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-):
+) -> object:
     if body.lang is not None:
         if body.lang not in {lg.value for lg in Lang}:
             raise Invalid("bad_lang")
@@ -68,7 +68,9 @@ async def patch_me(
 
 
 @router.get("/plans")
-async def plans(_: User = Depends(current_user), settings: Settings = Depends(get_settings)):
+async def plans(
+    _: User = Depends(current_user), settings: Settings = Depends(get_settings)
+) -> object:
     """Plan list from core billing (decision 10) so prices live in one place."""
     return {
         "free_period": billing.in_free_period(settings),
@@ -87,3 +89,4 @@ async def plans(_: User = Depends(current_user), settings: Settings = Depends(ge
             for p in billing.PLANS.values()
         ],
     }
+    return None

@@ -46,7 +46,7 @@ async def my_trips(
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-):
+) -> object:
     d = (await s.execute(select(Driver.id).where(Driver.user_id == user.id))).scalar_one_or_none()
     cond = (
         Trip.passenger_id == user.id
@@ -67,7 +67,7 @@ async def get_trip(
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-):
+) -> object:
     t = await _trip(s, trip_id)
     await rides._trip_actor(s, t, user)  # participants only (403 not_your_trip)
     return await trip_payload(s, t, user, settings)
@@ -79,7 +79,7 @@ async def start_trip(
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-):
+) -> object:
     t = await rides.start_trip(s, user, await _trip(s, trip_id))
     return await trip_payload(s, t, user, settings)
 
@@ -92,7 +92,7 @@ async def complete_trip(
     settings: Settings = Depends(get_settings),
     bus=Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     t = await rides.complete_trip(s, user, await _trip(s, trip_id), out)
     await commit_and_publish(s, out, bus)
     return await trip_payload(s, t, user, settings)
@@ -106,7 +106,7 @@ async def cancel_trip(
     settings: Settings = Depends(get_settings),
     bus=Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     t = await rides.cancel_trip(s, user, await _trip(s, trip_id), out)
     await commit_and_publish(s, out, bus)
     return await trip_payload(s, t, user, settings)
@@ -118,6 +118,6 @@ async def rate_trip(
     body: RateIn,
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
-):
+) -> object:
     r = await feedback.rate(s, user, await _trip(s, trip_id), body.stars, body.comment)
     return {"ok": True, "stars": r.stars}

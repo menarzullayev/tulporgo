@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Protocol
 
+from aiogram import Bot
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.config import Settings
@@ -65,16 +66,17 @@ class CardSender(Protocol):
 class BotCardSender:
     """@tulporgobot sends the cards; a failure (bot removed from the channel, blocked) only skips that card."""
 
-    def __init__(self, bot) -> None:
+    def __init__(self, bot: Bot) -> None:
         self.bot = bot
 
     @staticmethod
-    def _markup(buttons: list[list[dict]]):
+    def _markup(buttons: list[list[dict]]) -> object:
         from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
         return InlineKeyboardMarkup(
             inline_keyboard=[[InlineKeyboardButton(**b) for b in row] for row in buttons]
         )
+        return None
 
     async def send(self, chat_id: int, text: str, buttons: list[list[dict]]) -> int | None:
         try:

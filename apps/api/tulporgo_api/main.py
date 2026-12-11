@@ -5,6 +5,7 @@ import logging
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.config import Settings, get_settings
 from tulporgo_core.db import make_engine, make_sessionmaker
 from tulporgo_core.errors import DomainError
@@ -22,7 +23,11 @@ OPTIONAL_ROUTERS = [
 ]
 
 
-def create_app(settings: Settings | None = None, maker=None, bus=None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    maker: async_sessionmaker[AsyncSession] = None,
+    bus: InMemoryBus | None = None,
+) -> FastAPI:
     configure_logging("INFO")
     settings = settings or get_settings()
     app = FastAPI(title="TulporGo API", version="0.1.0")
@@ -39,11 +44,11 @@ def create_app(settings: Settings | None = None, maker=None, bus=None) -> FastAP
     app.state.bus = bus
 
     @app.exception_handler(DomainError)
-    async def domain_error(_: Request, e: DomainError):
+    async def domain_error(_: Request, e: DomainError) -> object:
         return JSONResponse({"error": e.code, "detail": str(e)}, status_code=e.status)
 
     @app.get("/api/health")
-    async def health():
+    async def health() -> object:
         return {"ok": True}
 
     for spec in OPTIONAL_ROUTERS:
@@ -58,7 +63,8 @@ def create_app(settings: Settings | None = None, maker=None, bus=None) -> FastAP
     return app
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> object:
     if name == "app":  # lazy: importing the module must not need env settings
         return create_app()
     raise AttributeError(name)
+    return None

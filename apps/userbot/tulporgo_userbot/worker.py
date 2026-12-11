@@ -13,6 +13,7 @@ import signal
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.config import Settings, get_settings
 from tulporgo_core.db import make_engine, make_sessionmaker
 from tulporgo_core.events import InMemoryBus, PaymentConfirmed, RedisBus, UserbotStopped
@@ -32,7 +33,7 @@ class Worker:
     def __init__(
         self,
         scheduler: Scheduler,
-        bus,
+        bus: InMemoryBus | None,
         tick_seconds: float = TICK_SECONDS,
         reader: Reader | None = None,
     ) -> None:
@@ -84,8 +85,8 @@ class Worker:
 
 def build_worker(
     settings: Settings,
-    maker,
-    bus,
+    maker: async_sessionmaker[AsyncSession],
+    bus: InMemoryBus | None,
     factory: ClientFactory,
     notifier: Notifier,
     sender: CardSender | None = None,

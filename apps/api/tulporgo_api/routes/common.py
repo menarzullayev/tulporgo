@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
-from tulporgo_core.events import Event
+from tulporgo_core.events import Event, InMemoryBus
 from tulporgo_core.models import Driver, Offer, Place, RideRequest, Trip, User
 from tulporgo_core.services import billing
 
@@ -24,7 +24,7 @@ class Outbox:
     async def publish(self, event: Event) -> None:
         self.events.append(event)
 
-    async def flush(self, bus) -> None:
+    async def flush(self, bus: InMemoryBus | None) -> None:
         events, self.events = self.events, []
         for e in events:
             await bus.publish(e)
@@ -34,7 +34,7 @@ def get_outbox() -> Outbox:
     return Outbox()
 
 
-async def commit_and_publish(s: AsyncSession, out: Outbox, bus) -> None:
+async def commit_and_publish(s: AsyncSession, out: Outbox, bus: InMemoryBus | None) -> None:
     await s.commit()
     await out.flush(bus)
 

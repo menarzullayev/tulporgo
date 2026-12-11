@@ -3,6 +3,8 @@
 import logging
 from typing import Protocol
 
+from aiogram import Bot
+
 log = logging.getLogger(__name__)
 
 
@@ -11,7 +13,7 @@ class Notifier(Protocol):
 
 
 class BotNotifier:
-    def __init__(self, bot) -> None:
+    def __init__(self, bot: Bot) -> None:
         self.bot = bot
 
     async def send(self, tg_id: int, text: str) -> None:

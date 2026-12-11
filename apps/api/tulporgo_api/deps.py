@@ -29,7 +29,7 @@ def get_settings(request: Request) -> Settings:
     return request.app.state.settings
 
 
-def get_bus(request: Request):
+def get_bus(request: Request) -> object:
     return request.app.state.bus
 
 

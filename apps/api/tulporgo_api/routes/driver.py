@@ -87,7 +87,7 @@ async def register(
     settings: Settings = Depends(get_settings),
     bus=Depends(get_bus),
     out: Outbox = Depends(get_outbox),
-):
+) -> object:
     if body.phone:
         await set_phone(s, user, body.phone)
     if body.home_place_id is not None and await s.get(Place, body.home_place_id) is None:
@@ -120,7 +120,7 @@ async def upload_documents(
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
     uploader: TelegramUploader = Depends(get_uploader),
-):
+) -> object:
     """Driving licence + vehicle registration (both required -> "Tasdiqlangan" badge after admin review), optional
     car photo. Each file is sent to the private storage chat (file ids are kept) and, when a documents key is
     configured, the licence and tech passport are also stored encrypted on our server (decision 57). Both copies or
@@ -166,7 +166,9 @@ async def upload_documents(
 
 
 @router.get("/offers")
-async def driver_offers(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+async def driver_offers(
+    user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
+) -> object:
     d = await drivers.get_driver(s, user)
     if d is None:
         raise Forbidden("not_a_driver")
@@ -207,3 +209,4 @@ async def driver_offers(user: User = Depends(current_user), s: AsyncSession = De
             for o, r in rows
         ]
     }
+    return None
