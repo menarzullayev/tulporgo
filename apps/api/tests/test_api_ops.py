@@ -3,6 +3,7 @@
 No Telegram, no network beyond 127.0.0.1 (the probe port is a free port found by the test), no real secrets.
 """
 
+import json
 import socket
 
 from cryptography.fernet import Fernet
@@ -59,3 +60,27 @@ def test_the_api_ping_key_and_port_come_from_the_unprefixed_names(monkeypatch):
     set_ = ApiOpsSettings(_env_file=None)
     assert set_.api_hc_ping_key == "api-key-placeholder"
     assert set_.api_ops_port == 9111
+
+
+def test_a_busy_probe_port_is_logged_and_the_api_still_answers(tmp_path, monkeypatch, capsys):
+    busy = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    busy.bind(("127.0.0.1", 0))  # the port is taken first, as another process would hold it
+    port = busy.getsockname()[1]
+    monkeypatch.setenv("API_OPS_PORT", str(port))
+    monkeypatch.delenv("API_HC_PING_KEY", raising=False)
+    url = f"sqlite+aiosqlite:///{(tmp_path / 'busy.db').as_posix()}"
+    settings = Settings(
+        database_url=url,
+        bot_token="123456:TEST",
+        userbot_encryption_key=Fernet.generate_key().decode(),
+    )
+    try:
+        app = create_app(settings, maker=make_sessionmaker(make_engine(url)))
+        with TestClient(app) as client:  # the real lifespan: it tries the probe port
+            assert client.get("/api/health").status_code == 200
+    finally:
+        busy.close()
+    lines = [
+        json.loads(x) for x in capsys.readouterr().out.splitlines() if "ops_port_unavailable" in x
+    ]
+    assert lines and all(line["port"] == port for line in lines)
