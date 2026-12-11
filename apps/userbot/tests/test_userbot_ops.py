@@ -13,9 +13,8 @@ from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
 from tulporgo_userbot.infrastructure.config import UserbotOpsSettings
 
-from tulporgo.observability.probes import Readiness, create_app, serve
-
 from tulporgo.observability.errors import init_error_reporting
+from tulporgo.observability.probes import Readiness, create_app, serve
 
 
 async def _ping_ok() -> None:
