@@ -16,11 +16,11 @@ jobs:
     with:
       mode: standard
       coverage-source: "apps packages"
-      # 0008.16: PR1/PR2 untested legacy lines; PR3 restores 80
-      diff-cover-min: 0
-      # tier-A files and Fluent keys come in PR3/PR4
-      required-files: false
-      fluent-check: false
+      # 0008.16: diff coverage on new and changed lines; the project floor is [tool.coverage.report] fail_under (pyproject)
+      diff-cover-min: 80
+      # tier-A files and the Fluent locale check are on: the repo has no locales, so the Fluent check has nothing to fail on yet
+      required-files: true
+      fluent-check: true
       test-command: "pytest -q"
       standards-ref: v1.11.1
       logging-smoke-required: true
@@ -33,9 +33,9 @@ jobs:
       # Vitest 5 forks need Node 24 (legacy default 20 fails to start workers)
       node-version: "24"
       standards-ref: v1.6
-      diff-cover-min: 0
-      required-files: false
-      fluent-check: false
+      diff-cover-min: 80
+      required-files: true
+      fluent-check: true
 
   # Repository secret scan kept from before PR1 (decisions 46, 54)
   secret-scan:
