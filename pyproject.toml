@@ -234,3 +234,23 @@ forbidden_modules = ["tulporgo_userbot.presentation"]
 [tool.coverage.report]
 # Project floor: the measured total line coverage of the CI command (apps and packages), rounded down (96.81 -> 96).
 fail_under = 96
+
+# API layer rules (decision 0008.122 applied to apps/api). deps.py and main.py are composition-level and carry no
+# exception here: none of them is imported by the layers below, and they import only infrastructure.
+[[tool.importlinter.contracts]]
+name = "api infrastructure imports no presentation, deps or main"
+type = "forbidden"
+source_modules = ["tulporgo_api.infrastructure"]
+forbidden_modules = ["tulporgo_api.presentation", "tulporgo_api.deps", "tulporgo_api.main"]
+
+[[tool.importlinter.contracts]]
+name = "api presentation imports no main"
+type = "forbidden"
+source_modules = ["tulporgo_api.presentation"]
+forbidden_modules = ["tulporgo_api.main"]
+
+[[tool.importlinter.contracts]]
+name = "api imports no other app package"
+type = "forbidden"
+source_modules = ["tulporgo_api"]
+forbidden_modules = ["tulporgo_bot", "tulporgo_userbot", "tulporgo_payments"]
