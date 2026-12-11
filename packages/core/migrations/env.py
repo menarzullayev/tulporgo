@@ -1,17 +1,19 @@
 """Alembic environment (async). The URL comes from TULPORGO_DATABASE_URL (Settings), never from alembic.ini."""
 
 import asyncio
+import importlib
 from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy.engine import Connection
-from tulporgo_core.infrastructure import models  # noqa: F401  (registers tables on Base.metadata)
 from tulporgo_core.infrastructure.config import get_settings
 from tulporgo_core.infrastructure.db import Base, make_engine
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
+# imported for its side effect: the models register their tables on Base.metadata (alembic autogenerate needs them)
+importlib.import_module("tulporgo_core.infrastructure.models")
 target_metadata = Base.metadata
 
 

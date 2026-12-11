@@ -93,7 +93,24 @@ target-version = "py314"
 # bot/**: the interim Telegram stub (bot/coming_soon.py) runs on Windows autostart until apps/bot is deployed.
 # Its own tests (bot/test_coming_soon.py) run in CI through testpaths. Not linted on purpose: the code runs unchanged
 # until the deploy; the whole folder is deleted with install_autostart.ps1 when apps/bot goes live (deploy/bot-ops.md).
-extend-exclude = ["brand/**", "content/**", "naming/**", "bot/**", "tools/**", "apps/miniapp/**"]
+extend-exclude = [
+    # 0008.122 debt, not a fix: offline asset and text build scripts. Their tests run in CI (job
+    # tests-brand-and-content); no deployed process imports them; what ships is their generated output.
+    # Measured findings if linted: 489 brand/mascot, 153 brand/telegram, 138 brand/icons (done file).
+    "brand/**",
+    # 0008.122 debt, not a fix: text and i18n build scripts (CI job tests-brand-and-content). No deployed
+    # process imports them. Measured findings if linted: 282 content/prototype, 259 content/i18n (done file).
+    "content/**",
+    # naming/: naming and classification tables, never imported by a deployed process and not run in CI.
+    "naming/**",
+    # interim Telegram stub bot/coming_soon.py: runs on Windows autostart until apps/bot is deployed;
+    # its own tests (bot/test_coming_soon.py) run in CI through testpaths. Deleted with install_autostart.ps1
+    # when apps/bot goes live (deploy/bot-ops.md). The stub is not edited.
+    "bot/**",
+    # the TypeScript Mini App is linted by its own CI job (ci-node); apps/miniapp/scripts/make_assets.py is an
+    # asset copy step of the brand pipeline, covered by the brand debt above.
+    "apps/miniapp/**",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM", "S", "ASYNC", "RUF", "PT", "T20", "DTZ", "TID"]
@@ -103,7 +120,7 @@ allowed-confusables = ["‘", "’", "ʻ", "ʼ", "´", "–"]
 
 [tool.ruff.lint.per-file-ignores]
 # 0007.5: assert is the test idiom (permanent)
-"**/tests/**" = ["S101", "E501", "PT018", "PT006", "PT011", "TID252", "N803", "RUF059", "RUF001", "RUF003", "S105", "S106", "S107", "S311", "S324", "S608", "DTZ001", "DTZ005", "DTZ011", "C408", "SIM105", "SIM115", "E731", "C416", "RUF005", "RUF002", "N802", "N817", "DTZ901"]
+"**/{tests/**,test_*.py}" = ["S101", "E501", "PT018", "PT006", "PT011", "TID252", "N803", "RUF059", "RUF001", "RUF003", "S105", "S106", "S107", "S311", "S324", "S608", "DTZ001", "DTZ005", "DTZ011", "C408", "SIM105", "SIM115", "E731", "C416", "RUF005", "RUF002", "N802", "N817", "DTZ901"]
 # shortcut: tests use legacy idioms (composite asserts, relative conftest imports, naive datetimes in fixtures); PR2 characterization pass removes them
 "packages/core/tulporgo_core/shared/text/alphabet.py" = ["E702", "B023", "B905"]
 "packages/core/migrations/versions/*" = ["W291"]
