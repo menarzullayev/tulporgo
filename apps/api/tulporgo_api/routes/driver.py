@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.formparsers import MultiPartParser
 from tulporgo_core.config import Settings
 from tulporgo_core.errors import DomainError, Forbidden, Invalid, NotFound
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Offer, Place, RideRequest, Trip, User
 from tulporgo_core.services import documents, drivers
 from tulporgo_core.services.referral import code_from_start
@@ -85,7 +86,7 @@ async def register(
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
 ) -> object:
     if body.phone:

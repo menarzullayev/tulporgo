@@ -25,7 +25,7 @@ class Outbox:
     async def publish(self, event: Event) -> None:
         self.events.append(event)
 
-    async def flush(self, bus: EventBus | None) -> None:
+    async def flush(self, bus: EventBus) -> None:
         events, self.events = self.events, []
         for e in events:
             await bus.publish(e)
@@ -35,7 +35,7 @@ def get_outbox() -> Outbox:
     return Outbox()
 
 
-async def commit_and_publish(s: AsyncSession, out: Outbox, bus: EventBus | None) -> None:
+async def commit_and_publish(s: AsyncSession, out: Outbox, bus: EventBus) -> None:
     await s.commit()
     await out.flush(bus)
 

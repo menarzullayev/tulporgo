@@ -11,7 +11,7 @@ import hmac
 import json
 import time
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Any, cast
 from urllib.parse import parse_qsl
 
 from fastapi import Depends, Header, HTTPException, Request
@@ -27,7 +27,7 @@ MAX_AGE = 24 * 3600
 
 
 def get_settings(request: Request) -> Settings:
-    return request.app.state.settings
+    return cast(Settings, request.app.state.settings)  # set by create_app()
 
 
 def get_bus(request: Request) -> object:

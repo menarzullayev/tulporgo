@@ -2,9 +2,11 @@
 
 import importlib
 import logging
+from collections.abc import Callable
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tulporgo_core.config import Settings, get_settings
 from tulporgo_core.db import make_engine, make_sessionmaker
@@ -25,7 +27,7 @@ OPTIONAL_ROUTERS = [
 
 def create_app(
     settings: Settings | None = None,
-    maker: async_sessionmaker[AsyncSession] = None,
+    maker: async_sessionmaker[AsyncSession] | None = None,
     bus: EventBus | None = None,
 ) -> FastAPI:
     configure_logging("INFO")
@@ -38,7 +40,10 @@ def create_app(
         if settings.redis_url:
             import redis.asyncio as redis
 
-            bus = RedisBus(redis.from_url(settings.redis_url))
+            from_url: Callable[[str], Redis] = (
+                redis.from_url
+            )  # typed alias: the redis package has no stubs here
+            bus = RedisBus(from_url(settings.redis_url))
         else:
             bus = InMemoryBus()
     app.state.bus = bus

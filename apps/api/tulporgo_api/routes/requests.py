@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
 from tulporgo_core.enums import OfferStatus, RequestSource
 from tulporgo_core.errors import Forbidden, NotFound
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Offer, Place, RideRequest, Trip, User
 from tulporgo_core.services import rides
 
@@ -60,7 +61,7 @@ async def create_request(
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
 ) -> object:
     await _check_place(s, body.from_place_id)
@@ -120,7 +121,7 @@ async def cancel_request(
     request_id: int,
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
 ) -> object:
     r = await rides.get_request(s, request_id)
@@ -173,7 +174,7 @@ async def accept_offer(
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
 ) -> object:
     o = await _offer(s, offer_id)
@@ -188,7 +189,7 @@ async def counter_offer(
     body: CounterIn,
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
 ) -> object:
     o = await _offer(s, offer_id)

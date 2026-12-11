@@ -2,8 +2,9 @@
 
 import math
 import time
+from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.errors import NotFound
@@ -20,7 +21,7 @@ INDEX_TTL = (
 NEAREST_MAX_KM = 50.0
 
 
-def invalidate_place_index(app) -> None:
+def invalidate_place_index(app: FastAPI) -> None:
     app.state.place_index = None
 
 
@@ -33,7 +34,7 @@ async def get_index(request: Request, s: AsyncSession) -> PlaceIndex:
     return cached
 
 
-async def _views(s: AsyncSession, places: list[Place]) -> list[dict]:
+async def _views(s: AsyncSession, places: list[Place]) -> list[dict[str, Any]]:
     parent_ids = {p.parent_id for p in places if p.parent_id}
     names = {}
     if parent_ids:

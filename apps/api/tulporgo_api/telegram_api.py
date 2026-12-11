@@ -5,6 +5,7 @@ Documents are forwarded to the private storage chat with `sendDocument` and only
 """
 
 import json
+from typing import cast
 
 import aiohttp
 from tulporgo_core.errors import DomainError
@@ -44,4 +45,4 @@ class TelegramUploader:
             raise UploadFailed("upload_failed", "could not store the document") from None
         if not 200 <= status < 300 or not file_id:
             raise UploadFailed("upload_failed", "could not store the document")
-        return file_id
+        return cast(str, file_id)  # Telegram's file_id is a string in the response JSON

@@ -8,6 +8,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from tulporgo_core.config import Settings
 from tulporgo_core.errors import NotFound
+from tulporgo_core.events import EventBus
 from tulporgo_core.models import Driver, Rating, Trip, User
 from tulporgo_core.services import feedback, rides
 
@@ -94,7 +95,7 @@ async def complete_trip(
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
 ) -> object:
     t = await rides.complete_trip(s, user, await _trip(s, trip_id), out)
@@ -108,7 +109,7 @@ async def cancel_trip(
     user: User = Depends(current_user),
     s: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
-    bus=Depends(get_bus),
+    bus: EventBus = Depends(get_bus),
     out: Outbox = Depends(get_outbox),
 ) -> object:
     t = await rides.cancel_trip(s, user, await _trip(s, trip_id), out)
