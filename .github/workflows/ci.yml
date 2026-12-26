@@ -27,7 +27,7 @@ jobs:
 
   # TypeScript mini app (decision 0007.14). Legacy npm mode until the pnpm move.
   miniapp:
-    uses: menarzullayev/.github/.github/workflows/ci-node.yml@v1.6
+    uses: menarzullayev/.github/.github/workflows/ci-node.yml@v1.11
     with:
       working-directory: apps/miniapp
       # Vitest 5 forks need Node 24 (legacy default 20 fails to start workers)
