@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - run: uv sync --group dev --python 3.14
+      - run: uv sync --group dev --python 3.15
       - run: uv run pytest -q packages/core/tests
 
   tests-mysql:
@@ -81,7 +81,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - run: uv sync --group dev --extra mysql --python 3.14
+      - run: uv sync --group dev --extra mysql --python 3.15
       - run: uv run pytest -q packages/core/tests
 
   tests-brand-and-content:
@@ -90,7 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - run: uv sync --group dev --group brand --python 3.14
+      - run: uv sync --group dev --group brand --python 3.15
       - name: ffmpeg
         run: choco install ffmpeg -y --no-progress
       - name: content + tools + coming-soon bot
